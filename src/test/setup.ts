@@ -1,0 +1,35 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import '@/lib/i18n/types';
+import { i18n } from '@/lib/i18n/i18n';
+import { authActions } from '@/lib/auth/auth-store';
+import { mockClock } from '@/mocks/clock';
+import { resetMockDb } from '@/mocks/db';
+import { scenarios } from '@/mocks/scenarios/scenarios';
+import { server } from '@/mocks/server';
+
+/** Deterministic "now" for every test: Monday 2026-12-07 09:00 Cairo (07:00 UTC). */
+export const TEST_NOW = new Date('2026-12-07T07:00:00.000Z');
+
+beforeAll(() => {
+  // Any request without a handler fails the test (CHK 06: no silent fallback to real APIs).
+  server.listen({ onUnhandledFrame: 'error' });
+});
+
+beforeEach(async () => {
+  mockClock.set(TEST_NOW);
+  resetMockDb();
+  scenarios.reset(0);
+  authActions.reset();
+  await i18n.changeLanguage('ar');
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+});
+
+afterAll(() => {
+  server.close();
+});
