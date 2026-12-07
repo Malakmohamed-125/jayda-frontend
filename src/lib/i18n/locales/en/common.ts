@@ -1,0 +1,85 @@
+import type { common as ar } from '../ar/common';
+import type { LocaleShape } from '../shape';
+
+export const common: LocaleShape<typeof ar> = {
+  appName: 'Jayda',
+  appFullName: 'Jayda Hospital Information System',
+  mockBanner: 'DEMO MODE: synthetic data and simulated APIs. Do not enter real patient data.',
+  mockBannerShort: 'MOCK / DEMO',
+  actions: {
+    save: 'Save',
+    cancel: 'Cancel',
+    close: 'Close',
+    retry: 'Retry',
+    back: 'Back',
+    edit: 'Edit',
+    remove: 'Remove',
+    add: 'Add',
+    confirm: 'Confirm',
+    search: 'Search',
+    clear: 'Clear',
+    next: 'Next',
+    previous: 'Previous',
+    loadMore: 'Load more',
+    signOut: 'Sign out',
+    switchLanguage: 'العربية',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+    verifyOutcome: 'Verify operation outcome',
+    discard: 'Discard changes',
+    keepEditing: 'Keep editing',
+  },
+  states: {
+    loading: 'Loading…',
+    saving: 'Saving…',
+    refreshing: 'Refreshing…',
+    empty: 'No data',
+    updatedAgo: 'Updated {{seconds}} s ago',
+    stale: 'Data may be out of date. Check the connection.',
+    offline: 'No network connection',
+  },
+  nav: {
+    main: 'Main navigation',
+    home: 'Home',
+    patientAccess: 'Patient Access',
+    patients: 'Find patient',
+    registerPatient: 'Register patient',
+    outpatient: 'Outpatient clinics',
+    appointments: "Today's appointments",
+    book: 'Book appointment',
+    queue: 'Waiting queue',
+    myDay: 'My day',
+    skipToContent: 'Skip to content',
+  },
+  unsaved: {
+    title: 'Unsaved changes',
+    description: 'You have unsaved data. Leave this page and discard it?',
+  },
+  notFound: {
+    title: 'Page not found',
+    description: 'Check the address or go back to the home page.',
+  },
+  forbidden: {
+    title: 'Not authorized',
+    description:
+      'You do not have access to this page. Interface permissions are presentation only; the server authorizes every operation.',
+  },
+  renderError: {
+    title: 'Unexpected interface error',
+    description:
+      'No data from this screen was saved. Reload the page; if this happens again, contact IT support.',
+    reload: 'Reload',
+  },
+  home: {
+    title: 'Welcome, {{name}}',
+    description: 'Choose a task to start.',
+  },
+  pagination: {
+    showing: 'Showing {{count}} of {{total}}',
+  },
+  yes: 'Yes',
+  no: 'No',
+  notProvided: '—',
+  requiredHint: 'Fields marked * are required',
+  provisional: 'Provisional rule pending approval',
+};

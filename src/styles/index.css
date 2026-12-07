@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+@import '@fontsource/cairo/arabic-600.css';
+@import '@fontsource/cairo/arabic-700.css';
+@import '@fontsource/cairo/latin-700.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+
+/*
+ * Jayda design tokens. Source: the remix-jayda-his UI export (teal-700 primary, slate neutrals,
+ * Cairo display / IBM Plex Sans Arabic body, 40px minimum touch targets).
+ * PROVISIONAL until reviewed by UI/UX (assumption A-16).
+ */
+@theme {
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --color-primary: #0f766e; /* teal-700 */
+  --color-primary-hover: #115e59; /* teal-800 */
+  --color-primary-soft: #f0fdfa; /* teal-50 */
+  --color-primary-border: #99f6e4; /* teal-200 */
+  --color-primary-foreground: #ffffff;
+
+  --color-danger: #be123c; /* rose-700 */
+  --color-danger-soft: #fff1f2;
+  --color-warning: #b45309; /* amber-700 */
+  --color-warning-soft: #fffbeb;
+  --color-success: #047857; /* emerald-700 */
+  --color-success-soft: #ecfdf5;
+  --color-info: #0369a1; /* sky-700 */
+  --color-info-soft: #f0f9ff;
+
+  --spacing-touch: 2.5rem; /* 40px minimum touch target */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-700;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
