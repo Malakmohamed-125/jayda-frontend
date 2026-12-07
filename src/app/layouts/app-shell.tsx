@@ -53,8 +53,8 @@ export function AppShell() {
       <aside
         id="app-sidebar"
         className={cn(
-          'fixed inset-y-0 start-0 z-40 flex w-66 flex-col border-e border-slate-200 bg-white transition-transform lg:static lg:translate-x-0',
-          menuOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full',
+          'fixed inset-y-0 start-0 z-40 flex w-66 flex-col border-e border-slate-200 bg-white transition-transform lg:static',
+          menuOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full',
         )}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">

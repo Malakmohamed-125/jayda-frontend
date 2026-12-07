@@ -15,6 +15,12 @@ export type CriticalOutcome =
   | { state: 'verified_not_applied' }
   | { state: 'verify_failed' };
 
+export type SubmitResult<TData> =
+  | { status: 'confirmed'; data: TData }
+  | { status: 'rejected'; error: ApiError }
+  | { status: 'uncertain'; error: ApiError }
+  | { status: 'ignored' };
+
 interface Options<TVars, TData> {
   mutationFn: (vars: TVars, idempotencyKey: string) => Promise<TData>;
   /** Re-read the created/changed resource after a lost response was verified as applied. */
@@ -54,24 +60,25 @@ export function useCriticalMutation<TVars, TData>({
   );
 
   const submit = useCallback(
-    async (vars: TVars): Promise<TData | undefined> => {
-      if (mutation.isPending || outcome.state === 'verifying') return undefined;
-      if (outcome.state === 'uncertain' || outcome.state === 'verify_failed') return undefined;
+    async (vars: TVars): Promise<SubmitResult<TData>> => {
+      if (mutation.isPending || outcome.state === 'verifying') return { status: 'ignored' };
+      if (outcome.state === 'uncertain' || outcome.state === 'verify_failed')
+        return { status: 'ignored' };
       lastVarsRef.current = vars;
       setOutcome({ state: 'pending' });
       try {
         const data = await mutation.mutateAsync(vars);
         await confirm(data, vars);
-        return data;
+        return { status: 'confirmed', data };
       } catch (error) {
         const apiError = toApiError(error);
         if (apiError.outcomeUnknown) {
           setOutcome({ state: 'uncertain', error: apiError }); // keep the same key
-        } else {
-          setOutcome({ state: 'rejected', error: apiError });
-          keyRef.current = newIdempotencyKey();
+          return { status: 'uncertain', error: apiError };
         }
-        return undefined;
+        setOutcome({ state: 'rejected', error: apiError });
+        keyRef.current = newIdempotencyKey();
+        return { status: 'rejected', error: apiError };
       }
     },
     [mutation, outcome.state, confirm],

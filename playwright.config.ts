@@ -21,6 +21,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     locale: 'ar-EG',
     timezoneId: 'Africa/Cairo',
+    // Optional local override when the bundled browser cannot be downloaded (e.g. offline sandbox).
+    ...(process.env.PW_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
+      : {}),
   },
   projects: [
     {
