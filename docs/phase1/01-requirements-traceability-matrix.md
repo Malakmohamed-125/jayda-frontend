@@ -1,6 +1,6 @@
 # Jayda HIS Frontend, Phase 1: Requirements Traceability Matrix
 
-Version 0.1 (provisional), 2026-12-07. Phase 1 is **mock-ready only**: no real backend, no clinical production readiness.
+Version 0.2 (provisional), 2026-12-08: statuses and implementation columns updated at the end of Phase 1. Phase 1 is **mock-ready only**: no real backend, no clinical production readiness.
 
 ## Sources
 
@@ -38,11 +38,11 @@ An older draft embedded in the UI export (Part B v2) put outpatient reception in
 | PA-07 | Patient list with search by national ID, phone, file number or name | FAP B2; CHK E | IN | `/patients` `PatientSearchPage`; `GET /v1/patients` | integration, E2E |
 | PA-08 | Approved filters, sorting and pagination | CHK E, 06, 15 | IN-P (filter set provisional: status, sex; cursor pagination per FAP B7) | URL search params | integration |
 | PA-09 | Patient profile | CHK E | IN | `/patients/:patientId` | component, E2E |
-| PA-10 | Edit demographics with optimistic locking (`row_version`, 409 conflict) | CHK E; FAP B6 conventions | IN | `/patients/:patientId/edit`; `PATCH /v1/patients/{id}` + `If-Match` | integration, E2E |
-| PA-11 | Identity verification before sensitive actions (show name, MRN, NID, DOB banner; explicit confirm) | CHK E, 14 | IN-P (exact verification steps undocumented, A-04) | `PatientIdentityBanner`, confirm dialog | component, E2E |
+| PA-10 | Edit demographics with optimistic locking (`row_version`, 409 conflict) | CHK E; FAP B6 conventions | IN | `/patients/:patientId/edit`; `PATCH /v1/patients/{id}` with `rowVersion` in the body (replaces the planned `If-Match`) | integration, E2E |
+| PA-11 | Identity verification before sensitive actions (show name, MRN, NID, DOB banner; explicit confirm) | CHK E, 14 | IN-P (exact verification steps undocumented, A-04) | `PatientIdentityBanner` on profile and edit; identity-verified checkbox at registration and edit; explicit identity confirmation at check-in and walk-in. Deviation: editing does not ask for a separate confirmation | integration, E2E |
 | PA-12 | Related persons: spouse, guarantor, guardian, relative, consent signatory | FAP B2, B6 `related_person` | IN | profile tab plus `GET/POST/PATCH/DELETE /v1/patients/{id}/related-persons` | integration |
 | PA-13 | Not-found and unauthorized record access | CHK E, 05, 12 | IN | route error states | integration, E2E |
-| PA-14 | Quick registration from booking (name + phone, marked **unverified**, completed at check-in) | FAP B3 outpatient fallback | IN | `QuickRegisterDialog`; `POST /v1/patients` with `verification_status=unverified` | integration, E2E |
+| PA-14 | Quick registration from booking (name + phone, marked **unverified**, completed at check-in) | FAP B3 outpatient fallback | IN | `QuickRegisterDialog` inside the booking and walk-in patient picker; `POST /v1/patients` with `verificationStatus=unverified`; duplicates offer the existing record | integration |
 | PA-15 | Visit list on profile (outpatient visit opened at check-in) | FAP B2 Visits; B3 `PatientCheckedIn` | IN (read-only) | `GET /v1/patients/{id}/visits` | integration |
 | PA-16 | Duplicate **merge** with full audit trail | FAP B2 | CONF (irreversible identity action, needs approval and permission definition) | none | none |
 | PA-17 | Couple record (wife and husband link for IVF and delivery) | FAP B2, B6 `couple` | CONF | none | none |
@@ -57,23 +57,23 @@ An older draft embedded in the UI export (Part B v2) put outpatient reception in
 | ID | Requirement | Source | Status | Frontend implementation | Tests |
 | --- | --- | --- | --- | --- | --- |
 | OP-01 | Appointment list (day list per clinic) | FAP M8; CHK E | IN | `/outpatient/appointments` | integration, E2E |
-| OP-02 | Day/week calendar of free slots | FAP M8; CHK E | IN (day and week views) | `SlotPicker` | component |
-| OP-03 | Patient selection: find by NID, phone or name, or quick register | FAP M8 | IN | reuses `PatientSearchCombobox` from Patient Access | integration |
-| OP-04 | Clinic/specialty and doctor selection (or start from doctor) | FAP M8 | IN | booking wizard | component |
+| OP-02 | Day/week calendar of free slots | FAP M8; CHK E | IN (week view; the day list is the appointments page) | `SlotPicker` | integration, E2E |
+| OP-03 | Patient selection: find by NID, phone or name, or quick register | FAP M8 | IN | `PatientPicker` from `patient-access/public.ts` (accessible combobox + quick registration) | integration, E2E |
+| OP-04 | Clinic/specialty and doctor selection (or start from doctor) | FAP M8 | IN (starting from a clinic; "start from a doctor" is not a separate entry point) | booking page | integration, E2E |
 | OP-05 | Available slot selection | FAP M8, B6 `slot` | IN | `GET /v1/outpatient/slots` | integration |
 | OP-06 | Create appointment (idempotency key) | FAP M8, B7 | IN | `POST /v1/outpatient/appointments` | integration, E2E |
 | OP-07 | Reschedule appointment | FAP M8 | IN | `POST /v1/outpatient/appointments/{id}/reschedule` | integration, E2E |
 | OP-08 | Cancel with reason | FAP M8 | IN-P (reason list provisional, A-07) | `POST .../{id}/cancel` | integration, E2E |
 | OP-09 | Booking conflict / double booking prevented by slot locking (409) | FAP M8, B6 | IN | 409 `SLOT_UNAVAILABLE` handling plus slot refresh | integration, E2E |
-| OP-10 | Status display: booked, arrived, in_consultation, completed, no_show, cancelled | FAP B6 `appointment` | IN | `AppointmentStatusBadge` (text + icon, not color only) | unit, component |
+| OP-10 | Status display: booked, arrived, in_consultation, completed, no_show, cancelled | FAP B6 `appointment` | IN | status badges with text (never colour only) | integration |
 | OP-11 | Check-in assigns queue number; outpatient visit opened (simulated `PatientCheckedIn`) | FAP M8, B3 | IN | `POST .../{id}/check-in` | integration, E2E |
 | OP-12 | Walk-ins join the same queue | FAP M8 | IN | `POST /v1/outpatient/queue/walk-ins` | integration, E2E |
 | OP-13 | Waiting queue with filtering by clinic, doctor and state | FAP M8; CHK E | IN | `/outpatient/queue` | integration, E2E |
 | OP-14 | Queue transitions: waiting → called → in_consultation → done; left | FAP B6 `queue_entry` | IN-P (transition table provisional, A-06) | `POST /v1/outpatient/queue/{id}/transitions` | unit, integration, E2E |
 | OP-15 | No-show marking | FAP B6 | IN-P (time threshold undocumented; manual only) | appointment action | integration |
-| OP-16 | Doctor's daily list: today's patients with status, mark completion, request follow-up | FAP M8 | IN | `/outpatient/my-day` | integration, E2E |
-| OP-17 | Open consultation in the clinical service | FAP M8 | DEF (clinical service, Module 2 of FAP). Only an encounter-context panel and a disabled "Open consultation (clinical module, not in Phase 1)" affordance | `EncounterContextPanel` | component |
-| OP-18 | Queue refresh via REST polling and stale-state indicator | ARCH 18; CHK E | IN | `refetchInterval` + "updated x s ago" | integration |
+| OP-16 | Doctor's daily list: today's patients with status, mark completion, request follow-up | FAP M8 | IN-P: today's list, status and completion are built. **"Request follow-up" is not built**: doctors have no booking permission and the request workflow is undocumented | `/outpatient/my-day` | integration, E2E |
+| OP-17 | Open consultation in the clinical service | FAP M8 | DEF (clinical service, Module 2 of FAP). An encounter-context panel shows identity and a note that the consultation record is not in Phase 1 | `EncounterContext` in `my-day-page.tsx` | integration, E2E |
+| OP-18 | Queue refresh via REST polling and stale-state indicator | ARCH 18; CHK E | IN | `refetchInterval` (15 s queue and day list, 30 s doctor day) + "updated at" time + stale warning that keeps the last data | integration |
 | OP-19 | Overbooking within configured limit by a permitted user | FAP M8, B6 `max_overbook` | IN-P (permission code provisional, A-05) | slot shows overbook option | integration |
 | OP-20 | Waitlist for earlier slot | FAP M8 | CONF | none | none |
 | OP-21 | Appointment slip print | FAP M8 | DEF (document service) | none | none |
@@ -90,7 +90,7 @@ An older draft embedded in the UI export (Part B v2) put outpatient reception in
 | X-01 | Patient profile → book appointment (patient preselected) | CHK E | IN | E2E |
 | X-02 | Reuse patient search in booking | CHK E | IN | integration |
 | X-03 | Correct identity across navigation; no stale patient context | CHK E, 05, 14 | IN | E2E |
-| X-04 | Appointment visible on profile after registration and booking | CHK E | IN | E2E |
+| X-04 | Appointment visible on profile after registration and booking | CHK E | IN (profile appointments tab; not asserted in E2E) | integration |
 | X-05 | Cache invalidation across modules | CHK 07, E | IN | integration |
 | X-06 | Concurrent bookings of the same slot → one wins, one 409 | CHK E | IN | integration, E2E |
 | X-07 | Full Patient Access → Outpatient journey (register → book → check-in → queue → complete) | CHK E | IN | E2E |

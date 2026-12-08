@@ -151,3 +151,19 @@ Each row is one GitHub issue and one PR into `main`.
 ## 7. Review gates
 
 After T5 (the reference feature), work pauses for a review of architecture, design and tests before scaling to T6 to T10 (CHK J step 4). Work on independent items continues meanwhile.
+
+## 8. Changes made during implementation (2026-12-08)
+
+These changes supersede the matching parts of sections 2 to 7.
+
+| Topic | Plan | What was built | Why |
+| --- | --- | --- | --- |
+| Optimistic locking | `If-Match` header with `row_version` | `rowVersion` in the JSON body of PATCH and of every appointment/queue command; 409 `VERSION_CONFLICT` | One mechanism for PATCH and POST commands; the generated types check it. The backend may still choose `If-Match` (handover question B-03) |
+| Patient update | Partial PATCH | PATCH sends the full demographic field set plus `rowVersion` | Avoids a partial update silently clearing or keeping fields; simpler to validate |
+| Endpoint count | 28 | 31 operations (added `GET /v1/outpatient/appointment-types`, `PATCH` and `DELETE` related person) | Needed by the booking form and related-person editing |
+| Branches | T1 to T12, one PR each | `docs/phase1-plan` (T1); `chore/foundation` (T2 + T3 + T4); `feat/patient-registration` (T5); `feat/patient-search-profile` (T6 + T7); `feat/outpatient` (T8 to T11); `docs/handover` (T12). PRs are stacked | Fewer, reviewable PRs while working without a reviewer in the loop |
+| Review gate after T5 | Pause for review | Not paused: the reviewer was unavailable; work continued and all PRs wait for review | Must be reviewed before merge |
+| A-04 identity steps | Banner on every patient page; confirm at check-in and edit | Banner on profile and edit; identity-verified checkbox at registration and edit; mandatory identity confirmation at check-in and walk-in; check-in refused for unverified patients | Edit already carries the identity-verified flag |
+| A-09 idle timeout | Lock screen | Sign-out with cache clearing after 15 idle minutes | Safer on shared devices; a lock screen needs a re-authentication design |
+| Feature boundaries | Convention | Enforced by ESLint (`no-restricted-imports`) | Prevents drift |
+| Quick registration | In booking | In the patient picker used by booking and walk-ins | Same component for both flows |
