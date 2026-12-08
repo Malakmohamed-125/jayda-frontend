@@ -1,0 +1,116 @@
+# Backend handover (mock to real REST)
+
+Status: **provisional**. Everything here describes the contract that the Phase 1 frontend was built and tested against with MSW mocks. None of it is a final backend decision.
+
+- Contract: `src/contracts/openapi.provisional.yaml` (OpenAPI 3.1, 31 operations; `npm run api:lint` passes).
+- Generated types: `src/generated/openapi/api-types.ts` (`npm run api:generate`; CI fails if the file drifts from the contract).
+- Mock implementation: `src/mocks/handlers/*`. It is stateful and enforces permissions, idempotency, row versions and state rules.
+- Conformance: `src/test/contract/mock-api.contract.test.ts` sends at least one request to every operation and validates each request and response against the contract with Ajv.
+
+## Conventions the frontend relies on
+
+| Topic              | Convention                                                                                                                                                                                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path          | Same origin `/api`, operations under `/v1`                                                                                                                                                                                                                                         |
+| Errors             | RFC 9457 `application/problem+json` with `code` (see `ErrorCode`), optional `errors[]` (`field`, `code`), `duplicates[]`, `requestId`. The UI never shows `detail` text from the server                                                                                            |
+| Correlation        | Client sends `X-Correlation-Id` (UUID) on every request; server echoes it and puts `requestId` in problems                                                                                                                                                                         |
+| Language           | Client sends `Accept-Language: ar` or `en`                                                                                                                                                                                                                                         |
+| Idempotency        | Every POST that creates or changes state sends `Idempotency-Key` (UUID). The same key must replay the original response (the mock adds `Idempotent-Replayed: true`). Expected but **not simulated**: the same key with a different body should return 409 `IDEMPOTENCY_KEY_REUSED` |
+| Lost responses     | `GET /v1/operations/{idempotencyKey}` returns `{status: completed/failed/in_progress, httpStatus, resourceType, resourceId}`, or 404 when the key was never received. The UI uses it to decide between "already applied" and "safe to resend"                                      |
+| Optimistic locking | `rowVersion` (integer) in the request body; a stale version returns 409 `VERSION_CONFLICT`                                                                                                                                                                                         |
+| Pagination         | Cursor: `?cursor=&limit=`, response `{items, nextCursor, total}`                                                                                                                                                                                                                   |
+| Times              | ISO 8601 UTC on the wire; the UI displays them in Africa/Cairo. Calendar dates are `YYYY-MM-DD`                                                                                                                                                                                    |
+| Auth               | Simulated: `POST /v1/auth/session {username}` starts a server-side session (no password, no token in the browser); `GET /v1/auth/session` returns `{user, permissions[], expiresAt, simulated}`. A 401 on any call signs the user out of the UI                                    |
+
+## Endpoint inventory
+
+| Method | Path                                                     | Operation               | Parameters                                      | Body                   | Responses                    |
+| ------ | -------------------------------------------------------- | ----------------------- | ----------------------------------------------- | ---------------------- | ---------------------------- |
+| GET    | `/v1/auth/session`                                       | getSession              | —                                               | —                      | 200, 401                     |
+| POST   | `/v1/auth/session`                                       | signIn                  | —                                               | SignInRequest          | 200, 401                     |
+| DELETE | `/v1/auth/session`                                       | signOut                 | —                                               | —                      | 204, 401                     |
+| GET    | `/v1/patients`                                           | searchPatients          | q, status, sex, sort, Cursor, Limit             | —                      | 200, 400, 401, 403           |
+| POST   | `/v1/patients`                                           | registerPatient         | IdempotencyKey                                  | PatientCreate          | 201, 400, 401, 403, 409, 500 |
+| POST   | `/v1/patients/duplicate-check`                           | checkPatientDuplicates  | —                                               | DuplicateCheckRequest  | 200, 400, 401, 403           |
+| GET    | `/v1/patients/{patientId}`                               | getPatient              | PatientId                                       | —                      | 200, 401, 403, 404           |
+| PATCH  | `/v1/patients/{patientId}`                               | updatePatient           | PatientId                                       | PatientUpdate          | 200, 400, 401, 403, 404, 409 |
+| GET    | `/v1/patients/{patientId}/related-persons`               | listRelatedPersons      | PatientId                                       | —                      | 200, 401, 403, 404           |
+| POST   | `/v1/patients/{patientId}/related-persons`               | addRelatedPerson        | PatientId, IdempotencyKey                       | RelatedPersonInput     | 201, 400, 401, 403, 404      |
+| PATCH  | `/v1/patients/{patientId}/related-persons/{personId}`    | updateRelatedPerson     | PatientId, personId                             | RelatedPersonUpdate    | 200, 400, 403, 404, 409      |
+| DELETE | `/v1/patients/{patientId}/related-persons/{personId}`    | removeRelatedPerson     | PatientId, personId                             | —                      | 204, 403, 404                |
+| GET    | `/v1/patients/{patientId}/visits`                        | listPatientVisits       | PatientId                                       | —                      | 200, 403, 404                |
+| GET    | `/v1/patients/{patientId}/appointments`                  | listPatientAppointments | PatientId                                       | —                      | 200, 403, 404                |
+| GET    | `/v1/outpatient/specialties`                             | listSpecialties         | —                                               | —                      | 200, 401                     |
+| GET    | `/v1/outpatient/clinics`                                 | listClinics             | specialtyId                                     | —                      | 200, 401                     |
+| GET    | `/v1/outpatient/doctors`                                 | listDoctors             | clinicId                                        | —                      | 200, 401                     |
+| GET    | `/v1/outpatient/appointment-types`                       | listAppointmentTypes    | —                                               | —                      | 200, 401                     |
+| GET    | `/v1/outpatient/slots`                                   | listSlots               | clinicId, doctorId, from, to                    | —                      | 200, 400, 401                |
+| GET    | `/v1/outpatient/appointments`                            | listAppointments        | date, clinicId, doctorId, status, Cursor, Limit | —                      | 200, 400, 401, 403           |
+| POST   | `/v1/outpatient/appointments`                            | bookAppointment         | IdempotencyKey                                  | AppointmentCreate      | 201, 400, 401, 403, 409, 422 |
+| GET    | `/v1/outpatient/appointments/{appointmentId}`            | getAppointment          | AppointmentId                                   | —                      | 200, 403, 404                |
+| POST   | `/v1/outpatient/appointments/{appointmentId}/reschedule` | rescheduleAppointment   | AppointmentId, IdempotencyKey                   | RescheduleRequest      | 200, 400, 403, 404, 409      |
+| POST   | `/v1/outpatient/appointments/{appointmentId}/cancel`     | cancelAppointment       | AppointmentId, IdempotencyKey                   | CancelRequest          | 200, 400, 403, 404, 409      |
+| POST   | `/v1/outpatient/appointments/{appointmentId}/no-show`    | markNoShow              | AppointmentId, IdempotencyKey                   | RowVersionRequest      | 200, 403, 404, 409           |
+| POST   | `/v1/outpatient/appointments/{appointmentId}/check-in`   | checkInAppointment      | AppointmentId, IdempotencyKey                   | CheckInRequest         | 200, 400, 403, 404, 409, 422 |
+| GET    | `/v1/outpatient/queue`                                   | listQueue               | date, clinicId, doctorId, state                 | —                      | 200, 401, 403                |
+| POST   | `/v1/outpatient/queue/walk-ins`                          | addWalkIn               | IdempotencyKey                                  | WalkInRequest          | 201, 400, 403, 409, 422      |
+| POST   | `/v1/outpatient/queue/{queueEntryId}/transitions`        | transitionQueueEntry    | queueEntryId, IdempotencyKey                    | QueueTransitionRequest | 200, 400, 403, 404, 409      |
+| GET    | `/v1/outpatient/doctors/me/day`                          | getMyDay                | date                                            | —                      | 200, 401, 403                |
+| GET    | `/v1/operations/{idempotencyKey}`                        | getOperation            | idempotencyKey                                  | —                      | 200, 404                     |
+
+All operations also declare a `default` problem response.
+
+## Permissions enforced by the mock (provisional, A-05)
+
+| Permission               | Operations                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| _(signed in)_            | reference data (specialties, clinics, doctors, appointment types), `GET /v1/operations/{key}` |
+| `patient.read`           | search, get patient, related persons list, visits                                             |
+| `patient.register`       | register, duplicate check                                                                     |
+| `patient.update`         | PATCH patient                                                                                 |
+| `patient.related.write`  | add, update, remove related person                                                            |
+| `appointment.read`       | appointments list and detail, slots, a patient's appointments                                 |
+| `appointment.book`       | book                                                                                          |
+| `appointment.reschedule` | reschedule                                                                                    |
+| `appointment.cancel`     | cancel, **no-show** (no separate permission was defined)                                      |
+| `appointment.overbook`   | booking into a full slot within `overbookRemaining`                                           |
+| `queue.read`             | queue                                                                                         |
+| `queue.checkin`          | check-in, walk-in                                                                             |
+| `queue.transition`       | queue transitions                                                                             |
+| `doctor.daylist.read`    | `GET /v1/outpatient/doctors/me/day` (also requires the user to be linked to a doctor)         |
+
+## Business rules simulated by the mock (all provisional)
+
+| Rule                    | Mock behaviour                                                                                                                                                                                                                                | Assumption                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Required patient fields | `fullNameAr`, `birthDate`, `sex`, `nationality`, `phone`; national ID optional                                                                                                                                                                | A-01                      |
+| National ID             | 14 digits, century 2/3, valid past date, known governorate; no checksum                                                                                                                                                                       | A-02                      |
+| Duplicates              | Same national ID blocks (409 `DUPLICATE_PATIENT`, severity `block`). Same first two name tokens with same phone or same birth date warns (`warn`); registering needs `duplicateOverride {confirmed, candidateIds}`, which is stored for audit | A-03                      |
+| Verification            | `verificationStatus` `verified` or `unverified`; check-in and walk-in return 422 `IDENTITY_NOT_VERIFIED` for unverified patients and require `identityVerified: true` in the body                                                             | A-04                      |
+| Queue                   | waiting → called / left; called → in_consultation / waiting / left; in_consultation → done; appointment mirrors start (in_consultation) and finish (completed)                                                                                | A-06                      |
+| Cancel                  | `reasonCode` + free text (3 to 250 chars); only `booked` appointments                                                                                                                                                                         | A-07                      |
+| No-show                 | only `booked` appointments whose start time has passed                                                                                                                                                                                        | provisional               |
+| Slots                   | generated 14 days ahead from weekly templates; capacity 1; `overbookRemaining` from `maxOverbook` (2)                                                                                                                                         | A-12, A-14                |
+| Check-in                | same-day appointments only; assigns the next queue number per clinic, doctor and day; opens an outpatient visit                                                                                                                               | FAP B3 `PatientCheckedIn` |
+| MRN                     | `J-` + 6 digits, opaque to the UI                                                                                                                                                                                                             | A-10                      |
+
+## Questions for the backend team
+
+| #    | Question                                                                                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B-01 | Confirm the identity provider and session model (ARCH proposes Keycloak/OIDC; FAP B6 shows a custom identity service). The UI only needs `GET session` with permissions and a 401 on expiry |
+| B-02 | Final permission codes and role matrix (A-05). Is no-show its own permission?                                                                                                               |
+| B-03 | Optimistic locking: `rowVersion` in the body (as built) or `If-Match`/ETag?                                                                                                                 |
+| B-04 | Idempotency retention period and the exact `/operations/{key}` contract                                                                                                                     |
+| B-05 | Duplicate-detection rules, and where the override audit is stored (A-03)                                                                                                                    |
+| B-06 | Does the backend enforce "verified identity before check-in", or does reception verify at the desk (A-04)?                                                                                  |
+| B-07 | Queue and appointment state machines (A-06) and who may move each state                                                                                                                     |
+| B-08 | Is `patientVerificationStatus` on appointments kept in sync by events (as simulated)?                                                                                                       |
+| B-09 | Slot capacity, overbook limits and how schedules and exceptions are configured (admin portal OP-22 is not built)                                                                            |
+| B-10 | Time zone handling for "today" on the server (the UI uses Africa/Cairo)                                                                                                                     |
+| B-11 | Error code list: the UI maps codes in `errors.codes.*`; any new code falls back to a generic message                                                                                        |
+| B-12 | Rate limits and payload size limits                                                                                                                                                         |
+
+## Differences from the original plan
+
+See section 8 of `docs/phase1/02-implementation-plan.md`.
