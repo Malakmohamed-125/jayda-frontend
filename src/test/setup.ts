@@ -9,6 +9,15 @@ import { resetMockDb } from '@/mocks/db';
 import { scenarios } from '@/mocks/scenarios/scenarios';
 import { server } from '@/mocks/server';
 
+// jsdom lacks ResizeObserver (used by Radix for layout measurement). Inert stub, test-only.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+}
+
 /** Deterministic "now" for every test: Monday 2026-12-07 09:00 Cairo (07:00 UTC). */
 export const TEST_NOW = new Date('2026-12-07T07:00:00.000Z');
 
