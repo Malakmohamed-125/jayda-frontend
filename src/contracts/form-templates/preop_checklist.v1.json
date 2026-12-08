@@ -1,0 +1,141 @@
+{
+  "code": "preop_checklist",
+  "version": 1,
+  "titleAr": "كشف تحضير المريض قبل العملية",
+  "titleEn": "Pre-operative preparation checklist",
+  "category": "periop",
+  "context": "case",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "identityConfirmed",
+      "jewelleryDenturesRemoved",
+      "fastingConfirmed",
+      "consentSigned"
+    ],
+    "properties": {
+      "identityConfirmed": {
+        "type": "boolean"
+      },
+      "jewelleryDenturesRemoved": {
+        "type": "boolean"
+      },
+      "fastingConfirmed": {
+        "type": "boolean"
+      },
+      "consentSigned": {
+        "type": "boolean"
+      },
+      "lastOralIntakeAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+      },
+      "notes": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "التحضير بالقسم",
+        "titleEn": "Ward preparation",
+        "fields": [
+          "identityConfirmed",
+          "jewelleryDenturesRemoved",
+          "fastingConfirmed",
+          "consentSigned",
+          "lastOralIntakeAt",
+          "notes"
+        ]
+      }
+    ],
+    "fields": {
+      "identityConfirmed": {
+        "labelAr": "التأكد من شخصية المريض (أسورة المريض)",
+        "labelEn": "Patient identity confirmed (wristband)",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "jewelleryDenturesRemoved": {
+        "labelAr": "إزالة المجوهرات وطقم الأسنان",
+        "labelEn": "Jewellery and dentures removed",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "fastingConfirmed": {
+        "labelAr": "صوم المريض قبل الجراحة",
+        "labelEn": "Patient fasting before surgery",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "consentSigned": {
+        "labelAr": "إمضاء إقرار الموافقة على العملية",
+        "labelEn": "Surgical consent signed",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "lastOralIntakeAt": {
+        "labelAr": "آخر وقت تناول طعام أو شراب",
+        "labelEn": "Last oral intake",
+        "widget": "datetime"
+      },
+      "notes": {
+        "labelAr": "ملاحظات",
+        "labelEn": "Notes",
+        "widget": "textarea"
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["nurse"],
+  "bodyAr": null,
+  "bodyEn": null
+}

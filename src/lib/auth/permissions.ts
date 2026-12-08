@@ -19,6 +19,26 @@ export const PERMISSIONS = {
   queueCheckIn: 'queue.checkin',
   queueTransition: 'queue.transition',
   doctorDayRead: 'doctor.daylist.read',
+  // Clinical Care (Module 2). PROVISIONAL split (assumption C-05).
+  clinicalRead: 'clinical.read',
+  encounterManage: 'clinical.encounter.manage',
+  doctorNoteWrite: 'clinical.note.write',
+  nursingWrite: 'clinical.nursing.write',
+  historyWrite: 'clinical.history.write',
+  allergyWrite: 'clinical.allergy.write',
+  problemWrite: 'clinical.problem.write',
+  orderWrite: 'clinical.order.write',
+  resultWrite: 'clinical.result.write',
+  resultAcknowledge: 'clinical.result.acknowledge',
+  medicationOrder: 'clinical.medication.order',
+  medicationAdminister: 'clinical.medication.administer',
+  surgeryManage: 'clinical.surgery.manage',
+  periopWrite: 'clinical.periop.write',
+  obstetricsWrite: 'clinical.obstetrics.write',
+  formWrite: 'clinical.form.write',
+  usageWrite: 'clinical.usage.write',
+  dischargeWrite: 'clinical.discharge.write',
+  clearanceWrite: 'clinical.clearance.write',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

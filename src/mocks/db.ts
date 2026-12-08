@@ -1,5 +1,6 @@
 import type { Schemas } from '@/lib/api/schema';
 import { addDays, hospitalDate } from '@/lib/dates/format';
+import { type ClinicalDb, seedClinical } from './clinical-db';
 import { cairoLocalToUtcIso, mockClock, weekdayOf } from './clock';
 import { buildPatientFixtures } from './fixtures/patients';
 import {
@@ -40,6 +41,8 @@ export interface MockDb {
   /** Audit-like record of duplicate overrides (simulated; real audit persistence is deferred). */
   duplicateOverrides: { patientId: string; candidateIds: string[]; at: string; by: string }[];
   counters: { patient: number; appointment: number; visit: number; queue: number; related: number };
+  /** clinical-service state (Module 2). */
+  clinical: ClinicalDb;
 }
 
 export const SLOT_HORIZON_DAYS = 14;
@@ -87,6 +90,16 @@ export function doctorById(id: string) {
 function seed(): MockDb {
   const today = mockClock.today();
   const patients = buildPatientFixtures();
+  const visits: Schemas['Visit'][] = [];
+  let visitCounter = 0;
+  const clinical = seedClinical({
+    patients,
+    visits,
+    nextVisitNo: () => {
+      visitCounter += 1;
+      return visitCounter;
+    },
+  });
   const db: MockDb = {
     sessionUsername: null,
     patients,
@@ -104,14 +117,21 @@ function seed(): MockDb {
         rowVersion: 1,
       },
     ],
-    visits: [],
+    visits,
     slots: generateSlots(today),
     appointments: [],
     appointmentEvents: [],
     queue: [],
     operations: {},
     duplicateOverrides: [],
-    counters: { patient: patients.length, appointment: 0, visit: 0, queue: 0, related: 1 },
+    counters: {
+      patient: patients.length,
+      appointment: 0,
+      visit: visitCounter,
+      queue: 0,
+      related: 1,
+    },
+    clinical,
   };
   // A few appointments today for doc-1 so the day list and queue are not empty.
   const todaysDoc1 = db.slots.filter(
@@ -208,7 +228,7 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
   slot.status = slot.bookedCount >= slot.capacity ? 'booked' : 'open';
 }
 
-const STORAGE_KEY = 'jayda.mock.db.v1';
+const STORAGE_KEY = 'jayda.mock.db.v2';
 let persist = false;
 
 export let db: MockDb = seed();

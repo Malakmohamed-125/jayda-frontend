@@ -17,6 +17,8 @@ export const auth: LocaleShape<typeof ar> = {
     nurse: 'Nurse',
     clinic_manager: 'Clinic manager',
     admin: 'Administrator',
+    anesthetist: 'Anesthetist',
+    lab_tech: 'Lab technician',
   },
   session: {
     signedInAs: 'Signed in as',

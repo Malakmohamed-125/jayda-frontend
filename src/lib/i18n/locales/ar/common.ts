@@ -26,6 +26,14 @@ export const common = {
     discard: 'تجاهل التغييرات',
     keepEditing: 'متابعة التعديل',
   },
+  appointmentStatus: {
+    booked: 'محجوز',
+    arrived: 'حضر',
+    in_consultation: 'في الكشف',
+    completed: 'تم الكشف',
+    no_show: 'لم يحضر',
+    cancelled: 'ملغي',
+  },
   states: {
     loading: 'جارٍ التحميل…',
     saving: 'جارٍ الحفظ…',
@@ -46,6 +54,10 @@ export const common = {
     book: 'حجز موعد',
     queue: 'طابور الانتظار',
     myDay: 'قائمتي اليوم',
+    clinical: 'الرعاية السريرية',
+    ward: 'الأقسام الداخلية',
+    results: 'التحاليل والنتائج',
+    orBoard: 'غرف العمليات',
     skipToContent: 'تخطي إلى المحتوى',
   },
   unsaved: {

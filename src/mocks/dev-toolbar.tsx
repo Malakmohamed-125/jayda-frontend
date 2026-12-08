@@ -23,7 +23,7 @@ function MockToolbar() {
     <div
       dir="ltr"
       lang="en"
-      className="fixed bottom-3 left-3 z-[100] rounded-lg border border-amber-500 bg-amber-50 text-xs text-amber-950 shadow-lg"
+      className="fixed bottom-20 left-3 z-[100] rounded-lg border border-amber-500 bg-amber-50 text-xs text-amber-950 shadow-lg"
     >
       <button
         type="button"

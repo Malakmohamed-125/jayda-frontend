@@ -26,6 +26,8 @@ export class ApiError extends Error {
   readonly code: ErrorCode | undefined;
   readonly fieldErrors: FieldError[];
   readonly duplicates: Schemas['DuplicateCandidate'][];
+  /** Clinical warnings that may be overridden with a documented reason (e.g. ALLERGY_WARNING). */
+  readonly warnings: NonNullable<Problem['warnings']>;
   readonly requestId: string | undefined;
   /** True when a write may or may not have been applied by the server. */
   readonly outcomeUnknown: boolean;
@@ -36,6 +38,7 @@ export class ApiError extends Error {
     code?: ErrorCode | undefined;
     fieldErrors?: FieldError[] | undefined;
     duplicates?: Schemas['DuplicateCandidate'][] | undefined;
+    warnings?: Problem['warnings'] | undefined;
     requestId?: string | undefined;
     outcomeUnknown?: boolean | undefined;
   }) {
@@ -46,6 +49,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.fieldErrors = init.fieldErrors ?? [];
     this.duplicates = init.duplicates ?? [];
+    this.warnings = init.warnings ?? [];
     this.requestId = init.requestId;
     this.outcomeUnknown = init.outcomeUnknown ?? false;
   }
@@ -92,6 +96,7 @@ export function normalizeApiError(body: unknown, response: Response): ApiError {
       code: body.code,
       fieldErrors: body.errors,
       duplicates: body.duplicates,
+      warnings: body.warnings,
       requestId: body.requestId ?? requestId,
     });
   }

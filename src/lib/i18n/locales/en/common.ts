@@ -29,6 +29,14 @@ export const common: LocaleShape<typeof ar> = {
     discard: 'Discard changes',
     keepEditing: 'Keep editing',
   },
+  appointmentStatus: {
+    booked: 'Booked',
+    arrived: 'Arrived',
+    in_consultation: 'In consultation',
+    completed: 'Completed',
+    no_show: 'No-show',
+    cancelled: 'Cancelled',
+  },
   states: {
     loading: 'Loading…',
     saving: 'Saving…',
@@ -49,6 +57,10 @@ export const common: LocaleShape<typeof ar> = {
     book: 'Book appointment',
     queue: 'Waiting queue',
     myDay: 'My day',
+    clinical: 'Clinical care',
+    ward: 'In-patient wards',
+    results: 'Results worklist',
+    orBoard: 'Operating rooms',
     skipToContent: 'Skip to content',
   },
   unsaved: {

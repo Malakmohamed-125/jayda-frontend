@@ -273,6 +273,366 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     expect(errors).toEqual([]);
   });
 
+  it('clinical-service endpoints (success, warning and error statuses)', async () => {
+    const h = header;
+    await authActions.signIn('doctor1');
+    await apiClient.GET('/v1/clinical/reference');
+    await apiClient.GET('/v1/clinical/icd10', { params: { query: { q: 'O8' } } });
+    await apiClient.GET('/v1/clinical/icd10', { params: { query: { q: 'O' } } }); // 400
+    await apiClient.GET('/v1/clinical/encounters', {
+      params: { query: { status: 'open', type: 'inpatient' } },
+    });
+    const ward = db.clinical.encounters.find((e) => e.encounterType === 'inpatient')!;
+    const encounterId = ward.id;
+    const patientId = ward.patientId;
+    await apiClient.GET('/v1/clinical/encounters/{encounterId}', {
+      params: { path: { encounterId } },
+    });
+    await apiClient.GET('/v1/clinical/encounters/{encounterId}', {
+      params: { path: { encounterId: 'nope' } },
+    }); // 404
+    // In-patient stays are not completed from the consultation endpoint (409).
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/complete', {
+      params: { path: { encounterId }, header: h() },
+      body: { rowVersion: ward.rowVersion },
+    });
+    await apiClient.POST('/v1/clinical/encounters', {
+      params: { header: h() },
+      body: { queueEntryId: 'missing' },
+    }); // 404
+    const note = await apiClient.POST('/v1/clinical/encounters/{encounterId}/notes', {
+      params: { path: { encounterId }, header: h() },
+      body: { noteType: 'doctor', body: 'Synthetic progress note' },
+    });
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/notes', {
+      params: { path: { encounterId }, header: h() },
+      body: { noteType: 'doctor', body: '' },
+    }); // 400
+    await apiClient.GET('/v1/clinical/encounters/{encounterId}/notes', {
+      params: { path: { encounterId } },
+    });
+    const amended = await apiClient.POST('/v1/clinical/notes/{noteId}/amend', {
+      params: { path: { noteId: note.data!.id }, header: h() },
+      body: { body: 'Corrected note', reason: 'typo' },
+    });
+    await apiClient.POST('/v1/clinical/notes/{noteId}/entered-in-error', {
+      params: { path: { noteId: amended.data!.id }, header: h() },
+      body: { reason: 'wrong patient' },
+    });
+    await apiClient.GET('/v1/patients/{patientId}/clinical-summary', {
+      params: { path: { patientId } },
+    });
+    const conditions = {
+      hypertension: false,
+      diabetes: true,
+      heartDisease: false,
+      liverDisease: false,
+      chestDisease: false,
+      kidneyDisease: false,
+      contactLenses: false,
+      pacemaker: false,
+      anemia: false,
+      bleedingTendency: false,
+      thrombosis: false,
+      allergy: true,
+      dentures: false,
+      hearingAid: false,
+      anesthesiaProblem: false,
+    };
+    await apiClient.POST('/v1/patients/{patientId}/history', {
+      params: { path: { patientId }, header: h() },
+      body: { conditions, answeredBy: 'patient', answeredByName: 'Synthetic', encounterId },
+    });
+    await apiClient.GET('/v1/patients/{patientId}/history', { params: { path: { patientId } } });
+    const allergy = await apiClient.POST('/v1/patients/{patientId}/allergies', {
+      params: { path: { patientId }, header: h() },
+      body: { substance: 'Latex', severity: 'moderate', reaction: null },
+    });
+    await apiClient.GET('/v1/patients/{patientId}/allergies', { params: { path: { patientId } } });
+    await apiClient.POST('/v1/clinical/allergies/{allergyId}/status', {
+      params: { path: { allergyId: allergy.data!.id }, header: h() },
+      body: { status: 'inactive', rowVersion: 1 },
+    });
+    const prob = await apiClient.POST('/v1/patients/{patientId}/problems', {
+      params: { path: { patientId }, header: h() },
+      body: { icd10Code: 'O13', description: 'Gestational hypertension' },
+    });
+    await apiClient.GET('/v1/patients/{patientId}/problems', { params: { path: { patientId } } });
+    await apiClient.POST('/v1/clinical/problems/{problemId}/status', {
+      params: { path: { problemId: prob.data!.id }, header: h() },
+      body: { status: 'resolved', rowVersion: 99 },
+    }); // 409
+    const order = await apiClient.POST('/v1/clinical/encounters/{encounterId}/orders', {
+      params: { path: { encounterId }, header: h() },
+      body: { testCode: 'K', priority: 'urgent', clinicalNote: null },
+    });
+    await apiClient.GET('/v1/clinical/encounters/{encounterId}/orders', {
+      params: { path: { encounterId } },
+    });
+    await apiClient.POST('/v1/clinical/orders/{orderId}/cancel', {
+      params: { path: { orderId: order.data!.id }, header: h() },
+      body: { rowVersion: 1, reason: 'duplicate' },
+    });
+    const meds = await apiClient.POST('/v1/clinical/encounters/{encounterId}/medication-orders', {
+      params: { path: { encounterId }, header: h() },
+      body: {
+        itemCode: 'AMOXCLAV-1G',
+        dose: 1,
+        route: 'PO',
+        frequencyCode: 'BID',
+        prn: false,
+        startsAt: '2026-12-07T06:00:00Z',
+      },
+    }); // 409 ALLERGY_WARNING (seeded penicillin allergy)
+    expect(meds.response.status).toBe(409);
+    const stat = await apiClient.POST('/v1/clinical/encounters/{encounterId}/medication-orders', {
+      params: { path: { encounterId }, header: h() },
+      body: {
+        itemCode: 'ONDAN-4',
+        dose: 4,
+        route: 'IV',
+        frequencyCode: 'PRN',
+        prn: true,
+        prnIndication: 'nausea',
+        startsAt: '2026-12-07T06:00:00Z',
+      },
+    });
+    await apiClient.POST('/v1/clinical/medication-orders/{orderId}/stop', {
+      params: { path: { orderId: stat.data!.id }, header: h() },
+      body: { rowVersion: 1, reason: 'no longer needed' },
+    });
+    await apiClient.POST('/v1/clinical/surgical-cases', {
+      params: { header: h() },
+      body: {
+        patientId,
+        procedureText: 'Diagnostic laparoscopy',
+        orRoom: 3,
+        plannedStart: '2026-12-07T12:00:00Z',
+        team: [{ staffId: 'u-doc-1', role: 'surgeon' }],
+      },
+    });
+    const caseId = db.clinical.cases[0]!.id;
+    await apiClient.GET('/v1/clinical/surgical-cases', {
+      params: { query: { date: '2026-12-07' } },
+    });
+    await apiClient.GET('/v1/clinical/surgical-cases/{caseId}', { params: { path: { caseId } } });
+    await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/status', {
+      params: { path: { caseId }, header: h() },
+      body: { to: 'done', rowVersion: 1 },
+    }); // 409: still planned
+    await apiClient.GET('/v1/patients/{patientId}/pregnancies', {
+      params: { path: { patientId } },
+    });
+    const preg = await apiClient.POST('/v1/patients/{patientId}/pregnancies', {
+      params: { path: { patientId }, header: h() },
+      body: { lmp: '2026-03-10', edd: null, gravida: 1, para: 0, previousCsCount: 0 },
+    });
+    await apiClient.POST('/v1/clinical/pregnancies/{episodeId}/deliveries', {
+      params: { path: { episodeId: preg.data!.id }, header: h() },
+      body: {
+        deliveredAt: '2026-12-07T06:30:00Z',
+        mode: 'svd',
+        gestationalWeeks: 38,
+        presentation: 'cephalic',
+        laborOnset: 'spontaneous',
+        fetusCount: 1,
+        caseId: null,
+        newborns: [
+          {
+            bornAt: '2026-12-07T06:30:00Z',
+            sex: 'male',
+            weightG: 3300,
+            apgar1: 8,
+            apgar5: 9,
+            apgar10: null,
+            resuscitation: { tactile: false, ambu: false, intubation: false },
+            pediatricianStaffId: 'st-ped-1',
+          },
+        ],
+      },
+    });
+    await apiClient.GET('/v1/clinical/form-templates');
+    const form = await apiClient.POST('/v1/clinical/forms', {
+      params: { header: h() },
+      body: {
+        templateCode: 'admission_rules',
+        templateVersion: 1,
+        patientId,
+        encounterId,
+        payload: { rulesRead: true },
+      },
+    });
+    const draft = await apiClient.POST('/v1/clinical/forms/{formId}/draft', {
+      params: { path: { formId: form.data!.id }, header: h() },
+      body: { payload: { rulesRead: true }, rowVersion: 1 },
+    });
+    await apiClient.POST('/v1/clinical/forms/{formId}/signatures', {
+      params: { path: { formId: form.data!.id }, header: h() },
+      body: {
+        signerRole: 'patient',
+        signerName: 'Synthetic patient',
+        signatureImage: 'data:image/png;base64,AAAA',
+        payloadHash: draft.data!.payloadHash,
+        rowVersion: draft.data!.rowVersion,
+      },
+    }); // 422 FORM_INCOMPLETE (consentToTreatment missing)
+    await apiClient.GET('/v1/clinical/forms', { params: { query: { patientId } } });
+    await apiClient.GET('/v1/clinical/forms/{formId}', {
+      params: { path: { formId: form.data!.id } },
+    });
+    await apiClient.GET('/v1/clinical/encounters/{encounterId}/discharge', {
+      params: { path: { encounterId } },
+    });
+    const summary = await apiClient.POST(
+      '/v1/clinical/encounters/{encounterId}/discharge/summary',
+      {
+        params: { path: { encounterId }, header: h() },
+        body: {
+          diagnosis: 'Post caesarean, stable',
+          dischargeCondition: 'improved',
+          consultantInformed: true,
+        },
+      },
+    );
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/discharge/summary/sign', {
+      params: { path: { encounterId }, header: h() },
+      body: { rowVersion: summary.data!.summary!.rowVersion },
+    });
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/discharge/clearance/{itemCode}', {
+      params: { path: { encounterId, itemCode: 'meds_reviewed' }, header: h() },
+    });
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/discharge/complete', {
+      params: { path: { encounterId }, header: h() },
+    }); // 422 DISCHARGE_INCOMPLETE
+
+    // Nurse: vitals, nursing note, medication chart, item usage.
+    await authActions.signIn('nurse1');
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/vitals', {
+      params: { path: { encounterId }, header: h() },
+      body: { takenAt: '2026-12-07T06:50:00Z', context: 'ward', pulse: 120, bpSys: 130, bpDia: 85 },
+    });
+    await apiClient.POST('/v1/clinical/encounters/{encounterId}/vitals', {
+      params: { path: { encounterId }, header: h() },
+      body: { takenAt: '2026-12-07T06:50:00Z', context: 'ward' },
+    }); // 400
+    await apiClient.GET('/v1/patients/{patientId}/vitals', {
+      params: { path: { patientId }, query: { encounterId } },
+    });
+    const chart = await apiClient.GET('/v1/clinical/encounters/{encounterId}/medication-chart', {
+      params: { path: { encounterId }, query: { date: '2026-12-07' } },
+    });
+    const due = chart.data!.administrations.find((a) => a.status === 'due')!;
+    await apiClient.POST('/v1/clinical/administrations/{administrationId}/record', {
+      params: { path: { administrationId: due.id }, header: h() },
+      body: {
+        status: 'held',
+        reason: 'patient asleep',
+        rowVersion: due.rowVersion,
+        barcodeConfirmed: false,
+      },
+    });
+    const prnOrder = chart.data!.orders.find((o) => o.prn && o.status === 'active')!;
+    await apiClient.POST('/v1/clinical/medication-orders/{orderId}/prn-doses', {
+      params: { path: { orderId: prnOrder.id }, header: h() },
+      body: { reason: 'pain 7/10', barcodeConfirmed: true, batchRef: null },
+    });
+    const used = await apiClient.POST('/v1/clinical/usage', {
+      params: { header: h() },
+      body: {
+        patientId,
+        encounterId,
+        context: 'ward',
+        kitCode: null,
+        entries: [{ itemCode: 'CANN-18', qty: 1, sizeSpec: '20G' }],
+      },
+    });
+    await apiClient.GET('/v1/clinical/usage', { params: { query: { encounterId } } });
+    await apiClient.POST('/v1/clinical/usage/{usageId}/reverse', {
+      params: { path: { usageId: used.data!.items[0]!.id }, header: h() },
+      body: { reason: 'recorded twice' },
+    });
+
+    // OR nurse flow on the planned case: count, closure warning, PACU.
+    const planned = db.clinical.cases.find((c) => c.status === 'planned')!;
+    const at = (t: string) => `2026-12-07T${t}:00.000Z`;
+    let version = planned.rowVersion;
+    const milestone = async (
+      m: 'inOr' | 'anesthesiaStart' | 'incision' | 'closure' | 'outOr',
+      t: string,
+      overrideReason: string | null = null,
+    ) => {
+      const r = await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/milestones', {
+        params: { path: { caseId: planned.id }, header: h() },
+        body: { milestone: m, at: at(t), rowVersion: version, overrideReason },
+      });
+      if (r.data) version = r.data.rowVersion;
+      return r;
+    };
+    await milestone('inOr', '05:00');
+    await milestone('incision', '05:10');
+    const sheet = await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/lines', {
+      params: { path: { caseId: planned.id }, header: h() },
+      body: { itemType: 'Gauze', initialCount: 10 },
+    });
+    await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/lines/{lineId}', {
+      params: { path: { caseId: planned.id, lineId: sheet.data!.lines[0]!.id }, header: h() },
+      body: { rowVersion: 1, addedCount: 0, closingCount: 9, finalCount: 9 },
+    });
+    await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/sign-off', {
+      params: { path: { caseId: planned.id }, header: h() },
+      body: { verifiedByStaffId: 'st-nur-3', overrideReason: null },
+    }); // 409 COUNT_NOT_RECONCILED
+    await apiClient.GET('/v1/clinical/surgical-cases/{caseId}/counts', {
+      params: { path: { caseId: planned.id } },
+    });
+    expect((await milestone('closure', '05:40')).response.status).toBe(409);
+    await milestone('closure', '05:40', 'x-ray confirmed no retained gauze');
+    await milestone('outOr', '05:50');
+    await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/pacu', {
+      params: { path: { caseId: planned.id }, header: h() },
+      body: {
+        assessedAt: at('06:00'),
+        activity: 2,
+        respiration: 2,
+        circulation: 2,
+        consciousness: 1,
+        oxygenSaturation: 2,
+        pulse: 80,
+      },
+    });
+    await apiClient.GET('/v1/clinical/surgical-cases/{caseId}/pacu', {
+      params: { path: { caseId: planned.id } },
+    });
+    await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/milestones', {
+      params: { path: { caseId: planned.id }, header: h() },
+      body: { milestone: 'closure', at: at('06:10'), rowVersion: 1 },
+    }); // 409 version conflict
+    await apiClient.POST('/v1/clinical/medication-orders/{orderId}/stop', {
+      params: { path: { orderId: prnOrder.id }, header: h() },
+      body: { rowVersion: prnOrder.rowVersion, reason: 'nurse cannot stop' },
+    }); // 403
+
+    // Lab technician enters a critical result; the doctor acknowledges it.
+    await authActions.signIn('lab1');
+    await apiClient.GET('/v1/clinical/orders', { params: { query: { status: 'requested' } } });
+    const pending = db.clinical.orders.find((o) => o.status === 'requested')!;
+    await apiClient.POST('/v1/clinical/orders/{orderId}/result', {
+      params: { path: { orderId: pending.id }, header: h() },
+      body: { rowVersion: pending.rowVersion, value: 520, markCritical: false },
+    });
+    await authActions.signIn('doctor1');
+    await apiClient.GET('/v1/clinical/orders', {
+      params: { query: { criticalUnacknowledged: true } },
+    });
+    await apiClient.POST('/v1/clinical/orders/{orderId}/acknowledge', {
+      params: { path: { orderId: pending.id }, header: h() },
+      body: { rowVersion: pending.rowVersion },
+    });
+
+    const errors = await validate(recorder);
+    expect(errors).toEqual([]);
+  });
+
   it('every contract operation is exercised by the suites above (coverage of the mock inventory)', () => {
     const missing = contract.operations().filter((id) => !exercised.has(id));
     expect(missing).toEqual([]);

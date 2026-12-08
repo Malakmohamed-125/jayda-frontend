@@ -1,0 +1,56 @@
+{
+  "code": "admission_rules",
+  "version": 1,
+  "titleAr": "تعليمات الدخول والإقرار بها",
+  "titleEn": "Admission instructions acknowledgement",
+  "category": "admission",
+  "context": "encounter",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["rulesRead", "consentToTreatment"],
+    "properties": {
+      "rulesRead": {
+        "const": true
+      },
+      "consentToTreatment": {
+        "const": true
+      },
+      "companionName": {
+        "type": "string",
+        "maxLength": 120
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "الإقرار",
+        "titleEn": "Acknowledgement",
+        "fields": ["rulesRead", "consentToTreatment", "companionName"]
+      }
+    ],
+    "fields": {
+      "rulesRead": {
+        "labelAr": "تمت قراءة تعليمات الدخول وفهمها",
+        "labelEn": "Admission instructions read and understood",
+        "widget": "checkbox"
+      },
+      "consentToTreatment": {
+        "labelAr": "الموافقة على دخول المركز وتلقي العلاج",
+        "labelEn": "Consent to admission and treatment",
+        "widget": "checkbox"
+      },
+      "companionName": {
+        "labelAr": "اسم المرافق",
+        "labelEn": "Companion name",
+        "widget": "text"
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["patient"],
+  "bodyAr": "[نص مؤقت: يُستبدل بالنص المعتمد من النموذج الورقي للمستشفى بعد المراجعة القانونية]",
+  "bodyEn": "[PROVISIONAL placeholder: replace with the hospital-approved wording from the paper form after legal review]"
+}

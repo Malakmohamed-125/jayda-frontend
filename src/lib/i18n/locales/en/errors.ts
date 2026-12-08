@@ -51,6 +51,14 @@ export const errors: LocaleShape<typeof ar> = {
     RATE_LIMITED: 'Too many requests',
     INTERNAL_ERROR: 'Server error',
     SERVICE_UNAVAILABLE: 'Service unavailable',
+    ENCOUNTER_CLOSED: 'This encounter is closed; nothing can be added to it',
+    ALLERGY_WARNING:
+      'Allergy warning: the patient has a recorded allergy that may conflict with this medication',
+    COUNT_NOT_RECONCILED: 'The count is not reconciled or not signed off',
+    FORM_LOCKED: 'This form is signed and cannot be edited. Create an amendment instead',
+    FORM_HASH_MISMATCH: 'The form content changed before signing. Review it and sign again',
+    FORM_INCOMPLETE: 'The form is incomplete',
+    DISCHARGE_INCOMPLETE: 'Discharge steps are incomplete',
   },
   field: {
     required: 'This field is required',

@@ -1,0 +1,237 @@
+{
+  "code": "intraop_anesthesia",
+  "version": 1,
+  "titleAr": "سجل التخدير أثناء العملية",
+  "titleEn": "Intra-operative anesthesia record",
+  "category": "periop",
+  "context": "case",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["technique", "airway", "unusualEvents", "postopCondition", "dischargeTo"],
+    "properties": {
+      "technique": {
+        "enum": ["general", "spinal", "epidural", "regional", "local", "sedation"]
+      },
+      "airway": {
+        "enum": ["none", "mask", "lma", "ett"]
+      },
+      "ettSize": {
+        "type": "string",
+        "maxLength": 10
+      },
+      "inductionDrugs": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "maintenance": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "fluidsInMl": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+      },
+      "bloodLossMl": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+      },
+      "urineMl": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000
+      },
+      "unusualEvents": {
+        "type": "boolean"
+      },
+      "unusualEventsDetail": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "postopCondition": {
+        "enum": ["awake", "unconscious"]
+      },
+      "dischargeTo": {
+        "enum": ["pacu", "icu"]
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "التخدير",
+        "titleEn": "Anesthesia",
+        "fields": ["technique", "airway", "ettSize", "inductionDrugs", "maintenance"]
+      },
+      {
+        "titleAr": "التوازن",
+        "titleEn": "Balance",
+        "fields": ["fluidsInMl", "bloodLossMl", "urineMl"]
+      },
+      {
+        "titleAr": "الأحداث والنقل",
+        "titleEn": "Events and transfer",
+        "fields": ["unusualEvents", "unusualEventsDetail", "postopCondition", "dischargeTo"]
+      }
+    ],
+    "fields": {
+      "technique": {
+        "labelAr": "أسلوب التخدير",
+        "labelEn": "Anesthesia technique",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "general",
+            "labelAr": "كلي",
+            "labelEn": "General"
+          },
+          {
+            "value": "spinal",
+            "labelAr": "نصفي",
+            "labelEn": "Spinal"
+          },
+          {
+            "value": "epidural",
+            "labelAr": "فوق الجافية",
+            "labelEn": "Epidural"
+          },
+          {
+            "value": "regional",
+            "labelAr": "إحصار",
+            "labelEn": "Regional"
+          },
+          {
+            "value": "local",
+            "labelAr": "موضعي",
+            "labelEn": "Local"
+          },
+          {
+            "value": "sedation",
+            "labelAr": "تهدئة",
+            "labelEn": "Sedation"
+          }
+        ]
+      },
+      "airway": {
+        "labelAr": "مجرى الهواء",
+        "labelEn": "Airway",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "none",
+            "labelAr": "لا يوجد",
+            "labelEn": "None"
+          },
+          {
+            "value": "mask",
+            "labelAr": "قناع",
+            "labelEn": "Mask"
+          },
+          {
+            "value": "lma",
+            "labelAr": "LMA",
+            "labelEn": "LMA"
+          },
+          {
+            "value": "ett",
+            "labelAr": "أنبوب رغامي",
+            "labelEn": "ETT"
+          }
+        ]
+      },
+      "ettSize": {
+        "labelAr": "مقاس الأنبوب",
+        "labelEn": "Tube size",
+        "widget": "text"
+      },
+      "inductionDrugs": {
+        "labelAr": "أدوية التحريض",
+        "labelEn": "Induction drugs",
+        "widget": "textarea"
+      },
+      "maintenance": {
+        "labelAr": "الاستمرار",
+        "labelEn": "Maintenance",
+        "widget": "textarea"
+      },
+      "fluidsInMl": {
+        "labelAr": "السوائل (مل)",
+        "labelEn": "Fluids in (ml)",
+        "widget": "number"
+      },
+      "bloodLossMl": {
+        "labelAr": "فقد الدم (مل)",
+        "labelEn": "Blood loss (ml)",
+        "widget": "number"
+      },
+      "urineMl": {
+        "labelAr": "البول (مل)",
+        "labelEn": "Urine (ml)",
+        "widget": "number"
+      },
+      "unusualEvents": {
+        "labelAr": "أحداث غير معتادة",
+        "labelEn": "Unusual events",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "unusualEventsDetail": {
+        "labelAr": "تفاصيل الأحداث",
+        "labelEn": "Event details",
+        "widget": "textarea"
+      },
+      "postopCondition": {
+        "labelAr": "الحالة بعد العملية",
+        "labelEn": "Post-op condition",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "awake",
+            "labelAr": "مستيقظ",
+            "labelEn": "Awake"
+          },
+          {
+            "value": "unconscious",
+            "labelAr": "غير واع",
+            "labelEn": "Unconscious"
+          }
+        ]
+      },
+      "dischargeTo": {
+        "labelAr": "النقل إلى",
+        "labelEn": "Discharge to",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "pacu",
+            "labelAr": "الإفاقة",
+            "labelEn": "PACU"
+          },
+          {
+            "value": "icu",
+            "labelAr": "العناية المركزة",
+            "labelEn": "ICU"
+          }
+        ]
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["anesthetist"],
+  "bodyAr": null,
+  "bodyEn": null
+}

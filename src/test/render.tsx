@@ -9,6 +9,9 @@ import { i18n } from '@/lib/i18n/i18n';
 import { createQueryClient } from '@/lib/query/query-client';
 import { db } from '@/mocks/db';
 
+export type MockUsername =
+  'reception1' | 'doctor1' | 'nurse1' | 'manager1' | 'admin1' | 'anesthetist1' | 'lab1';
+
 export function createTestQueryClient(): QueryClient {
   const client = createQueryClient();
   client.setDefaultOptions({
@@ -19,9 +22,7 @@ export function createTestQueryClient(): QueryClient {
 }
 
 /** Sign in a synthetic mock user through the real auth flow (simulated session API). */
-export async function signInAs(
-  username: 'reception1' | 'doctor1' | 'nurse1' | 'manager1' | 'admin1',
-) {
+export async function signInAs(username: MockUsername) {
   await authActions.signIn(username);
   return db;
 }

@@ -23,7 +23,7 @@ export const QUEUE_TRANSITIONS: Record<QueueState, QueueState[]> = {
   left: [],
 };
 
-function addEvent(
+export function addEvent(
   appointmentId: string,
   event: Schemas['AppointmentEvent']['event'],
   byName: string,
@@ -97,7 +97,7 @@ function openVisitAndQueue(input: {
   return { visit, entry };
 }
 
-function bumped(appointment: Appointment, changes: Partial<Appointment>): Appointment {
+export function bumped(appointment: Appointment, changes: Partial<Appointment>): Appointment {
   Object.assign(appointment, changes, { rowVersion: appointment.rowVersion + 1 });
   return appointment;
 }

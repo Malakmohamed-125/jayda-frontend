@@ -1,6 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 
-type DemoUser = 'reception1' | 'doctor1' | 'nurse1' | 'manager1' | 'admin1';
+type DemoUser =
+  'reception1' | 'doctor1' | 'nurse1' | 'manager1' | 'admin1' | 'anesthetist1' | 'lab1';
 
 /** Reset mock state, then sign in through the simulated sign-in page. */
 export async function signIn(page: Page, username: DemoUser, path = '/') {

@@ -17,6 +17,35 @@ const receptionPermissions = [
   P.queueTransition,
 ];
 
+const doctorClinical = [
+  P.clinicalRead,
+  P.encounterManage,
+  P.doctorNoteWrite,
+  P.historyWrite,
+  P.allergyWrite,
+  P.problemWrite,
+  P.orderWrite,
+  P.resultAcknowledge,
+  P.medicationOrder,
+  P.surgeryManage,
+  P.periopWrite,
+  P.obstetricsWrite,
+  P.formWrite,
+  P.dischargeWrite,
+  P.clearanceWrite,
+];
+const nurseClinical = [
+  P.clinicalRead,
+  P.nursingWrite,
+  P.historyWrite,
+  P.allergyWrite,
+  P.medicationAdminister,
+  P.periopWrite,
+  P.formWrite,
+  P.usageWrite,
+  P.clearanceWrite,
+];
+
 export interface MockUser {
   username: string;
   user: Schemas['Session']['user'];
@@ -50,6 +79,7 @@ export const mockUsers: MockUser[] = [
       P.queueRead,
       P.queueTransition,
       P.doctorDayRead,
+      ...doctorClinical,
     ],
   },
   {
@@ -61,7 +91,7 @@ export const mockUsers: MockUser[] = [
       role: 'nurse',
       doctorId: null,
     },
-    permissions: [P.patientRead, P.queueRead],
+    permissions: [P.patientRead, P.queueRead, ...nurseClinical],
   },
   {
     username: 'manager1',
@@ -83,6 +113,40 @@ export const mockUsers: MockUser[] = [
       role: 'admin',
       doctorId: null,
     },
-    permissions: Object.values(P),
+    // A system administrator manages accounts and reference data; writing clinical records is
+    // reserved for clinical roles (C-05). Read access is kept for support.
+    permissions: Object.values(P).filter((p) => !p.startsWith('clinical.') || p === P.clinicalRead),
+  },
+  {
+    username: 'anesthetist1',
+    user: {
+      id: 'u-ane-1',
+      displayNameAr: 'د. رانيا عبد الله (تجريبي)',
+      displayNameEn: 'Dr. Rania Abdallah (demo)',
+      role: 'anesthetist',
+      doctorId: null,
+    },
+    permissions: [
+      P.patientRead,
+      P.clinicalRead,
+      P.doctorNoteWrite,
+      P.historyWrite,
+      P.allergyWrite,
+      P.medicationOrder,
+      P.periopWrite,
+      P.formWrite,
+      P.usageWrite,
+    ],
+  },
+  {
+    username: 'lab1',
+    user: {
+      id: 'u-lab-1',
+      displayNameAr: 'كريم ناصر (تجريبي)',
+      displayNameEn: 'Karim Nasser (demo)',
+      role: 'lab_tech',
+      doctorId: null,
+    },
+    permissions: [P.patientRead, P.clinicalRead, P.resultWrite],
   },
 ];

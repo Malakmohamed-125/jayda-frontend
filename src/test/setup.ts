@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import '@/lib/i18n/types';
 import { i18n } from '@/lib/i18n/i18n';
 import { authActions } from '@/lib/auth/auth-store';
@@ -27,6 +27,9 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  // The UI and the mock server share one fixed "now". Only Date is faked; timers stay real.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(TEST_NOW);
   mockClock.set(TEST_NOW);
   resetMockDb();
   scenarios.reset(0);
@@ -36,6 +39,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   server.resetHandlers();
 });
 

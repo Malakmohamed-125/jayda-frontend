@@ -1,0 +1,194 @@
+{
+  "code": "consent_surgical",
+  "version": 1,
+  "titleAr": "نموذج الموافقة المستنيرة للتدخل الجراحي",
+  "titleEn": "Informed consent for surgery",
+  "category": "consent",
+  "context": "case",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "procedure",
+      "anesthesiaType",
+      "surgeonName",
+      "natureExplained",
+      "risksExplained",
+      "alternativesExplained",
+      "additionalProceduresConsent",
+      "capacity",
+      "signerName"
+    ],
+    "properties": {
+      "procedure": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "anesthesiaType": {
+        "enum": ["general", "regional", "local", "none"]
+      },
+      "surgeonName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "natureExplained": {
+        "const": true
+      },
+      "risksExplained": {
+        "const": true
+      },
+      "alternativesExplained": {
+        "const": true
+      },
+      "additionalProceduresConsent": {
+        "type": "boolean"
+      },
+      "capacity": {
+        "enum": ["patient", "guardian", "relative"]
+      },
+      "signerName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "signerNationalId": {
+        "type": "string",
+        "pattern": "^(\\d{14})?$"
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "الإجراء",
+        "titleEn": "Procedure",
+        "fields": ["procedure", "anesthesiaType", "surgeonName"]
+      },
+      {
+        "titleAr": "الشرح",
+        "titleEn": "Explanation",
+        "fields": [
+          "natureExplained",
+          "risksExplained",
+          "alternativesExplained",
+          "additionalProceduresConsent"
+        ]
+      },
+      {
+        "titleAr": "الموقّع",
+        "titleEn": "Signer",
+        "fields": ["capacity", "signerName", "signerNationalId"]
+      }
+    ],
+    "fields": {
+      "procedure": {
+        "labelAr": "الإجراء الجراحي",
+        "labelEn": "Procedure",
+        "widget": "text"
+      },
+      "anesthesiaType": {
+        "labelAr": "تحت مخدر",
+        "labelEn": "Anesthesia",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "general",
+            "labelAr": "كلي",
+            "labelEn": "General"
+          },
+          {
+            "value": "regional",
+            "labelAr": "نصفي",
+            "labelEn": "Regional"
+          },
+          {
+            "value": "local",
+            "labelAr": "موضعي",
+            "labelEn": "Local"
+          },
+          {
+            "value": "none",
+            "labelAr": "بدون تخدير",
+            "labelEn": "Without anesthesia"
+          }
+        ]
+      },
+      "surgeonName": {
+        "labelAr": "اسم الطبيب المعالج",
+        "labelEn": "Treating surgeon",
+        "widget": "text"
+      },
+      "natureExplained": {
+        "labelAr": "تم شرح طبيعة الإجراء بلغة مفهومة",
+        "labelEn": "Nature of the procedure explained in understandable language",
+        "widget": "checkbox"
+      },
+      "risksExplained": {
+        "labelAr": "تم شرح المضاعفات المحتملة",
+        "labelEn": "Possible complications explained",
+        "widget": "checkbox"
+      },
+      "alternativesExplained": {
+        "labelAr": "تم شرح البدائل المتاحة (إن وجدت)",
+        "labelEn": "Available alternatives explained (if any)",
+        "widget": "checkbox"
+      },
+      "additionalProceduresConsent": {
+        "labelAr": "الموافقة على أي إجراء طبي تقتضيه الضرورة أثناء العملية",
+        "labelEn": "Consent to any procedure required by necessity during the operation",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "capacity": {
+        "labelAr": "صفة الموقّع",
+        "labelEn": "Signer capacity",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "patient",
+            "labelAr": "المريض نفسه",
+            "labelEn": "The patient"
+          },
+          {
+            "value": "guardian",
+            "labelAr": "الولي / الوصي / القيم",
+            "labelEn": "Guardian"
+          },
+          {
+            "value": "relative",
+            "labelAr": "أحد الأقارب حتى الدرجة الثانية",
+            "labelEn": "Relative (up to second degree)"
+          }
+        ]
+      },
+      "signerName": {
+        "labelAr": "اسم الموقّع",
+        "labelEn": "Signer name",
+        "widget": "text"
+      },
+      "signerNationalId": {
+        "labelAr": "الرقم القومي للموقّع",
+        "labelEn": "Signer national ID",
+        "widget": "text"
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["patient", "witness", "doctor"],
+  "bodyAr": "[نص مؤقت: يُستبدل بالنص المعتمد من النموذج الورقي للمستشفى بعد المراجعة القانونية]",
+  "bodyEn": "[PROVISIONAL placeholder: replace with the hospital-approved wording from the paper form after legal review]"
+}

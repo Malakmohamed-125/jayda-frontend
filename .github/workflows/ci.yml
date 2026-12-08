@@ -28,6 +28,8 @@ jobs:
         run: npm run api:lint
       - name: Generated API types are in sync with the contract
         run: npm run api:check
+      - name: Generated form validators are in sync with the form templates
+        run: npm run forms:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check

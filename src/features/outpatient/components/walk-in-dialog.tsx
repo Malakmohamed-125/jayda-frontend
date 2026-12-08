@@ -1,0 +1,165 @@
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { InlineAlert } from '@/components/feedback/inline-alert';
+import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { PatientPicker, usePatient } from '@/features/patient-access/public';
+import { useAddWalkIn } from '../hooks/use-outpatient-mutations';
+import type { Clinic, Doctor } from '../types/outpatient.types';
+import { doctorName, localName } from '../utils/display';
+
+/** Walk-in arrival without an appointment (FAP Module 8). Identity check is mandatory (A-04). */
+export function WalkInDialog({
+  clinics,
+  doctors,
+  onClose,
+}: {
+  clinics: Clinic[];
+  doctors: Doctor[];
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const ids = { clinic: useId(), doctor: useId() };
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [clinicId, setClinicId] = useState('');
+  const [doctorId, setDoctorId] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const patient = usePatient(patientId ?? '');
+  const unverified = patient.data !== undefined && patient.data.verificationStatus !== 'verified';
+  const inactive = patient.data !== undefined && patient.data.status !== 'active';
+  const walkIn = useAddWalkIn((entry) => {
+    toast.success(t('outpatient.queue.walkIn.done', { queueNo: entry.queueNo }));
+    onClose();
+  });
+  const doctorOptions = doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId));
+  const valid =
+    patientId !== null &&
+    clinicId !== '' &&
+    doctorId !== '' &&
+    confirmed &&
+    !unverified &&
+    !inactive;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !walkIn.isPending && onClose()}>
+      <DialogContent title={t('outpatient.queue.walkIn.title')}>
+        <form
+          className="space-y-3"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            setShowErrors(true);
+            if (!valid) return;
+            void walkIn.submit({ patientId, clinicId, doctorId });
+          }}
+        >
+          <PatientPicker
+            patientId={patientId}
+            onChange={setPatientId}
+            labels={{
+              label: t('outpatient.patientPicker.label'),
+              placeholder: t('outpatient.patientPicker.placeholder'),
+              noResults: t('outpatient.patientPicker.noResults'),
+              change: t('outpatient.patientPicker.change'),
+              notActive: t('outpatient.patientPicker.notActive'),
+            }}
+          />
+          {unverified && patientId ? (
+            <InlineAlert
+              tone="warning"
+              title={t('outpatient.checkIn.unverifiedPatient')}
+              action={
+                <Button asChild variant="secondary" size="sm">
+                  <Link to={`/patients/${patientId}/edit`}>
+                    {t('outpatient.checkIn.openProfile')}
+                  </Link>
+                </Button>
+              }
+            />
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor={ids.clinic}>{t('outpatient.common.clinic')} *</Label>
+              <NativeSelect
+                id={ids.clinic}
+                className="mt-1"
+                required
+                aria-invalid={showErrors && clinicId === '' ? true : undefined}
+                value={clinicId}
+                onChange={(e) => {
+                  setClinicId(e.target.value);
+                  setDoctorId('');
+                }}
+              >
+                <option value="">{t('outpatient.common.select')}</option>
+                {clinics.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {localName(c, i18n.language)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div>
+              <Label htmlFor={ids.doctor}>{t('outpatient.common.doctor')} *</Label>
+              <NativeSelect
+                id={ids.doctor}
+                className="mt-1"
+                required
+                disabled={clinicId === ''}
+                aria-invalid={showErrors && doctorId === '' ? true : undefined}
+                value={doctorId}
+                onChange={(e) => {
+                  setDoctorId(e.target.value);
+                }}
+              >
+                <option value="">{t('outpatient.common.select')}</option>
+                {doctorOptions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {doctorName(d, i18n.language)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          <label className="flex items-start gap-2 text-sm font-semibold">
+            <Checkbox
+              checked={confirmed}
+              disabled={unverified}
+              onCheckedChange={(v) => {
+                setConfirmed(v === true);
+              }}
+            />
+            {t('outpatient.checkIn.identityConfirm')}
+          </label>
+          {showErrors && !valid ? (
+            <p role="alert" className="text-danger text-sm">
+              {!confirmed
+                ? t('outpatient.checkIn.identityRequired')
+                : t('patients.validation.required')}
+            </p>
+          ) : null}
+          <MutationOutcomeAlert outcome={walkIn.outcome} onVerify={() => void walkIn.verify()} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={walkIn.isPending}>
+              {t('common.actions.close')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={walkIn.isPending || walkIn.isBlocked}
+              aria-busy={walkIn.isPending}
+            >
+              {walkIn.isPending ? t('common.states.saving') : t('outpatient.queue.walkIn.submit')}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

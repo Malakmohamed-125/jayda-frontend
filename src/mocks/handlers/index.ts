@@ -1,4 +1,8 @@
 import { authHandlers } from './auth';
+import { clinicalFormHandlers } from './clinical-forms';
+import { clinicalOrderHandlers } from './clinical-orders';
+import { clinicalPeriopHandlers } from './clinical-periop';
+import { clinicalRecordHandlers } from './clinical-records';
 import { operationHandlers } from './operations';
 import { outpatientHandlers } from './outpatient';
 import { patientHandlers } from './patients';
@@ -8,5 +12,9 @@ export const handlers = [
   ...authHandlers,
   ...patientHandlers,
   ...outpatientHandlers,
+  ...clinicalRecordHandlers,
+  ...clinicalOrderHandlers,
+  ...clinicalPeriopHandlers,
+  ...clinicalFormHandlers,
   ...operationHandlers,
 ];

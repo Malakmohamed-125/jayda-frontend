@@ -1,7 +1,7 @@
 import { ShieldX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export function ForbiddenPage() {
+export function ForbiddenState() {
   const { t } = useTranslation();
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-4 py-12 text-center">
