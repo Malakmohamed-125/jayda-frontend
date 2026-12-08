@@ -58,6 +58,9 @@ export const common = {
     ward: 'الأقسام الداخلية',
     results: 'التحاليل والنتائج',
     orBoard: 'غرف العمليات',
+    admissions: 'الدخول',
+    beds: 'لوحة الأسرّة',
+    integrationEvents: 'أحداث التكامل',
     skipToContent: 'تخطي إلى المحتوى',
   },
   unsaved: {

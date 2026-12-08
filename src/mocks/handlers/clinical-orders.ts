@@ -2,6 +2,7 @@ import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { hospitalDate } from '@/lib/dates/format';
 import { cairoLocalToUtcIso, mockClock } from '../clock';
+import { publishUsage } from '../atd-db';
 import { db } from '../db';
 import { clinicalReference } from '../fixtures/clinical-reference';
 import {
@@ -93,6 +94,8 @@ function usageForDose(order: S['MedicationOrder'], user: ReturnType<typeof actor
     reversedById: null,
     reason: null,
   });
+  const usage = db.clinical.usage.at(-1);
+  if (usage) publishUsage(db.atd, usage);
   return usageId;
 }
 

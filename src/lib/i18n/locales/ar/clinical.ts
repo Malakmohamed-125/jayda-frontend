@@ -38,6 +38,7 @@ export const clinical = {
     allergies: 'حساسية',
   },
   encounter: {
+    admission: 'الدخول والسرير',
     types: {
       outpatient: 'كشف عيادة خارجية',
       inpatient: 'إقامة داخلية',
@@ -401,7 +402,8 @@ export const clinical = {
     complete: 'إتمام الخروج السريري',
     completeHint: 'أكمل كل البنود أولاً',
     cleared: 'تم الخروج السريري في {{at}}',
-    financialSimulated: 'إشعار الحسابات بالخروج محاكاة فقط (وحدة الحسابات غير مبنية).',
+    financialSimulated:
+      'أُرسل طلب الإخلاء المالي للحسابات. خروج المريض يُسجَّل من شاشة الدخول بعد الإخلاء المالي.',
   },
   surgery: {
     boardTitle: 'غرف العمليات',
@@ -533,7 +535,7 @@ export const clinical = {
   },
   ward: {
     title: 'الأقسام الداخلية',
-    description: 'المرضى المقيمون حالياً. الدخول نفسه غير مبني بعد (يعتمد على وحدة الدخول).',
+    description: 'المرضى المقيمون حالياً. الدخول والنقل والخروج من شاشة الدخول.',
     empty: 'لا يوجد مرضى مقيمون',
     location: 'الغرفة والسرير',
     patient: 'المريض',

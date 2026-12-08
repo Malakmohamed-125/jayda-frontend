@@ -2,7 +2,9 @@ import * as validators from '@/generated/form-validators/validators';
 import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { payloadHash } from '@/lib/clinical/canonical-hash';
+import { publish, publishUsage } from '../atd-db';
 import { db } from '../db';
+import { onClinicalClearance } from './admissions';
 import { clinicalReference, formTemplates } from '../fixtures/clinical-reference';
 import {
   actor,
@@ -267,6 +269,21 @@ export const clinicalFormHandlers = [
           signedAt: complete ? now() : null,
           updatedAt: now(),
         });
+        if (complete) {
+          publish(db.atd, {
+            type: 'DocumentRenderRequested',
+            sourceModule: 'M2',
+            targetModules: ['DOCS'],
+            aggregateId: form.id,
+            summaryAr: `طلب إصدار PDF للنموذج الموقّع ${form.templateCode}`,
+            summaryEn: `PDF requested for signed form ${form.templateCode}`,
+            payload: {
+              formId: form.id,
+              templateCode: form.templateCode,
+              payloadHash: form.payloadHash,
+            },
+          });
+        }
         if (complete && form.amendsFormId) {
           const previous = db.clinical.forms.find((f) => f.id === form.amendsFormId);
           if (previous) bump(previous, { status: 'superseded' });
@@ -350,6 +367,7 @@ export const clinicalFormHandlers = [
           reason: null,
         };
         db.clinical.usage.push(usage);
+        publishUsage(db.atd, usage);
         return usage;
       });
       return json({ items: created }, 201);
@@ -386,6 +404,7 @@ export const clinicalFormHandlers = [
         };
         Object.assign(original, { status: 'reversed', reversedById: reversal.id });
         db.clinical.usage.push(reversal);
+        publishUsage(db.atd, reversal);
         return json(reversal, 201);
       });
     },
@@ -526,6 +545,7 @@ export const clinicalFormHandlers = [
         const at = now();
         discharge(encounter.id).clinicallyClearedAt = at;
         bump(encounter, { clinicallyDischargedAt: at });
+        onClinicalClearance(encounter, actor(auth), at);
         return json(dischargeState(encounter.id));
       });
     },

@@ -49,6 +49,12 @@ export const errors = {
     FORM_HASH_MISMATCH: 'تغير محتوى النموذج قبل التوقيع. راجع المحتوى ووقّع مرة أخرى',
     FORM_INCOMPLETE: 'النموذج غير مكتمل',
     DISCHARGE_INCOMPLETE: 'خطوات الخروج غير مكتملة',
+    BED_NOT_AVAILABLE: 'السرير لم يعد متاحاً. اختر سريراً آخر.',
+    ACTIVE_ADMISSION_EXISTS: 'لدى المريض دخول نشط بالفعل',
+    CLEARANCE_REQUIRED: 'يلزم إتمام إخلاء الطرف الطبي والمالي أولاً',
+    MERGE_NOT_ALLOWED: 'لا يمكن دمج هذين الملفين',
+    COUPLE_CONFLICT: 'أحدهما مرتبط بالفعل بسجل زوجين نشط، أو أن الجنس غير مطابق',
+    NEWBORN_ALREADY_REGISTERED: 'هذا المولود مسجل بالفعل',
   },
   field: {
     required: 'هذا الحقل مطلوب',

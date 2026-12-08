@@ -30,6 +30,7 @@ export function usePatient(patientId: string) {
     queryKey: patientKeys.detail(patientId),
     queryFn: ({ signal }) => getPatient(patientId, signal),
     staleTime: staleTimes.patientRecord,
+    enabled: patientId !== '',
   });
 }
 

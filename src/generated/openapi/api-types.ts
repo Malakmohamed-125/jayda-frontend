@@ -1035,7 +1035,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Pregnancy episodes with deliveries (permission `clinical.read`) */
+    /** Pregnancy episodes with deliveries (permission `clinical.read` or `admission.read`, J-13) */
     get: operations['listPregnancies'];
     put?: never;
     /** Open a pregnancy episode (permission `clinical.obstetrics.write`) */
@@ -1286,6 +1286,357 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/admissions/reference': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Contract clients, price tiers and attending doctors for admission (permission `admission.read`). Contract clients and price tiers are owned by billing (Module 5) and read-only here. */
+    get: operations['getAdmissionReference'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List admissions (permission `admission.read`) */
+    get: operations['listAdmissions'];
+    put?: never;
+    /** Admit a patient: creates the visit, admission, companions and first bed assignment in one transaction, sets the bed occupied, publishes PatientAdmitted and AdmissionPacketRequested (permission `admission.manage`) */
+    post: operations['createAdmission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    /** Admission with bed history, companions, packet and clearances (permission `admission.read`) */
+    get: operations['getAdmission'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/transfer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move the patient to another bed: closes the current assignment and creates a new one; never edits history (permission `admission.manage`) */
+    post: operations['transferAdmission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/companions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Register a companion staying with the patient (permission `admission.manage`) */
+    post: operations['addCompanion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/packet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Request the admission packet again (permit, wristband, door card) from the document service (permission `admission.manage`) */
+    post: operations['requestAdmissionPacket'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/financial-clearance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** SIMULATED FinancialClearanceCompleted from billing (Module 5 is not built). Testing only (permission `billing.clearance.simulate`) */
+    post: operations['simulateFinancialClearance'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/exit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record that the patient left: routine needs clinical and financial clearance; against medical advice and absconded need a reason (permission `admission.manage`) */
+    post: operations['recordPatientExit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/companions/{companionId}/end': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+        companionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** End a companion stay; the record is kept (permission `admission.manage`) */
+    post: operations['endCompanion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/beds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Room and bed board (permission `admission.read`) */
+    get: operations['listBeds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/beds/{bedId}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bedId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Housekeeping status change: cleaning to vacant, or out of service and back (permission `bed.status.manage`) */
+    post: operations['setBedStatus'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/admissions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    /** Admissions of a patient (permission `admission.read`) */
+    get: operations['listPatientAdmissions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/couples': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    /** Couple records of a patient, active and ended (permission `patient.read`) */
+    get: operations['listPatientCouples'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/couples': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Link a wife and a husband (both registered patients) for IVF and delivery (permission `patient.couple.write`) */
+    post: operations['createCouple'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/couples/{coupleId}/end': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        coupleId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** End a couple record; the record is kept (permission `patient.couple.write`) */
+    post: operations['endCouple'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Merge a duplicate into this patient (the survivor). Irreversible; audited (permission `patient.merge`) */
+    post: operations['mergePatient'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/merges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    /** Merge audit records where this patient is the survivor or the duplicate (permission `patient.read`) */
+    get: operations['listPatientMerges'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/newborn-registrations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Register a newborn from the delivery record: creates the patient, adds the mother as guardian and links the clinical newborn record (permission `patient.newborn.register`) */
+    post: operations['registerNewborn'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/integration/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** SIMULATED cross-module event outbox, newest first (permission `integration.events.read`) */
+    get: operations['listIntegrationEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1331,7 +1682,13 @@ export interface components {
       | 'FORM_LOCKED'
       | 'FORM_HASH_MISMATCH'
       | 'FORM_INCOMPLETE'
-      | 'DISCHARGE_INCOMPLETE';
+      | 'DISCHARGE_INCOMPLETE'
+      | 'BED_NOT_AVAILABLE'
+      | 'ACTIVE_ADMISSION_EXISTS'
+      | 'CLEARANCE_REQUIRED'
+      | 'MERGE_NOT_ALLOWED'
+      | 'COUPLE_CONFLICT'
+      | 'NEWBORN_ALREADY_REGISTERED';
     FieldError: {
       /** @description JSON pointer-like dotted path, e.g. identifiers.0.value */
       field: string;
@@ -1354,7 +1711,15 @@ export interface components {
     };
     /** @enum {string} */
     Role:
-      'reception' | 'doctor' | 'nurse' | 'clinic_manager' | 'admin' | 'anesthetist' | 'lab_tech';
+      | 'reception'
+      | 'doctor'
+      | 'nurse'
+      | 'clinic_manager'
+      | 'admin'
+      | 'anesthetist'
+      | 'lab_tech'
+      | 'admission_clerk'
+      | 'billing';
     Session: {
       user: {
         id: string;
@@ -1383,8 +1748,11 @@ export interface components {
     MaritalStatus: 'single' | 'married' | 'divorced' | 'widowed';
     /** @enum {string} */
     BloodGroup: 'O+' | 'O-' | 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-';
-    /** @enum {string} */
-    IdentifierSystem: 'BLUESOFT_CARD' | 'PAPER_FILE' | 'PASSPORT' | 'OTHER';
+    /**
+     * @description MERGED_MRN is written by the server on merge; it is ignored on create and kept on update.
+     * @enum {string}
+     */
+    IdentifierSystem: 'BLUESOFT_CARD' | 'PAPER_FILE' | 'PASSPORT' | 'OTHER' | 'MERGED_MRN';
     PatientIdentifier: {
       system: components['schemas']['IdentifierSystem'];
       value: string;
@@ -1501,6 +1869,12 @@ export interface components {
       attendingDoctorNameAr?: string | null;
       attendingDoctorNameEn?: string | null;
       appointmentId?: string | null;
+      admissionId?: string | null;
+      contractClientNameAr?: string | null;
+      contractClientNameEn?: string | null;
+      priceTierNameAr?: string | null;
+      priceTierNameEn?: string | null;
+      episode?: components['schemas']['EpisodeRef'] | null;
       /** @enum {string} */
       status: 'open' | 'closed';
       /** Format: date-time */
@@ -1829,6 +2203,8 @@ export interface components {
       queueEntryId: string | null;
       /** Format: date-time */
       clinicallyDischargedAt?: string | null;
+      /** @description Set for inpatient and day-case encounters created from PatientAdmitted */
+      admissionId?: string | null;
       rowVersion: number;
     };
     EncounterStart: {
@@ -2638,6 +3014,284 @@ export interface components {
     };
     VitalList: {
       items: components['schemas']['VitalSign'][];
+    };
+    RowVersionInput: {
+      rowVersion: number;
+    };
+    /** @enum {string} */
+    RoomType: 'single' | 'suite' | 'shared' | 'nursery';
+    /** @enum {string} */
+    BedStatus: 'vacant' | 'occupied' | 'awaiting_exit' | 'cleaning' | 'out_of_service';
+    Bed: {
+      id: string;
+      code: string;
+      wardId: string;
+      wardNameAr: string;
+      wardNameEn: string;
+      roomId: string;
+      roomCode: string;
+      roomNameAr: string;
+      roomNameEn: string;
+      roomType: components['schemas']['RoomType'];
+      status: components['schemas']['BedStatus'];
+      admissionId: string | null;
+      patientId: string | null;
+      patientNameAr: string | null;
+      patientNameEn: string | null;
+      patientMrn: string | null;
+      /** Format: date-time */
+      statusChangedAt: string;
+      rowVersion: number;
+    };
+    BedStatusInput: {
+      /** @enum {string} */
+      status: 'vacant' | 'cleaning' | 'out_of_service';
+      reason: string | null;
+      rowVersion: number;
+    };
+    ContractClient: {
+      id: string;
+      code: string;
+      nameAr: string;
+      nameEn: string;
+      /** @enum {string} */
+      kind: 'self_pay' | 'insurer' | 'company';
+    };
+    PriceTier: {
+      id: string;
+      code: string;
+      nameAr: string;
+      nameEn: string;
+    };
+    AttendingDoctor: {
+      id: string;
+      nameAr: string;
+      nameEn: string;
+      specialtyId: string;
+      specialtyNameAr: string;
+      specialtyNameEn: string;
+    };
+    AdmissionReference: {
+      contractClients: components['schemas']['ContractClient'][];
+      priceTiers: components['schemas']['PriceTier'][];
+      doctors: components['schemas']['AttendingDoctor'][];
+      defaultContractClientId: string;
+      defaultPriceTierId: string;
+    };
+    /** @enum {string} */
+    AdmissionType: 'inpatient' | 'day_case';
+    /** @enum {string} */
+    AdmissionStatus: 'admitted' | 'discharge_pending' | 'discharged';
+    /** @enum {string} */
+    DischargeType: 'routine' | 'against_medical_advice' | 'absconded';
+    EpisodeRef: {
+      /** @enum {string} */
+      type: 'pregnancy' | 'ivf_cycle';
+      id: string;
+      label?: string | null;
+    };
+    CompanionInput: {
+      fullNameAr: string;
+      nationalId: string | null;
+      phone: string;
+      relationship: string;
+    };
+    Companion: components['schemas']['CompanionInput'] & {
+      id: string;
+      /** Format: date-time */
+      registeredAt: string;
+      registeredByNameAr: string;
+      registeredByNameEn: string;
+      /** Format: date-time */
+      endedAt: string | null;
+    };
+    /** @description Append-only. Closed (endedAt set) on transfer or exit, never edited otherwise. Billing reads these for room nights. */
+    BedAssignment: {
+      id: string;
+      bedId: string;
+      bedCode: string;
+      roomNameAr: string;
+      roomNameEn: string;
+      wardNameAr: string;
+      wardNameEn: string;
+      roomType: components['schemas']['RoomType'];
+      /** Format: date-time */
+      startedAt: string;
+      startedByNameAr: string;
+      startedByNameEn: string;
+      /** Format: date-time */
+      endedAt: string | null;
+      endedByNameAr: string | null;
+      endedByNameEn: string | null;
+      reason: string | null;
+    };
+    PacketDocument: {
+      /** @enum {string} */
+      kind: 'admission_permit' | 'wristband' | 'door_card';
+      /**
+       * @description Document service not built: always requested; the UI offers a print view
+       * @enum {string}
+       */
+      status: 'requested' | 'rendered';
+      barcode: string;
+    };
+    Clearance: {
+      /** Format: date-time */
+      at: string;
+      byNameAr: string;
+      byNameEn: string;
+      simulated: boolean;
+    };
+    Admission: {
+      id: string;
+      admissionNo: string;
+      patientId: string;
+      patientNameAr: string;
+      patientNameEn: string | null;
+      patientMrn: string;
+      patientSex: components['schemas']['Sex'];
+      /** Format: date */
+      patientBirthDate: string;
+      visitId: string;
+      encounterId: string | null;
+      admissionType: components['schemas']['AdmissionType'];
+      status: components['schemas']['AdmissionStatus'];
+      specialtyId: string;
+      specialtyNameAr: string;
+      specialtyNameEn: string;
+      attendingDoctorId: string;
+      attendingNameAr: string;
+      attendingNameEn: string;
+      reason: string;
+      /** Format: date */
+      expectedDischargeDate: string;
+      contractClientId: string;
+      contractClientNameAr: string;
+      contractClientNameEn: string;
+      priceTierId: string;
+      priceTierNameAr: string;
+      priceTierNameEn: string;
+      episode: components['schemas']['EpisodeRef'] | null;
+      /** Format: date-time */
+      admittedAt: string;
+      admittedByNameAr: string;
+      admittedByNameEn: string;
+      currentBed: components['schemas']['BedAssignment'] | null;
+      bedAssignments: components['schemas']['BedAssignment'][];
+      companions: components['schemas']['Companion'][];
+      packet: components['schemas']['PacketDocument'][];
+      /** Format: date-time */
+      packetRequestedAt: string;
+      clinicalClearance: components['schemas']['Clearance'] | null;
+      financialClearance: components['schemas']['Clearance'] | null;
+      /** Format: date-time */
+      dischargedAt: string | null;
+      dischargeType: components['schemas']['DischargeType'] | null;
+      dischargeReason: string | null;
+      guardianOverrideReason: string | null;
+      rowVersion: number;
+    };
+    AdmissionInput: {
+      patientId: string;
+      admissionType: components['schemas']['AdmissionType'];
+      attendingDoctorId: string;
+      reason: string;
+      /** Format: date */
+      expectedDischargeDate: string;
+      contractClientId: string;
+      priceTierId: string;
+      episode: components['schemas']['EpisodeRef'] | null;
+      bedId: string;
+      companions: components['schemas']['CompanionInput'][];
+      guardianOverrideReason: string | null;
+    };
+    TransferInput: {
+      toBedId: string;
+      reason: string;
+      rowVersion: number;
+    };
+    ExitInput: {
+      dischargeType: components['schemas']['DischargeType'];
+      reason: string | null;
+      rowVersion: number;
+    };
+    Couple: {
+      id: string;
+      wifePatientId: string;
+      wifeNameAr: string;
+      wifeMrn: string;
+      husbandPatientId: string;
+      husbandNameAr: string;
+      husbandMrn: string;
+      /** @enum {string} */
+      status: 'active' | 'ended';
+      /** Format: date-time */
+      linkedAt: string;
+      linkedByNameAr: string;
+      linkedByNameEn: string;
+      /** Format: date-time */
+      endedAt: string | null;
+      endReason: string | null;
+      rowVersion: number;
+    };
+    CoupleInput: {
+      wifePatientId: string;
+      husbandPatientId: string;
+    };
+    CoupleEndInput: {
+      reason: string;
+      rowVersion: number;
+    };
+    PatientMergeInput: {
+      duplicatePatientId: string;
+      reason: string;
+      /** @description The duplicate's MRN typed again to confirm */
+      confirmMrn: string;
+      /** @description The survivor's rowVersion */
+      rowVersion: number;
+    };
+    PatientMerge: {
+      id: string;
+      survivorPatientId: string;
+      survivorMrn: string;
+      mergedPatientId: string;
+      mergedMrn: string;
+      mergedNameAr: string;
+      reason: string;
+      /** Format: date-time */
+      mergedAt: string;
+      mergedByNameAr: string;
+      mergedByNameEn: string;
+      moved: {
+        visits: number;
+        appointments: number;
+        relatedPersons: number;
+        couples: number;
+        admissions: number;
+        encounters: number;
+      };
+    };
+    NewbornRegistrationInput: {
+      deliveryId: string;
+      newbornId: string;
+    };
+    NewbornRegistration: {
+      newbornId: string;
+      patient: components['schemas']['Patient'];
+    };
+    IntegrationEvent: {
+      id: string;
+      type: string;
+      /** Format: date-time */
+      occurredAt: string;
+      sourceModule: string;
+      targetModules: string[];
+      aggregateId: string;
+      summaryAr: string;
+      summaryEn: string;
+      payload: {
+        [key: string]: unknown;
+      };
     };
   };
   responses: {
@@ -5368,6 +6022,622 @@ export interface operations {
           'application/json': components['schemas']['Operation'];
         };
       };
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getAdmissionReference: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdmissionReference'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listAdmissions: {
+    parameters: {
+      query?: {
+        status?: components['schemas']['AdmissionStatus'];
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Admission'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  createAdmission: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdmissionInput'];
+      };
+    };
+    responses: {
+      /** @description Admitted */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getAdmission: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  transferAdmission: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransferInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  addCompanion: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CompanionInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  requestAdmissionPacket: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RowVersionInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  simulateFinancialClearance: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RowVersionInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  recordPatientExit: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExitInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  endCompanion: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+        companionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RowVersionInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Admission'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listBeds: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Bed'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  setBedStatus: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        bedId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BedStatusInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Bed'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listPatientAdmissions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Admission'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listPatientCouples: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Couple'][];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  createCouple: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CoupleInput'];
+      };
+    };
+    responses: {
+      /** @description Linked */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Couple'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  endCouple: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        coupleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CoupleEndInput'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Couple'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  mergePatient: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PatientMergeInput'];
+      };
+    };
+    responses: {
+      /** @description Merged */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Patient'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listPatientMerges: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PatientMerge'][];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  registerNewborn: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewbornRegistrationInput'];
+      };
+    };
+    responses: {
+      /** @description Registered */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewbornRegistration'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listIntegrationEvents: {
+    parameters: {
+      query?: {
+        type?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['IntegrationEvent'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
       404: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };

@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BedDouble } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -48,6 +48,7 @@ export function EncounterPage() {
   const [params, setParams] = useSearchParams();
   const encounter = useEncounter(encounterId);
   const canManage = usePermission(PERMISSIONS.encounterManage);
+  const canSeeAdmission = usePermission(PERMISSIONS.admissionRead);
   if (encounter.isPending) return <Skeleton className="h-64" />;
   if (encounter.isError)
     return <ErrorState error={encounter.error} onRetry={() => void encounter.refetch()} />;
@@ -72,6 +73,14 @@ export function EncounterPage() {
             <Badge tone={e.status === 'open' ? 'success' : 'neutral'}>
               {t(`clinical.encounter.status.${e.status}`)}
             </Badge>
+            {e.admissionId && canSeeAdmission ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/admissions/${e.admissionId}`} data-testid="open-admission">
+                  <BedDouble aria-hidden="true" />
+                  {t('clinical.encounter.admission')}
+                </Link>
+              </Button>
+            ) : null}
             {canManage && e.status === 'open' && e.encounterType === 'outpatient' ? (
               <CompleteEncounterButton encounter={e} />
             ) : null}

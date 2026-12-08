@@ -112,3 +112,42 @@ export function listPatientAppointments(
     }),
   );
 }
+
+// Couples, merges, admissions and newborn registration (Module 1, PROVISIONAL J-xx).
+const idem = (key: string) => ({ 'Idempotency-Key': key });
+
+export const listPatientCouples = (patientId: string, signal?: AbortSignal) =>
+  unwrap(
+    apiClient.GET('/v1/patients/{patientId}/couples', { params: { path: { patientId } }, signal }),
+  );
+export const createCouple = (body: Schemas['CoupleInput'], key: string) =>
+  unwrap(apiClient.POST('/v1/couples', { params: { header: idem(key) }, body }));
+export const endCouple = (coupleId: string, body: Schemas['CoupleEndInput'], key: string) =>
+  unwrap(
+    apiClient.POST('/v1/couples/{coupleId}/end', {
+      params: { path: { coupleId }, header: idem(key) },
+      body,
+    }),
+  );
+export const mergePatient = (patientId: string, body: Schemas['PatientMergeInput'], key: string) =>
+  unwrap(
+    apiClient.POST('/v1/patients/{patientId}/merge', {
+      params: { path: { patientId }, header: idem(key) },
+      body,
+    }),
+  );
+export const listPatientMerges = (patientId: string, signal?: AbortSignal) =>
+  unwrap(
+    apiClient.GET('/v1/patients/{patientId}/merges', { params: { path: { patientId } }, signal }),
+  );
+export const listPatientAdmissions = (patientId: string, signal?: AbortSignal) =>
+  unwrap(
+    apiClient.GET('/v1/patients/{patientId}/admissions', {
+      params: { path: { patientId } },
+      signal,
+    }),
+  );
+export const registerNewborn = (body: Schemas['NewbornRegistrationInput'], key: string) =>
+  unwrap(
+    apiClient.POST('/v1/patients/newborn-registrations', { params: { header: idem(key) }, body }),
+  );

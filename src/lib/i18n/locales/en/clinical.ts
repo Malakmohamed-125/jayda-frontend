@@ -42,6 +42,7 @@ export const clinical: LocaleShape<typeof ar> = {
     allergies: 'Allergies',
   },
   encounter: {
+    admission: 'Admission and bed',
     types: {
       outpatient: 'Outpatient consultation',
       inpatient: 'In-patient stay',
@@ -410,7 +411,7 @@ export const clinical: LocaleShape<typeof ar> = {
     completeHint: 'Complete every item first',
     cleared: 'Clinically discharged at {{at}}',
     financialSimulated:
-      'Notifying billing of the discharge is simulated only (billing is not built).',
+      'Financial clearance was requested from billing. The patient exit is recorded on the Admissions screen after financial clearance.',
   },
   surgery: {
     boardTitle: 'Operating rooms',
@@ -548,7 +549,7 @@ export const clinical: LocaleShape<typeof ar> = {
   ward: {
     title: 'In-patient wards',
     description:
-      'Patients currently admitted. Admission itself is not built yet (depends on the admissions module).',
+      'Patients currently admitted. Admission, bed moves and exit are done from the Admissions screen.',
     empty: 'No admitted patients',
     location: 'Room and bed',
     patient: 'Patient',

@@ -30,6 +30,10 @@ tags:
     description: outpatient-service
   - name: clinical
     description: clinical-service (Module 2, Clinical Care). Clinical thresholds and rules are PROVISIONAL (C-xx) until the hospital's clinical lead approves them.
+  - name: admissions
+    description: patient-access-service, admissions and beds (Module 1 ATD). Rules are PROVISIONAL (J-xx).
+  - name: integration
+    description: SIMULATED cross-module event outbox for testing the integration between modules.
   - name: operations
     description: Outcome verification for uncertain writes
 paths:
@@ -2138,7 +2142,7 @@ paths:
       tags:
         - clinical
       operationId: listPregnancies
-      summary: Pregnancy episodes with deliveries (permission `clinical.read`)
+      summary: Pregnancy episodes with deliveries (permission `clinical.read` or `admission.read`, J-13)
       parameters:
         - $ref: '#/components/parameters/PatientId'
       responses:
@@ -2716,6 +2720,539 @@ paths:
               schema: { $ref: '#/components/schemas/Operation' }
         '404': { $ref: '#/components/responses/Problem' }
 
+  /v1/admissions/reference:
+    get:
+      tags: [admissions]
+      operationId: getAdmissionReference
+      summary: 'Contract clients, price tiers and attending doctors for admission (permission `admission.read`). Contract clients and price tiers are owned by billing (Module 5) and read-only here.'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionReference' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions:
+    get:
+      tags: [admissions]
+      operationId: listAdmissions
+      summary: 'List admissions (permission `admission.read`)'
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AdmissionStatus' }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                {
+                  type: object,
+                  required: [items],
+                  properties:
+                    { items: { type: array, items: { $ref: '#/components/schemas/Admission' } } },
+                }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [admissions]
+      operationId: createAdmission
+      summary: 'Admit a patient: creates the visit, admission, companions and first bed assignment in one transaction, sets the bed occupied, publishes PatientAdmitted and AdmissionPacketRequested (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdmissionInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Admitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [admissions]
+      operationId: getAdmission
+      summary: 'Admission with bed history, companions, packet and clearances (permission `admission.read`)'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/transfer:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: transferAdmission
+      summary: 'Move the patient to another bed: closes the current assignment and creates a new one; never edits history (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/companions:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: addCompanion
+      summary: 'Register a companion staying with the patient (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanionInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/packet:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: requestAdmissionPacket
+      summary: 'Request the admission packet again (permit, wristband, door card) from the document service (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RowVersionInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/financial-clearance:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: simulateFinancialClearance
+      summary: 'SIMULATED FinancialClearanceCompleted from billing (Module 5 is not built). Testing only (permission `billing.clearance.simulate`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RowVersionInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/exit:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: recordPatientExit
+      summary: 'Record that the patient left: routine needs clinical and financial clearance; against medical advice and absconded need a reason (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExitInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/admissions/{admissionId}/companions/{companionId}/end:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: companionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: endCompanion
+      summary: 'End a companion stay; the record is kept (permission `admission.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RowVersionInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/beds:
+    get:
+      tags: [admissions]
+      operationId: listBeds
+      summary: 'Room and bed board (permission `admission.read`)'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                {
+                  type: object,
+                  required: [items],
+                  properties:
+                    { items: { type: array, items: { $ref: '#/components/schemas/Bed' } } },
+                }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/beds/{bedId}/status:
+    parameters:
+      - name: bedId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: setBedStatus
+      summary: 'Housekeeping status change: cleaning to vacant, or out of service and back (permission `bed.status.manage`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BedStatusInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bed' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/admissions:
+    parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [patients]
+      operationId: listPatientAdmissions
+      summary: 'Admissions of a patient (permission `admission.read`)'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                {
+                  type: object,
+                  required: [items],
+                  properties:
+                    { items: { type: array, items: { $ref: '#/components/schemas/Admission' } } },
+                }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/couples:
+    parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [patients]
+      operationId: listPatientCouples
+      summary: 'Couple records of a patient, active and ended (permission `patient.read`)'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Couple' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/couples:
+    post:
+      tags: [patients]
+      operationId: createCouple
+      summary: 'Link a wife and a husband (both registered patients) for IVF and delivery (permission `patient.couple.write`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CoupleInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Linked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Couple' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/couples/{coupleId}/end:
+    parameters:
+      - name: coupleId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [patients]
+      operationId: endCouple
+      summary: 'End a couple record; the record is kept (permission `patient.couple.write`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CoupleEndInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Couple' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/merge:
+    parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [patients]
+      operationId: mergePatient
+      summary: 'Merge a duplicate into this patient (the survivor). Irreversible; audited (permission `patient.merge`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientMergeInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Merged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/merges:
+    parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [patients]
+      operationId: listPatientMerges
+      summary: 'Merge audit records where this patient is the survivor or the duplicate (permission `patient.read`)'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PatientMerge' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/newborn-registrations:
+    post:
+      tags: [patients]
+      operationId: registerNewborn
+      summary: 'Register a newborn from the delivery record: creates the patient, adds the mother as guardian and links the clinical newborn record (permission `patient.newborn.register`)'
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewbornRegistrationInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewbornRegistration' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/integration/events:
+    get:
+      tags: [integration]
+      operationId: listIntegrationEvents
+      summary: 'SIMULATED cross-module event outbox, newest first (permission `integration.events.read`)'
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                {
+                  type: object,
+                  required: [items],
+                  properties:
+                    {
+                      items:
+                        { type: array, items: { $ref: '#/components/schemas/IntegrationEvent' } },
+                    },
+                }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     session:
@@ -2806,6 +3343,12 @@ components:
         - FORM_HASH_MISMATCH
         - FORM_INCOMPLETE
         - DISCHARGE_INCOMPLETE
+        - BED_NOT_AVAILABLE
+        - ACTIVE_ADMISSION_EXISTS
+        - CLEARANCE_REQUIRED
+        - MERGE_NOT_ALLOWED
+        - COUPLE_CONFLICT
+        - NEWBORN_ALREADY_REGISTERED
     FieldError:
       type: object
       required: [field, code]
@@ -2840,7 +3383,18 @@ components:
 
     Role:
       type: string
-      enum: [reception, doctor, nurse, clinic_manager, admin, anesthetist, lab_tech]
+      enum:
+        [
+          reception,
+          doctor,
+          nurse,
+          clinic_manager,
+          admin,
+          anesthetist,
+          lab_tech,
+          admission_clerk,
+          billing,
+        ]
     Session:
       type: object
       required: [user, permissions, expiresAt, simulated]
@@ -2890,7 +3444,8 @@ components:
       enum: [O+, O-, A+, A-, B+, B-, AB+, AB-]
     IdentifierSystem:
       type: string
-      enum: [BLUESOFT_CARD, PAPER_FILE, PASSPORT, OTHER]
+      enum: [BLUESOFT_CARD, PAPER_FILE, PASSPORT, OTHER, MERGED_MRN]
+      description: MERGED_MRN is written by the server on merge; it is ignored on create and kept on update.
     PatientIdentifier:
       type: object
       required: [system, value]
@@ -3071,6 +3626,15 @@ components:
         attendingDoctorNameAr: { type: [string, 'null'] }
         attendingDoctorNameEn: { type: [string, 'null'] }
         appointmentId: { type: [string, 'null'] }
+        admissionId: { type: [string, 'null'] }
+        contractClientNameAr: { type: [string, 'null'] }
+        contractClientNameEn: { type: [string, 'null'] }
+        priceTierNameAr: { type: [string, 'null'] }
+        priceTierNameEn: { type: [string, 'null'] }
+        episode:
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
         status:
           type: string
           enum: [open, closed]
@@ -3777,6 +4341,11 @@ components:
             - string
             - 'null'
           format: date-time
+        admissionId:
+          type:
+            - string
+            - 'null'
+          description: Set for inpatient and day-case encounters created from PatientAdmitted
         rowVersion:
           type: integer
           minimum: 1
@@ -6507,3 +7076,469 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VitalSign'
+    RowVersionInput:
+      type: object
+      required: [rowVersion]
+      properties:
+        rowVersion: { type: integer, minimum: 1 }
+    RoomType:
+      type: string
+      enum: [single, suite, shared, nursery]
+    BedStatus:
+      type: string
+      enum: [vacant, occupied, awaiting_exit, cleaning, out_of_service]
+    Bed:
+      type: object
+      required:
+        [
+          id,
+          code,
+          wardId,
+          wardNameAr,
+          wardNameEn,
+          roomId,
+          roomCode,
+          roomNameAr,
+          roomNameEn,
+          roomType,
+          status,
+          admissionId,
+          patientId,
+          patientNameAr,
+          patientNameEn,
+          patientMrn,
+          statusChangedAt,
+          rowVersion,
+        ]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        wardId: { type: string }
+        wardNameAr: { type: string }
+        wardNameEn: { type: string }
+        roomId: { type: string }
+        roomCode: { type: string }
+        roomNameAr: { type: string }
+        roomNameEn: { type: string }
+        roomType: { $ref: '#/components/schemas/RoomType' }
+        status: { $ref: '#/components/schemas/BedStatus' }
+        admissionId: { type: [string, 'null'] }
+        patientId: { type: [string, 'null'] }
+        patientNameAr: { type: [string, 'null'] }
+        patientNameEn: { type: [string, 'null'] }
+        patientMrn: { type: [string, 'null'] }
+        statusChangedAt: { type: string, format: date-time }
+        rowVersion: { type: integer, minimum: 1 }
+    BedStatusInput:
+      type: object
+      required: [status, reason, rowVersion]
+      properties:
+        status: { type: string, enum: [vacant, cleaning, out_of_service] }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        rowVersion: { type: integer, minimum: 1 }
+    ContractClient:
+      type: object
+      required: [id, code, nameAr, nameEn, kind]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        kind: { type: string, enum: [self_pay, insurer, company] }
+    PriceTier:
+      type: object
+      required: [id, code, nameAr, nameEn]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+    AttendingDoctor:
+      type: object
+      required: [id, nameAr, nameEn, specialtyId, specialtyNameAr, specialtyNameEn]
+      properties:
+        id: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        specialtyId: { type: string }
+        specialtyNameAr: { type: string }
+        specialtyNameEn: { type: string }
+    AdmissionReference:
+      type: object
+      required: [contractClients, priceTiers, doctors, defaultContractClientId, defaultPriceTierId]
+      properties:
+        contractClients: { type: array, items: { $ref: '#/components/schemas/ContractClient' } }
+        priceTiers: { type: array, items: { $ref: '#/components/schemas/PriceTier' } }
+        doctors: { type: array, items: { $ref: '#/components/schemas/AttendingDoctor' } }
+        defaultContractClientId: { type: string }
+        defaultPriceTierId: { type: string }
+    AdmissionType:
+      type: string
+      enum: [inpatient, day_case]
+    AdmissionStatus:
+      type: string
+      enum: [admitted, discharge_pending, discharged]
+    DischargeType:
+      type: string
+      enum: [routine, against_medical_advice, absconded]
+    EpisodeRef:
+      type: object
+      required: [type, id]
+      properties:
+        type: { type: string, enum: [pregnancy, ivf_cycle] }
+        id: { type: string }
+        label: { type: [string, 'null'] }
+    CompanionInput:
+      type: object
+      required: [fullNameAr, nationalId, phone, relationship]
+      properties:
+        fullNameAr: { type: string, minLength: 2, maxLength: 120 }
+        nationalId: { type: [string, 'null'], pattern: '^[23][0-9]{13}$' }
+        phone: { type: string, pattern: '^01[0125][0-9]{8}$' }
+        relationship: { type: string, minLength: 2, maxLength: 60 }
+    Companion:
+      allOf:
+        - $ref: '#/components/schemas/CompanionInput'
+        - type: object
+          required: [id, registeredAt, registeredByNameAr, registeredByNameEn, endedAt]
+          properties:
+            id: { type: string }
+            registeredAt: { type: string, format: date-time }
+            registeredByNameAr: { type: string }
+            registeredByNameEn: { type: string }
+            endedAt: { type: [string, 'null'], format: date-time }
+    BedAssignment:
+      type: object
+      description: Append-only. Closed (endedAt set) on transfer or exit, never edited otherwise. Billing reads these for room nights.
+      required:
+        [
+          id,
+          bedId,
+          bedCode,
+          roomNameAr,
+          roomNameEn,
+          wardNameAr,
+          wardNameEn,
+          roomType,
+          startedAt,
+          startedByNameAr,
+          startedByNameEn,
+          endedAt,
+          endedByNameAr,
+          endedByNameEn,
+          reason,
+        ]
+      properties:
+        id: { type: string }
+        bedId: { type: string }
+        bedCode: { type: string }
+        roomNameAr: { type: string }
+        roomNameEn: { type: string }
+        wardNameAr: { type: string }
+        wardNameEn: { type: string }
+        roomType: { $ref: '#/components/schemas/RoomType' }
+        startedAt: { type: string, format: date-time }
+        startedByNameAr: { type: string }
+        startedByNameEn: { type: string }
+        endedAt: { type: [string, 'null'], format: date-time }
+        endedByNameAr: { type: [string, 'null'] }
+        endedByNameEn: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+    PacketDocument:
+      type: object
+      required: [kind, status, barcode]
+      properties:
+        kind: { type: string, enum: [admission_permit, wristband, door_card] }
+        status:
+          {
+            type: string,
+            enum: [requested, rendered],
+            description: 'Document service not built: always requested; the UI offers a print view',
+          }
+        barcode: { type: string }
+    Clearance:
+      type: object
+      required: [at, byNameAr, byNameEn, simulated]
+      properties:
+        at: { type: string, format: date-time }
+        byNameAr: { type: string }
+        byNameEn: { type: string }
+        simulated: { type: boolean }
+    Admission:
+      type: object
+      required:
+        [
+          id,
+          admissionNo,
+          patientId,
+          patientNameAr,
+          patientNameEn,
+          patientMrn,
+          patientSex,
+          patientBirthDate,
+          visitId,
+          encounterId,
+          admissionType,
+          status,
+          specialtyId,
+          specialtyNameAr,
+          specialtyNameEn,
+          attendingDoctorId,
+          attendingNameAr,
+          attendingNameEn,
+          reason,
+          expectedDischargeDate,
+          contractClientId,
+          contractClientNameAr,
+          contractClientNameEn,
+          priceTierId,
+          priceTierNameAr,
+          priceTierNameEn,
+          episode,
+          admittedAt,
+          admittedByNameAr,
+          admittedByNameEn,
+          currentBed,
+          bedAssignments,
+          companions,
+          packet,
+          packetRequestedAt,
+          clinicalClearance,
+          financialClearance,
+          dischargedAt,
+          dischargeType,
+          dischargeReason,
+          guardianOverrideReason,
+          rowVersion,
+        ]
+      properties:
+        id: { type: string }
+        admissionNo: { type: string }
+        patientId: { type: string }
+        patientNameAr: { type: string }
+        patientNameEn: { type: [string, 'null'] }
+        patientMrn: { type: string }
+        patientSex: { $ref: '#/components/schemas/Sex' }
+        patientBirthDate: { type: string, format: date }
+        visitId: { type: string }
+        encounterId: { type: [string, 'null'] }
+        admissionType: { $ref: '#/components/schemas/AdmissionType' }
+        status: { $ref: '#/components/schemas/AdmissionStatus' }
+        specialtyId: { type: string }
+        specialtyNameAr: { type: string }
+        specialtyNameEn: { type: string }
+        attendingDoctorId: { type: string }
+        attendingNameAr: { type: string }
+        attendingNameEn: { type: string }
+        reason: { type: string }
+        expectedDischargeDate: { type: string, format: date }
+        contractClientId: { type: string }
+        contractClientNameAr: { type: string }
+        contractClientNameEn: { type: string }
+        priceTierId: { type: string }
+        priceTierNameAr: { type: string }
+        priceTierNameEn: { type: string }
+        episode:
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
+        admittedAt: { type: string, format: date-time }
+        admittedByNameAr: { type: string }
+        admittedByNameEn: { type: string }
+        currentBed:
+          oneOf:
+            - $ref: '#/components/schemas/BedAssignment'
+            - type: 'null'
+        bedAssignments: { type: array, items: { $ref: '#/components/schemas/BedAssignment' } }
+        companions: { type: array, items: { $ref: '#/components/schemas/Companion' } }
+        packet: { type: array, items: { $ref: '#/components/schemas/PacketDocument' } }
+        packetRequestedAt: { type: string, format: date-time }
+        clinicalClearance:
+          oneOf:
+            - $ref: '#/components/schemas/Clearance'
+            - type: 'null'
+        financialClearance:
+          oneOf:
+            - $ref: '#/components/schemas/Clearance'
+            - type: 'null'
+        dischargedAt: { type: [string, 'null'], format: date-time }
+        dischargeType:
+          oneOf:
+            - $ref: '#/components/schemas/DischargeType'
+            - type: 'null'
+        dischargeReason: { type: [string, 'null'] }
+        guardianOverrideReason: { type: [string, 'null'] }
+        rowVersion: { type: integer, minimum: 1 }
+    AdmissionInput:
+      type: object
+      required:
+        [
+          patientId,
+          admissionType,
+          attendingDoctorId,
+          reason,
+          expectedDischargeDate,
+          contractClientId,
+          priceTierId,
+          episode,
+          bedId,
+          companions,
+          guardianOverrideReason,
+        ]
+      properties:
+        patientId: { type: string }
+        admissionType: { $ref: '#/components/schemas/AdmissionType' }
+        attendingDoctorId: { type: string }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        expectedDischargeDate: { type: string, format: date }
+        contractClientId: { type: string }
+        priceTierId: { type: string }
+        episode:
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
+        bedId: { type: string }
+        companions:
+          { type: array, maxItems: 3, items: { $ref: '#/components/schemas/CompanionInput' } }
+        guardianOverrideReason: { type: [string, 'null'], maxLength: 500 }
+    TransferInput:
+      type: object
+      required: [toBedId, reason, rowVersion]
+      properties:
+        toBedId: { type: string }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        rowVersion: { type: integer, minimum: 1 }
+    ExitInput:
+      type: object
+      required: [dischargeType, reason, rowVersion]
+      properties:
+        dischargeType: { $ref: '#/components/schemas/DischargeType' }
+        reason: { type: [string, 'null'], maxLength: 1000 }
+        rowVersion: { type: integer, minimum: 1 }
+    Couple:
+      type: object
+      required:
+        [
+          id,
+          wifePatientId,
+          wifeNameAr,
+          wifeMrn,
+          husbandPatientId,
+          husbandNameAr,
+          husbandMrn,
+          status,
+          linkedAt,
+          linkedByNameAr,
+          linkedByNameEn,
+          endedAt,
+          endReason,
+          rowVersion,
+        ]
+      properties:
+        id: { type: string }
+        wifePatientId: { type: string }
+        wifeNameAr: { type: string }
+        wifeMrn: { type: string }
+        husbandPatientId: { type: string }
+        husbandNameAr: { type: string }
+        husbandMrn: { type: string }
+        status: { type: string, enum: [active, ended] }
+        linkedAt: { type: string, format: date-time }
+        linkedByNameAr: { type: string }
+        linkedByNameEn: { type: string }
+        endedAt: { type: [string, 'null'], format: date-time }
+        endReason: { type: [string, 'null'] }
+        rowVersion: { type: integer, minimum: 1 }
+    CoupleInput:
+      type: object
+      required: [wifePatientId, husbandPatientId]
+      properties:
+        wifePatientId: { type: string }
+        husbandPatientId: { type: string }
+    CoupleEndInput:
+      type: object
+      required: [reason, rowVersion]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        rowVersion: { type: integer, minimum: 1 }
+    PatientMergeInput:
+      type: object
+      required: [duplicatePatientId, reason, confirmMrn, rowVersion]
+      properties:
+        duplicatePatientId: { type: string }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+        confirmMrn: { type: string, description: The duplicate's MRN typed again to confirm }
+        rowVersion: { type: integer, minimum: 1, description: The survivor's rowVersion }
+    PatientMerge:
+      type: object
+      required:
+        [
+          id,
+          survivorPatientId,
+          survivorMrn,
+          mergedPatientId,
+          mergedMrn,
+          mergedNameAr,
+          reason,
+          mergedAt,
+          mergedByNameAr,
+          mergedByNameEn,
+          moved,
+        ]
+      properties:
+        id: { type: string }
+        survivorPatientId: { type: string }
+        survivorMrn: { type: string }
+        mergedPatientId: { type: string }
+        mergedMrn: { type: string }
+        mergedNameAr: { type: string }
+        reason: { type: string }
+        mergedAt: { type: string, format: date-time }
+        mergedByNameAr: { type: string }
+        mergedByNameEn: { type: string }
+        moved:
+          type: object
+          required: [visits, appointments, relatedPersons, couples, admissions, encounters]
+          properties:
+            visits: { type: integer }
+            appointments: { type: integer }
+            relatedPersons: { type: integer }
+            couples: { type: integer }
+            admissions: { type: integer }
+            encounters: { type: integer }
+    NewbornRegistrationInput:
+      type: object
+      required: [deliveryId, newbornId]
+      properties:
+        deliveryId: { type: string }
+        newbornId: { type: string }
+    NewbornRegistration:
+      type: object
+      required: [newbornId, patient]
+      properties:
+        newbornId: { type: string }
+        patient: { $ref: '#/components/schemas/Patient' }
+    IntegrationEvent:
+      type: object
+      required:
+        [
+          id,
+          type,
+          occurredAt,
+          sourceModule,
+          targetModules,
+          aggregateId,
+          summaryAr,
+          summaryEn,
+          payload,
+        ]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        occurredAt: { type: string, format: date-time }
+        sourceModule: { type: string }
+        targetModules: { type: array, items: { type: string } }
+        aggregateId: { type: string }
+        summaryAr: { type: string }
+        summaryEn: { type: string }
+        payload: { type: object, additionalProperties: true }

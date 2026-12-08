@@ -59,6 +59,13 @@ export const errors: LocaleShape<typeof ar> = {
     FORM_HASH_MISMATCH: 'The form content changed before signing. Review it and sign again',
     FORM_INCOMPLETE: 'The form is incomplete',
     DISCHARGE_INCOMPLETE: 'Discharge steps are incomplete',
+    BED_NOT_AVAILABLE: 'Bed is no longer available. Choose another bed.',
+    ACTIVE_ADMISSION_EXISTS: 'The patient already has an active admission',
+    CLEARANCE_REQUIRED: 'Clinical and financial clearance are both needed first',
+    MERGE_NOT_ALLOWED: 'These records cannot be merged',
+    COUPLE_CONFLICT:
+      'One of the two already has an active couple record, or the sexes do not match',
+    NEWBORN_ALREADY_REGISTERED: 'This newborn is already registered',
   },
   field: {
     required: 'This field is required',

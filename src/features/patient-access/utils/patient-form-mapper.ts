@@ -54,7 +54,10 @@ export function toPatientFormValues(patient: Patient): PatientFormInput {
     governorate: patient.governorate ?? '',
     occupation: patient.occupation ?? '',
     referralSource: patient.referralSource ?? '',
-    identifiers: patient.identifiers.map((i) => ({ system: i.system, value: i.value })),
+    // MERGED_MRN identifiers are server-managed (kept by the server on update) and not editable.
+    identifiers: patient.identifiers.flatMap((i) =>
+      i.system === 'MERGED_MRN' ? [] : [{ system: i.system, value: i.value }],
+    ),
     identityVerified: patient.verificationStatus === 'verified',
   };
 }

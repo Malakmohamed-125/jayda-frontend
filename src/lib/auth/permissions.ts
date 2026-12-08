@@ -19,6 +19,15 @@ export const PERMISSIONS = {
   queueCheckIn: 'queue.checkin',
   queueTransition: 'queue.transition',
   doctorDayRead: 'doctor.daylist.read',
+  // Module 1 admissions, beds, couples, merge. PROVISIONAL (J-01, J-xx).
+  patientMerge: 'patient.merge',
+  coupleWrite: 'patient.couple.write',
+  newbornRegister: 'patient.newborn.register',
+  admissionRead: 'admission.read',
+  admissionManage: 'admission.manage',
+  bedStatusManage: 'bed.status.manage',
+  financialClearanceSimulate: 'billing.clearance.simulate',
+  integrationEventsRead: 'integration.events.read',
   // Clinical Care (Module 2). PROVISIONAL split (assumption C-05).
   clinicalRead: 'clinical.read',
   encounterManage: 'clinical.encounter.manage',

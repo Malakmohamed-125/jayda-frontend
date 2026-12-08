@@ -1,5 +1,6 @@
 import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
+import { publish } from '../atd-db';
 import { db } from '../db';
 import { clinicalReference, icd10Subset } from '../fixtures/clinical-reference';
 import {
@@ -44,6 +45,15 @@ function moveQueue(queueEntryId: string | null, to: 'in_consultation' | 'done', 
   const entry = db.queue.find((q) => q.id === queueEntryId);
   if (!entry || entry.state === to || entry.state === 'done' || entry.state === 'left') return;
   const at = now();
+  publish(db.atd, {
+    type: to === 'done' ? 'ConsultationCompleted' : 'ConsultationStarted',
+    sourceModule: 'M2',
+    targetModules: ['M8'],
+    aggregateId: entry.id,
+    summaryAr: `${to === 'done' ? 'انتهاء' : 'بدء'} كشف ${entry.patientNameAr}`,
+    summaryEn: `Consultation ${to === 'done' ? 'completed' : 'started'} for ${entry.patientMrn}`,
+    payload: { queueEntryId: entry.id, visitId: entry.visitId, at },
+  });
   Object.assign(entry, {
     state: to,
     ...(to === 'in_consultation' ? { startedAt: entry.startedAt ?? at } : { completedAt: at }),
