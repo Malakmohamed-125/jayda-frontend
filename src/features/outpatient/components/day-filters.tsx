@@ -17,7 +17,7 @@ export function DateNavigator({
   date: string;
   onChange: (date: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   return (
     <div>
