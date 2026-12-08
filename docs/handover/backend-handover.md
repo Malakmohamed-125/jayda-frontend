@@ -114,3 +114,90 @@ All operations also declare a `default` problem response.
 ## Differences from the original plan
 
 See section 8 of `docs/phase1/02-implementation-plan.md`.
+
+## Clinical Care endpoints (Module 2, provisional)
+
+Added on 2026-12-08 with the Clinical Care screens. Same conventions as above: problem+json errors, `Idempotency-Key` on every write, `rowVersion` for optimistic concurrency, and `GET /v1/operations/{key}` to verify a write whose response was lost. Every rule the mock simulates is provisional (C-xx in `docs/clinical-care/01-requirements-and-slice-plan.md`).
+
+| Method | Path                                                                   | Operation                 | Body                  | Responses                                  |
+| ------ | ---------------------------------------------------------------------- | ------------------------- | --------------------- | ------------------------------------------ |
+| GET    | `/v1/clinical/reference`                                               | getClinicalReference      | —                     | 200, 401, default                          |
+| GET    | `/v1/clinical/icd10`                                                   | searchIcd10               | —                     | 200, 400, 401, default                     |
+| GET    | `/v1/clinical/encounters`                                              | listEncounters            | —                     | 200, 401, 403, default                     |
+| POST   | `/v1/clinical/encounters`                                              | startEncounter            | EncounterStart        | 201, 400, 401, 403, 404, 409, 422, default |
+| GET    | `/v1/clinical/encounters/{encounterId}`                                | getEncounter              | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/encounters/{encounterId}/complete`                       | completeEncounter         | RowVersionOnly        | 200, 401, 403, 404, 409, default           |
+| GET    | `/v1/clinical/encounters/{encounterId}/notes`                          | listNotes                 | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/encounters/{encounterId}/notes`                          | createNote                | NoteCreate            | 201, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/notes/{noteId}/amend`                                    | amendNote                 | NoteAmend             | 201, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/notes/{noteId}/entered-in-error`                         | markNoteEnteredInError    | NoteErrorMark         | 200, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/patients/{patientId}/clinical-summary`                            | getClinicalSummary        | —                     | 200, 401, 403, 404, default                |
+| GET    | `/v1/patients/{patientId}/history`                                     | listHistory               | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/patients/{patientId}/history`                                     | recordHistory             | HistoryCreate         | 201, 400, 401, 403, 404, default           |
+| GET    | `/v1/patients/{patientId}/allergies`                                   | listAllergies             | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/patients/{patientId}/allergies`                                   | recordAllergy             | AllergyCreate         | 201, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/allergies/{allergyId}/status`                            | changeAllergyStatus       | StatusChange          | 200, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/patients/{patientId}/problems`                                    | listProblems              | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/patients/{patientId}/problems`                                    | recordProblem             | ProblemCreate         | 201, 400, 401, 403, 404, default           |
+| POST   | `/v1/clinical/problems/{problemId}/status`                             | changeProblemStatus       | StatusChange          | 200, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/patients/{patientId}/vitals`                                      | listVitals                | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/encounters/{encounterId}/vitals`                         | recordVitals              | VitalCreate           | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/encounters/{encounterId}/orders`                         | listEncounterOrders       | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/encounters/{encounterId}/orders`                         | createOrder               | OrderCreate           | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/orders`                                                  | listOrders                | —                     | 200, 401, 403, default                     |
+| POST   | `/v1/clinical/orders/{orderId}/result`                                 | enterResult               | ResultEntry           | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/orders/{orderId}/cancel`                                 | cancelOrder               | ReasonedRowVersion    | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/orders/{orderId}/acknowledge`                            | acknowledgeResult         | RowVersionOnly        | 200, 401, 403, 404, 409, default           |
+| GET    | `/v1/clinical/encounters/{encounterId}/medication-chart`               | getMedicationChart        | —                     | 200, 400, 401, 403, 404, default           |
+| POST   | `/v1/clinical/encounters/{encounterId}/medication-orders`              | createMedicationOrder     | MedicationOrderCreate | 201, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/medication-orders/{orderId}/stop`                        | stopMedicationOrder       | ReasonedRowVersion    | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/administrations/{administrationId}/record`               | recordAdministration      | AdministrationRecord  | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/medication-orders/{orderId}/prn-doses`                   | givePrnDose               | PrnDoseCreate         | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/surgical-cases`                                          | listSurgicalCases         | —                     | 200, 401, 403, default                     |
+| POST   | `/v1/clinical/surgical-cases`                                          | createSurgicalCase        | CaseCreate            | 201, 400, 401, 403, 404, default           |
+| GET    | `/v1/clinical/surgical-cases/{caseId}`                                 | getSurgicalCase           | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/milestones`                      | recordCaseMilestone       | CaseMilestoneRecord   | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/status`                          | changeCaseStatus          | CaseStatusChange      | 200, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/surgical-cases/{caseId}/counts`                          | getCountSheet             | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/counts/lines`                    | addCountLine              | CountLineCreate       | 201, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/counts/lines/{lineId}`           | updateCountLine           | CountLineUpdate       | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/counts/sign-off`                 | signOffCount              | CountSignOff          | 200, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/surgical-cases/{caseId}/pacu`                            | listPacuAssessments       | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/surgical-cases/{caseId}/pacu`                            | recordPacuAssessment      | PacuAssessmentCreate  | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/patients/{patientId}/pregnancies`                                 | listPregnancies           | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/patients/{patientId}/pregnancies`                                 | createPregnancy           | PregnancyCreate       | 201, 400, 401, 403, 404, 409, 422, default |
+| POST   | `/v1/clinical/pregnancies/{episodeId}/deliveries`                      | recordDelivery            | DeliveryCreate        | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/form-templates`                                          | listFormTemplates         | —                     | 200, 401, default                          |
+| GET    | `/v1/clinical/forms`                                                   | listForms                 | —                     | 200, 400, 401, 403, default                |
+| POST   | `/v1/clinical/forms`                                                   | createForm                | FormCreate            | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/forms/{formId}`                                          | getForm                   | —                     | 200, 401, 403, 404, default                |
+| POST   | `/v1/clinical/forms/{formId}/draft`                                    | saveFormDraft             | FormDraftSave         | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/forms/{formId}/signatures`                               | signForm                  | FormSign              | 201, 400, 401, 403, 404, 409, 422, default |
+| GET    | `/v1/clinical/usage`                                                   | listItemUsage             | —                     | 200, 400, 401, 403, default                |
+| POST   | `/v1/clinical/usage`                                                   | recordItemUsage           | UsageCreate           | 201, 400, 401, 403, 404, default           |
+| POST   | `/v1/clinical/usage/{usageId}/reverse`                                 | reverseItemUsage          | UsageReverse          | 201, 400, 401, 403, 404, 409, default      |
+| GET    | `/v1/clinical/encounters/{encounterId}/discharge`                      | getDischarge              | —                     | 200, 401, 403, 404, 409, default           |
+| POST   | `/v1/clinical/encounters/{encounterId}/discharge/summary`              | saveDischargeSummary      | DischargeSummaryInput | 200, 400, 401, 403, 404, 409, default      |
+| POST   | `/v1/clinical/encounters/{encounterId}/discharge/summary/sign`         | signDischargeSummary      | RowVersionOnly        | 200, 401, 403, 404, 409, 422, default      |
+| POST   | `/v1/clinical/encounters/{encounterId}/discharge/clearance/{itemCode}` | checkClearanceItem        | —                     | 200, 401, 403, 404, 409, default           |
+| POST   | `/v1/clinical/encounters/{encounterId}/discharge/complete`             | completeClinicalDischarge | —                     | 200, 401, 403, 404, 409, 422, default      |
+
+### New error codes
+
+| Code                         | When                                                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `ENCOUNTER_CLOSED` (409)     | Writing to a completed encounter                                                                                       |
+| `ALLERGY_WARNING` (409)      | Medication order matches an active allergy; `warnings[]` carries `{code, detail}`; resend with `allergyOverrideReason` |
+| `COUNT_NOT_RECONCILED` (409) | Closure or count sign-off while the count is not reconciled; resend with `overrideReason`                              |
+| `FORM_LOCKED` (409)          | Editing a form that has a signature, or signing a signed or superseded form                                            |
+| `FORM_HASH_MISMATCH` (409)   | The signature's `payloadHash` is not the SHA-256 of the canonical JSON of the stored payload                           |
+| `FORM_INCOMPLETE` (422)      | Signing a form whose payload fails its template's JSON Schema; `errors[]` lists the fields                             |
+| `DISCHARGE_INCOMPLETE` (422) | Signing without a summary, or completing discharge with open checklist items                                           |
+
+### Questions for the backend team (clinical)
+
+1. Canonical JSON for `payloadHash`: the frontend sorts object keys recursively and drops `undefined`, then hashes UTF-8 with SHA-256 (`src/lib/clinical/canonical-hash.ts`). Please implement the same canonicalisation, or agree on RFC 8785.
+2. Signature images are PNG data URLs inside the JSON body. A real service should store them as files and return a reference.
+3. The allergy screen (C-32) should move to a drug knowledge source chosen by the hospital; the frontend only needs `409 ALLERGY_WARNING` with `warnings[]`.
+4. Due-dose generation (frequency times, timezone Africa/Cairo) is done by the server in the mock; confirm the server owns it.
+5. Reference data (`GET /v1/clinical/reference`) holds vital ranges, catalogues, frequencies, OR rooms, kits, clearance items and timing values; the frontend reads every clinical threshold from it.
