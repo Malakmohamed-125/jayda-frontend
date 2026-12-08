@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
-import { addDays, formatTime, hospitalDate } from '@/lib/dates/format';
+import { addDays, formatDate, formatTime, hospitalDate } from '@/lib/dates/format';
 import type { Clinic, Doctor } from '../types/outpatient.types';
 import { doctorName, localName } from '../utils/display';
 
@@ -69,6 +69,10 @@ export function DateNavigator({
           {t('outpatient.common.today')}
         </Button>
       </div>
+      {/* Unambiguous echo of the selected day: the native picker may show MM/DD. */}
+      <p className="mt-1 text-xs text-slate-600" data-testid="selected-day">
+        {formatDate(date, i18n.language)}
+      </p>
     </div>
   );
 }

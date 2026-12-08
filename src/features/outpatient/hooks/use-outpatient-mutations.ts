@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { patientKeys } from '@/features/patient-access/public';
 import { hospitalDate } from '@/lib/dates/format';
 import { useCriticalMutation } from '@/lib/query/use-critical-mutation';
 import type { Schemas } from '@/lib/api/schema';
@@ -27,9 +28,27 @@ function useRefreshOutpatient() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: outpatientKeys.all }),
       patientId
-        ? queryClient.invalidateQueries({ queryKey: ['patients', 'detail', patientId] })
+        ? queryClient.invalidateQueries({ queryKey: patientKeys.detail(patientId) })
         : Promise.resolve(),
     ]);
+  };
+}
+
+/**
+ * A 409 (slot taken, version conflict, invalid transition) means the screen is out of date:
+ * refresh outpatient data immediately so the user sees the current state before retrying.
+ */
+function refreshOnConflict<TVars, TData>(
+  mutation: ReturnType<typeof useCriticalMutation<TVars, TData>>,
+  refresh: () => Promise<void>,
+) {
+  return {
+    ...mutation,
+    submit: async (vars: TVars) => {
+      const result = await mutation.submit(vars);
+      if (result.status === 'rejected' && result.error.kind === 'conflict') await refresh();
+      return result;
+    },
   };
 }
 
@@ -47,7 +66,7 @@ async function recoverQueueEntry(operation: Schemas['Operation']): Promise<Queue
 
 export function useBookAppointment(onConfirmed: (a: Appointment) => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<Schemas['AppointmentCreate'], Appointment>({
+  const mutation = useCriticalMutation<Schemas['AppointmentCreate'], Appointment>({
     mutationFn: (body, key) => bookAppointment(body, key),
     recoverFromOperation: recoverAppointment,
     onConfirmed: async (appointment) => {
@@ -55,11 +74,15 @@ export function useBookAppointment(onConfirmed: (a: Appointment) => void) {
       onConfirmed(appointment);
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useRescheduleAppointment(appointment: Appointment, onConfirmed: () => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<Omit<Schemas['RescheduleRequest'], 'rowVersion'>, Appointment>({
+  const mutation = useCriticalMutation<
+    Omit<Schemas['RescheduleRequest'], 'rowVersion'>,
+    Appointment
+  >({
     mutationFn: (body, key) =>
       rescheduleAppointment(appointment.id, { ...body, rowVersion: appointment.rowVersion }, key),
     recoverFromOperation: recoverAppointment,
@@ -68,11 +91,12 @@ export function useRescheduleAppointment(appointment: Appointment, onConfirmed: 
       onConfirmed();
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useCancelAppointment(appointment: Appointment, onConfirmed: () => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<Omit<Schemas['CancelRequest'], 'rowVersion'>, Appointment>({
+  const mutation = useCriticalMutation<Omit<Schemas['CancelRequest'], 'rowVersion'>, Appointment>({
     mutationFn: (body, key) =>
       cancelAppointment(appointment.id, { ...body, rowVersion: appointment.rowVersion }, key),
     recoverFromOperation: recoverAppointment,
@@ -81,11 +105,12 @@ export function useCancelAppointment(appointment: Appointment, onConfirmed: () =
       onConfirmed();
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useMarkNoShow(appointment: Appointment, onConfirmed: () => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<undefined, Appointment>({
+  const mutation = useCriticalMutation<undefined, Appointment>({
     mutationFn: (_vars, key) => markNoShow(appointment.id, appointment.rowVersion, key),
     recoverFromOperation: recoverAppointment,
     onConfirmed: async () => {
@@ -93,11 +118,12 @@ export function useMarkNoShow(appointment: Appointment, onConfirmed: () => void)
       onConfirmed();
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useCheckIn(appointment: Appointment, onConfirmed: (entry: QueueEntry) => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<undefined, QueueEntry>({
+  const mutation = useCriticalMutation<undefined, QueueEntry>({
     mutationFn: async (_vars, key) =>
       (await checkInAppointment(appointment.id, appointment.rowVersion, key)).queueEntry,
     recoverFromOperation: recoverQueueEntry,
@@ -106,11 +132,15 @@ export function useCheckIn(appointment: Appointment, onConfirmed: (entry: QueueE
       onConfirmed(entry);
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useAddWalkIn(onConfirmed: (entry: QueueEntry) => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<Omit<Schemas['WalkInRequest'], 'identityVerified'>, QueueEntry>({
+  const mutation = useCriticalMutation<
+    Omit<Schemas['WalkInRequest'], 'identityVerified'>,
+    QueueEntry
+  >({
     mutationFn: async (body, key) => (await addWalkIn(body, key)).queueEntry,
     recoverFromOperation: recoverQueueEntry,
     onConfirmed: async (entry) => {
@@ -118,11 +148,12 @@ export function useAddWalkIn(onConfirmed: (entry: QueueEntry) => void) {
       onConfirmed(entry);
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }
 
 export function useQueueTransition(entry: QueueEntry, onConfirmed: (e: QueueEntry) => void) {
   const refresh = useRefreshOutpatient();
-  return useCriticalMutation<Schemas['QueueState'], QueueEntry>({
+  const mutation = useCriticalMutation<Schemas['QueueState'], QueueEntry>({
     mutationFn: (to, key) =>
       transitionQueueEntry(entry.id, { to, rowVersion: entry.rowVersion }, key),
     recoverFromOperation: recoverQueueEntry,
@@ -131,4 +162,5 @@ export function useQueueTransition(entry: QueueEntry, onConfirmed: (e: QueueEntr
       onConfirmed(updated);
     },
   });
+  return refreshOnConflict(mutation, () => refresh());
 }

@@ -4,6 +4,7 @@
  */
 export { PatientPicker } from './components/patient-picker';
 export { PatientStatusBadges } from './components/patient-status-badges';
+export { patientKeys } from './api/patient-query-keys';
 export { usePatient } from './hooks/use-patient-queries';
 export { patientDisplayName } from './utils/display';
 export type { Patient } from './types/patient.types';

@@ -64,6 +64,50 @@ export default tseslint.config(
     },
   },
   {
+    // Architecture boundaries (CHK D): shared layers never depend on features or the app shell;
+    // features talk to each other only through their public module.
+    files: ['src/components/**', 'src/lib/**', 'src/hooks/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/mocks/*', '**/mocks/**'],
+              message: 'Production code must not import mocks.',
+            },
+            {
+              group: ['@/app/*', '@/features/*'],
+              message: 'Shared layers must not depend on the app shell or features.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/mocks/*', '**/mocks/**'],
+              message: 'Production code must not import mocks.',
+            },
+            { group: ['@/app/*'], message: 'Features must not depend on the app shell.' },
+            {
+              group: ['@/features/*/*', '!@/features/*/public'],
+              message:
+                "Import other features only through their public module ('@/features/<name>/public').",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/main.tsx', 'src/mocks/**', 'src/test/**', '**/*.test.{ts,tsx}', 'e2e/**'],
     rules: { 'no-restricted-imports': 'off' },
   },

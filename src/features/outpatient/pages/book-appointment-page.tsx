@@ -15,7 +15,6 @@ import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatDateTime, hospitalDate } from '@/lib/dates/format';
 import { PatientPicker, usePatient } from '@/features/patient-access/public';
-import { outpatientKeys } from '../api/outpatient-query-keys';
 import { BookingConfirmation } from '../components/booking-confirmation';
 import { SlotPicker, type SlotChoice } from '../components/slot-picker';
 import { useBookAppointment } from '../hooks/use-outpatient-mutations';
@@ -89,7 +88,6 @@ export function BookAppointmentPage() {
     if (result.status === 'rejected' && result.error.code === 'SLOT_UNAVAILABLE') {
       setSlotTaken(true);
       setChoice(null);
-      await book.queryClient.invalidateQueries({ queryKey: outpatientKeys.slots() });
     }
   };
 
