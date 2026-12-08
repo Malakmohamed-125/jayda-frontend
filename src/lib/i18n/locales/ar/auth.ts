@@ -14,6 +14,8 @@ export const auth = {
     nurse: 'تمريض',
     clinic_manager: 'مدير العيادات',
     admin: 'مدير النظام',
+    anesthetist: 'طبيب تخدير',
+    lab_tech: 'فني معمل',
   },
   session: {
     signedInAs: 'مسجل باسم',

@@ -23,7 +23,7 @@ function nextRequestId(): string {
 export function problem(
   status: number,
   code: Schemas['ErrorCode'],
-  extra: Partial<Pick<Schemas['Problem'], 'errors' | 'duplicates' | 'detail'>> = {},
+  extra: Partial<Pick<Schemas['Problem'], 'errors' | 'duplicates' | 'detail' | 'warnings'>> = {},
 ): Response {
   const requestId = nextRequestId();
   const body: Schemas['Problem'] = {

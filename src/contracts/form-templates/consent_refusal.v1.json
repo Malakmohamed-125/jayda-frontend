@@ -1,0 +1,149 @@
+{
+  "code": "consent_refusal",
+  "version": 1,
+  "titleAr": "نموذج رفض الإجراء الطبي ومغادرة المنشأة",
+  "titleEn": "Refusal of treatment / leaving against advice",
+  "category": "consent",
+  "context": "encounter",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "refusalType",
+      "consequencesExplained",
+      "alternativesOffered",
+      "capacity",
+      "signerName"
+    ],
+    "properties": {
+      "refusalType": {
+        "enum": ["refuse_procedure", "leave_against_advice"]
+      },
+      "procedureRefused": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "reasons": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "consequencesExplained": {
+        "const": true
+      },
+      "alternativesOffered": {
+        "type": "boolean"
+      },
+      "capacity": {
+        "enum": ["patient", "guardian", "relative"]
+      },
+      "signerName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "الرفض",
+        "titleEn": "Refusal",
+        "fields": [
+          "refusalType",
+          "procedureRefused",
+          "reasons",
+          "consequencesExplained",
+          "alternativesOffered"
+        ]
+      },
+      {
+        "titleAr": "الموقّع",
+        "titleEn": "Signer",
+        "fields": ["capacity", "signerName"]
+      }
+    ],
+    "fields": {
+      "refusalType": {
+        "labelAr": "نوع الرفض",
+        "labelEn": "Refusal",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "refuse_procedure",
+            "labelAr": "رفض الإجراء الطبي",
+            "labelEn": "Refusal of the medical procedure"
+          },
+          {
+            "value": "leave_against_advice",
+            "labelAr": "مغادرة المنشأة خلافاً للتوصية الطبية",
+            "labelEn": "Leaving against medical advice"
+          }
+        ]
+      },
+      "procedureRefused": {
+        "labelAr": "الإجراء المرفوض",
+        "labelEn": "Procedure refused",
+        "widget": "text"
+      },
+      "reasons": {
+        "labelAr": "الأسباب",
+        "labelEn": "Reasons",
+        "widget": "textarea"
+      },
+      "consequencesExplained": {
+        "labelAr": "تم شرح الحالة والمضاعفات المتوقعة من الرفض",
+        "labelEn": "Condition and expected consequences of refusal explained",
+        "widget": "checkbox"
+      },
+      "alternativesOffered": {
+        "labelAr": "تم عرض البدائل المتاحة",
+        "labelEn": "Available alternatives offered",
+        "widget": "yesno",
+        "options": [
+          {
+            "value": true,
+            "labelAr": "نعم",
+            "labelEn": "Yes"
+          },
+          {
+            "value": false,
+            "labelAr": "لا",
+            "labelEn": "No"
+          }
+        ]
+      },
+      "capacity": {
+        "labelAr": "صفة الموقّع",
+        "labelEn": "Signer capacity",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "patient",
+            "labelAr": "المريض نفسه",
+            "labelEn": "The patient"
+          },
+          {
+            "value": "guardian",
+            "labelAr": "الولي / الوصي / القيم",
+            "labelEn": "Guardian"
+          },
+          {
+            "value": "relative",
+            "labelAr": "أحد الأقارب حتى الدرجة الثانية",
+            "labelEn": "Relative (up to second degree)"
+          }
+        ]
+      },
+      "signerName": {
+        "labelAr": "اسم الموقّع",
+        "labelEn": "Signer name",
+        "widget": "text"
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["patient", "witness", "doctor"],
+  "bodyAr": "[نص مؤقت: يُستبدل بالنص المعتمد من النموذج الورقي للمستشفى بعد المراجعة القانونية]",
+  "bodyEn": "[PROVISIONAL placeholder: replace with the hospital-approved wording from the paper form after legal review]"
+}

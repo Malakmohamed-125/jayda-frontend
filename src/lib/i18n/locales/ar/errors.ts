@@ -42,6 +42,13 @@ export const errors = {
     RATE_LIMITED: 'طلبات كثيرة',
     INTERNAL_ERROR: 'خطأ في الخادم',
     SERVICE_UNAVAILABLE: 'الخدمة غير متاحة',
+    ENCOUNTER_CLOSED: 'الزيارة مغلقة، لا يمكن الإضافة إليها',
+    ALLERGY_WARNING: 'تحذير حساسية: المريض لديه حساسية مسجلة قد تتعارض مع هذا الدواء',
+    COUNT_NOT_RECONCILED: 'العد غير مطابق أو غير معتمد',
+    FORM_LOCKED: 'النموذج موقّع، لا يمكن تعديله. أنشئ تعديلاً جديداً',
+    FORM_HASH_MISMATCH: 'تغير محتوى النموذج قبل التوقيع. راجع المحتوى ووقّع مرة أخرى',
+    FORM_INCOMPLETE: 'النموذج غير مكتمل',
+    DISCHARGE_INCOMPLETE: 'خطوات الخروج غير مكتملة',
   },
   field: {
     required: 'هذا الحقل مطلوب',

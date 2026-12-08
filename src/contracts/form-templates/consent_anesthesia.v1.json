@@ -1,0 +1,133 @@
+{
+  "code": "consent_anesthesia",
+  "version": 1,
+  "titleAr": "الموافقة على التخدير",
+  "titleEn": "Anesthesia consent",
+  "category": "consent",
+  "context": "case",
+  "jsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "plannedTechnique",
+      "risksExplained",
+      "questionsAnswered",
+      "capacity",
+      "signerName"
+    ],
+    "properties": {
+      "plannedTechnique": {
+        "enum": ["general", "spinal", "epidural", "regional", "local", "sedation"]
+      },
+      "risksExplained": {
+        "const": true
+      },
+      "questionsAnswered": {
+        "const": true
+      },
+      "capacity": {
+        "enum": ["patient", "guardian", "relative"]
+      },
+      "signerName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    }
+  },
+  "uiSchema": {
+    "sections": [
+      {
+        "titleAr": "التخدير",
+        "titleEn": "Anesthesia",
+        "fields": ["plannedTechnique", "risksExplained", "questionsAnswered"]
+      },
+      {
+        "titleAr": "الموقّع",
+        "titleEn": "Signer",
+        "fields": ["capacity", "signerName"]
+      }
+    ],
+    "fields": {
+      "plannedTechnique": {
+        "labelAr": "نوع التخدير المخطط",
+        "labelEn": "Planned anesthesia",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "general",
+            "labelAr": "كلي",
+            "labelEn": "General"
+          },
+          {
+            "value": "spinal",
+            "labelAr": "نصفي (شوكي)",
+            "labelEn": "Spinal"
+          },
+          {
+            "value": "epidural",
+            "labelAr": "فوق الجافية",
+            "labelEn": "Epidural"
+          },
+          {
+            "value": "regional",
+            "labelAr": "إحصار عصبي",
+            "labelEn": "Nerve block"
+          },
+          {
+            "value": "local",
+            "labelAr": "موضعي",
+            "labelEn": "Local"
+          },
+          {
+            "value": "sedation",
+            "labelAr": "تهدئة",
+            "labelEn": "Sedation"
+          }
+        ]
+      },
+      "risksExplained": {
+        "labelAr": "تم شرح مخاطر التخدير",
+        "labelEn": "Anesthesia risks explained",
+        "widget": "checkbox"
+      },
+      "questionsAnswered": {
+        "labelAr": "تمت الإجابة على الاستفسارات",
+        "labelEn": "Questions answered",
+        "widget": "checkbox"
+      },
+      "capacity": {
+        "labelAr": "صفة الموقّع",
+        "labelEn": "Signer capacity",
+        "widget": "radio",
+        "options": [
+          {
+            "value": "patient",
+            "labelAr": "المريض نفسه",
+            "labelEn": "The patient"
+          },
+          {
+            "value": "guardian",
+            "labelAr": "الولي / الوصي / القيم",
+            "labelEn": "Guardian"
+          },
+          {
+            "value": "relative",
+            "labelAr": "أحد الأقارب حتى الدرجة الثانية",
+            "labelEn": "Relative (up to second degree)"
+          }
+        ]
+      },
+      "signerName": {
+        "labelAr": "اسم الموقّع",
+        "labelEn": "Signer name",
+        "widget": "text"
+      }
+    },
+    "scores": []
+  },
+  "requiredSigners": ["patient", "anesthetist"],
+  "bodyAr": "[نص مؤقت: يُستبدل بالنص المعتمد من النموذج الورقي للمستشفى بعد المراجعة القانونية]",
+  "bodyEn": "[PROVISIONAL placeholder: replace with the hospital-approved wording from the paper form after legal review]"
+}
