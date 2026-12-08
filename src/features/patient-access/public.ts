@@ -1,0 +1,9 @@
+/**
+ * Public surface of the Patient Access feature for other features (e.g. Outpatient).
+ * Other features import from here only, never from internal folders.
+ */
+export { PatientPicker } from './components/patient-picker';
+export { PatientStatusBadges } from './components/patient-status-badges';
+export { usePatient } from './hooks/use-patient-queries';
+export { patientDisplayName } from './utils/display';
+export type { Patient } from './types/patient.types';

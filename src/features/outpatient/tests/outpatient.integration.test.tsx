@@ -1,0 +1,301 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { scenarios } from '@/mocks/scenarios/scenarios';
+import { renderWithApp, signInAs } from '@/test/render';
+import { patientAccessRoutes } from '@/features/patient-access/routes';
+import { outpatientRoutes } from '../routes';
+
+/** Outpatient workflows against the stateful mock API. Synthetic data only. */
+type User = 'reception1' | 'doctor1' | 'nurse1' | 'manager1';
+async function renderAt(path: string, username: User = 'reception1') {
+  await signInAs(username);
+  return renderWithApp(null, {
+    path,
+    routes: [{ path: '/', children: [...patientAccessRoutes, ...outpatientRoutes] }],
+  });
+}
+type Ui = Awaited<ReturnType<typeof renderAt>>;
+
+const verifiedPatient = () =>
+  db.patients.find((p) => p.status === 'active' && p.verificationStatus === 'verified')!;
+const todaysBooked = () => db.appointments.filter((a) => a.status === 'booked');
+
+async function chooseClinicDoctor(ui: Ui) {
+  await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
+    name: 'عيادة النساء',
+  });
+  await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
+  await ui.user.selectOptions(screen.getByLabelText(/^الطبيب/), 'doc-1');
+  await ui.user.selectOptions(screen.getByLabelText(/^نوع الموعد/), 'type-fu');
+}
+
+describe('booking', () => {
+  it('books the first open slot for a preselected patient', async () => {
+    const patient = verifiedPatient();
+    const ui = await renderAt(`/outpatient/book?patientId=${patient.id}`);
+    expect(await screen.findByTestId('selected-patient')).toHaveTextContent(patient.mrn);
+    await chooseClinicDoctor(ui);
+    const picker = await screen.findByTestId('slot-picker');
+    const open = await within(picker).findAllByRole('button', { name: /متاح/ });
+    await ui.user.click(open[0]!);
+    expect(open[0]).toHaveAttribute('aria-pressed', 'true');
+    const before = db.appointments.length;
+    await ui.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
+    expect(await screen.findByTestId('booking-confirmed')).toHaveTextContent(patient.mrn);
+    expect(db.appointments).toHaveLength(before + 1);
+    expect(db.appointments.at(-1)).toMatchObject({
+      patientId: patient.id,
+      isOverbook: false,
+      typeId: 'type-fu',
+    });
+  });
+
+  it('finds a patient with the search combobox', async () => {
+    const patient = verifiedPatient();
+    const ui = await renderAt('/outpatient/book');
+    const box = await screen.findByRole('combobox', { name: 'المريض' });
+    await ui.user.type(box, patient.mrn);
+    const option = await screen.findByRole('option', { name: new RegExp(patient.mrn) });
+    await ui.user.click(option);
+    expect(await screen.findByTestId('selected-patient')).toHaveTextContent(patient.fullNameAr);
+    expect(ui.router.state.location.search).toContain(`patientId=${patient.id}`);
+  });
+
+  it('requires patient, clinic, doctor, type and slot', async () => {
+    const ui = await renderAt('/outpatient/book');
+    await screen.findByRole('combobox', { name: 'المريض' });
+    const before = db.appointments.length;
+    await ui.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
+    expect(screen.getByLabelText(/^العيادة/)).toHaveAttribute('aria-invalid', 'true');
+    expect(db.appointments).toHaveLength(before);
+  });
+
+  it('refreshes availability when another user takes the slot first', async () => {
+    const ui = await renderAt(`/outpatient/book?patientId=${verifiedPatient().id}`);
+    await chooseClinicDoctor(ui);
+    const picker = await screen.findByTestId('slot-picker');
+    const open = await within(picker).findAllByRole('button', { name: /متاح/ });
+    await ui.user.click(open[0]!);
+    // Concurrent booking by another receptionist.
+    const slotLabel = open[0]!.getAttribute('aria-label')!;
+    const slot = db.slots.find((s) => s.id === open[0]!.getAttribute('data-slot-id'))!;
+    slot.bookedCount = slot.capacity;
+    slot.status = 'booked';
+    await ui.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
+    expect(await screen.findByText(/تم حجز هذا الموعد للتو/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(picker).queryByRole('button', { name: slotLabel })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId('booking-summary')).not.toBeInTheDocument();
+  });
+
+  it('offers full slots as overbook only to users allowed to overbook', async () => {
+    const reception = await renderAt(`/outpatient/book?patientId=${verifiedPatient().id}`);
+    await chooseClinicDoctor(reception);
+    let picker = await screen.findByTestId('slot-picker');
+    await within(picker).findAllByRole('button', { name: /محجوز بالكامل/ });
+    expect(within(picker).queryAllByRole('button', { name: /الحجز الإضافي/ })).toHaveLength(0);
+    reception.unmount();
+
+    const manager = await renderAt(
+      `/outpatient/book?patientId=${verifiedPatient().id}`,
+      'manager1',
+    );
+    await chooseClinicDoctor(manager);
+    picker = await screen.findByTestId('slot-picker');
+    const overbook = await within(picker).findAllByRole('button', { name: /الحجز الإضافي/ });
+    await manager.user.click(overbook[0]!);
+    await manager.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
+    await screen.findByTestId('booking-confirmed');
+    expect(db.appointments.at(-1)?.isOverbook).toBe(true);
+  });
+});
+
+describe('appointments day list', () => {
+  it("shows today's appointments with status and actions", async () => {
+    await renderAt('/outpatient/appointments');
+    const table = await screen.findByTestId('appointments-table');
+    expect(within(table).getAllByRole('row')).toHaveLength(todaysBooked().length + 1);
+    expect(within(table).getAllByText('محجوز').length).toBeGreaterThan(0);
+  });
+
+  it('checks in a verified patient after the identity confirmation', async () => {
+    const appointment = todaysBooked().find(
+      (a) => db.patients.find((p) => p.id === a.patientId)?.verificationStatus === 'verified',
+    )!;
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^تسجيل حضور/ }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل الحضور' }));
+    expect(within(dialog).getByText('يجب تأكيد هوية المريض')).toBeInTheDocument();
+    await ui.user.click(within(dialog).getByRole('checkbox'));
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل الحضور' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(db.appointments.find((a) => a.id === appointment.id)?.status).toBe('arrived');
+    expect(db.queue.some((e) => e.appointmentId === appointment.id && e.state === 'waiting')).toBe(
+      true,
+    );
+    await waitFor(() => expect(within(row).getByText('حضر')).toBeInTheDocument());
+  });
+
+  it('blocks check-in for an unverified patient and links to verification', async () => {
+    const appointment = todaysBooked()[0]!;
+    const patient = db.patients.find((p) => p.id === appointment.patientId)!;
+    patient.verificationStatus = 'unverified';
+    appointment.patientVerificationStatus = 'unverified';
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^تسجيل حضور/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/ملف المريض غير موثق/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'فتح ملف المريض للتحقق' })).toHaveAttribute(
+      'href',
+      `/patients/${patient.id}/edit`,
+    );
+    expect(within(dialog).getByRole('button', { name: 'تسجيل الحضور' })).toBeDisabled();
+  });
+
+  it('cancels with a mandatory reason and releases the slot', async () => {
+    const appointment = todaysBooked()[0]!;
+    const slot = db.slots.find((s) => s.id === appointment.slotId)!;
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^إلغاء/ }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تأكيد الإلغاء' }));
+    expect(within(dialog).getByLabelText(/سبب الإلغاء/)).toHaveAttribute('aria-invalid', 'true');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/سبب الإلغاء/), 'patient_request');
+    await ui.user.type(within(dialog).getByLabelText(/تفاصيل السبب/), 'المريضة مسافرة');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تأكيد الإلغاء' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(db.appointments.find((a) => a.id === appointment.id)).toMatchObject({
+      status: 'cancelled',
+      cancelReasonCode: 'patient_request',
+    });
+    expect(slot.bookedCount).toBe(0);
+  });
+
+  it('reschedules to another slot', async () => {
+    const appointment = todaysBooked()[0]!;
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^إعادة جدولة/ }));
+    const dialog = await screen.findByRole('dialog');
+    const open = await within(dialog).findAllByRole('button', { name: /متاح/ });
+    await ui.user.click(open[0]!);
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تأكيد الموعد الجديد' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const old = db.appointments.find((a) => a.id === appointment.id)!;
+    expect(old.rescheduledToId).toBeTruthy();
+  });
+
+  it('shows the appointment history', async () => {
+    const appointment = todaysBooked()[0]!;
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^التفاصيل/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('تم الحجز')).toBeInTheDocument();
+  });
+});
+
+describe('queue', () => {
+  async function checkInFirstVerified() {
+    const appointment = todaysBooked().find(
+      (a) => db.patients.find((p) => p.id === a.patientId)?.verificationStatus === 'verified',
+    )!;
+    const { checkInAppointment } = await import('../api/outpatient.api');
+    await checkInAppointment(appointment.id, appointment.rowVersion, crypto.randomUUID());
+    return appointment;
+  }
+
+  it('moves a patient through the provisional queue states', async () => {
+    await signInAs('reception1');
+    const appointment = await checkInFirstVerified();
+    const ui = await renderAt('/outpatient/queue');
+    const entry = db.queue.find((e) => e.appointmentId === appointment.id)!;
+    const row = await screen.findByTestId(`queue-${entry.id}`);
+    expect(within(row).getByText('في الانتظار')).toBeInTheDocument();
+    await ui.user.click(within(row).getByRole('button', { name: /^نداء/ }));
+    await waitFor(() => expect(within(row).getByText('تم النداء')).toBeInTheDocument());
+    await ui.user.click(within(row).getByRole('button', { name: /^بدء الكشف/ }));
+    await waitFor(() => expect(within(row).getByText('في الكشف')).toBeInTheDocument());
+    expect(within(row).queryByRole('button', { name: /^نداء/ })).not.toBeInTheDocument();
+    await ui.user.click(within(row).getByRole('button', { name: /^إنهاء الكشف/ }));
+    await waitFor(() => expect(within(row).getByText('انتهى')).toBeInTheDocument());
+    expect(db.appointments.find((a) => a.id === appointment.id)?.status).toBe('completed');
+  });
+
+  it('keeps showing the last queue and warns when refreshing fails', async () => {
+    await signInAs('reception1');
+    await checkInFirstVerified();
+    const ui = await renderAt('/outpatient/queue');
+    await screen.findByTestId('queue-table');
+    scenarios.failNext({
+      kind: 'unavailable',
+      method: 'GET',
+      path: '/v1/outpatient/queue',
+      times: 5,
+    });
+    await ui.user.click(screen.getByRole('button', { name: 'تحديث' }));
+    expect(
+      await screen.findByText(/البيانات المعروضة قد تكون قديمة/, {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('queue-table')).toBeInTheDocument();
+  });
+
+  it('adds a verified walk-in patient', async () => {
+    const patient = verifiedPatient();
+    const ui = await renderAt('/outpatient/queue');
+    await ui.user.click(await screen.findByRole('button', { name: 'إضافة مريض بدون موعد' }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.type(within(dialog).getByRole('combobox', { name: 'المريض' }), patient.mrn);
+    await ui.user.click(
+      await within(dialog).findByRole('option', { name: new RegExp(patient.mrn) }),
+    );
+    await within(dialog).findByTestId('selected-patient');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^العيادة/), 'cl-gyn');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^الطبيب/), 'doc-1');
+    await ui.user.click(within(dialog).getByRole('checkbox'));
+    await ui.user.click(within(dialog).getByRole('button', { name: 'إضافة للطابور' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(db.queue.some((e) => e.patientId === patient.id && e.isWalkIn)).toBe(true);
+  });
+});
+
+describe("doctor's day", () => {
+  it("shows the doctor's queue and the current patient context", async () => {
+    await signInAs('reception1');
+    const appointment = todaysBooked().find(
+      (a) =>
+        a.doctorId === 'doc-1' &&
+        db.patients.find((p) => p.id === a.patientId)?.verificationStatus === 'verified',
+    )!;
+    const { checkInAppointment, transitionQueueEntry } = await import('../api/outpatient.api');
+    const result = await checkInAppointment(
+      appointment.id,
+      appointment.rowVersion,
+      crypto.randomUUID(),
+    );
+    const called = await transitionQueueEntry(
+      result.queueEntry.id,
+      { to: 'called', rowVersion: result.queueEntry.rowVersion },
+      crypto.randomUUID(),
+    );
+    const ui = await act(() => renderAt('/outpatient/my-day', 'doctor1'));
+    const queue = await screen.findByTestId('my-queue');
+    expect(await screen.findByText('لا يوجد مريض في الكشف حالياً')).toBeInTheDocument();
+    await ui.user.click(within(queue).getByRole('button', { name: /^بدء الكشف/ }));
+    const context = screen.getByTestId('encounter-context');
+    expect(await within(context).findByText(appointment.patientMrn)).toBeInTheDocument();
+    expect(within(context).getByText(/ليس ضمن المرحلة الأولى/)).toBeInTheDocument();
+    expect(called.state).toBe('called');
+  });
+
+  it('is not available to reception users', async () => {
+    await renderAt('/outpatient/my-day', 'reception1');
+    expect(await screen.findByRole('heading', { name: 'غير مصرح' })).toBeInTheDocument();
+  });
+});
