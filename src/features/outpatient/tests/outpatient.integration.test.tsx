@@ -62,6 +62,46 @@ describe('booking', () => {
     expect(ui.router.state.location.search).toContain(`patientId=${patient.id}`);
   });
 
+  it('quick-registers an unverified patient from booking and selects them', async () => {
+    const ui = await renderAt('/outpatient/book');
+    await ui.user.type(await screen.findByRole('combobox', { name: 'المريض' }), 'ريم سامي فؤاد');
+    await ui.user.click(screen.getByRole('button', { name: 'تسجيل سريع لمريض جديد' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/الاسم بالعربية/)).toHaveValue('ريم سامي فؤاد');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));
+    expect(within(dialog).getByLabelText(/رقم الموبايل/)).toHaveAttribute('aria-invalid', 'true');
+    await ui.user.type(within(dialog).getByLabelText(/رقم الموبايل/), '01155556666');
+    await ui.user.type(within(dialog).getByLabelText(/تاريخ الميلاد/), '1992-03-04');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^النوع/), 'female');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));
+    expect(await screen.findByTestId('selected-patient')).toHaveTextContent('ريم سامي فؤاد');
+    const created = db.patients.at(-1)!;
+    expect(created).toMatchObject({
+      fullNameAr: 'ريم سامي فؤاد',
+      verificationStatus: 'unverified',
+    });
+    expect(screen.getByTestId('selected-patient')).toHaveTextContent('غير موثق');
+  });
+
+  it('offers the existing record when a quick registration looks like a duplicate', async () => {
+    const existing = db.patients.find((p) => p.status === 'active' && p.nationalId)!;
+    const ui = await renderAt('/outpatient/book');
+    await ui.user.click(await screen.findByRole('button', { name: 'تسجيل سريع لمريض جديد' }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.type(within(dialog).getByLabelText(/الاسم بالعربية/), 'اسم مختلف تماما');
+    await ui.user.type(within(dialog).getByLabelText(/رقم الموبايل/), '01155556666');
+    await ui.user.type(within(dialog).getByLabelText(/الرقم القومي/), existing.nationalId!);
+    await ui.user.type(within(dialog).getByLabelText(/تاريخ الميلاد/), existing.birthDate);
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^النوع/), existing.sex);
+    const before = db.patients.length;
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));
+    const list = await within(dialog).findByTestId('quick-duplicates');
+    expect(list).toHaveTextContent(existing.mrn);
+    await ui.user.click(within(list).getByRole('button', { name: 'اختيار هذا المريض' }));
+    expect(await screen.findByTestId('selected-patient')).toHaveTextContent(existing.mrn);
+    expect(db.patients).toHaveLength(before);
+  });
+
   it('requires patient, clinic, doctor, type and slot', async () => {
     const ui = await renderAt('/outpatient/book');
     await screen.findByRole('combobox', { name: 'المريض' });

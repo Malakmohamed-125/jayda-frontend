@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Search, UserPlus, X } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
@@ -8,10 +8,13 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { ageInYears } from '@/lib/dates/format';
+import { usePermission } from '@/lib/auth/auth-store';
+import { PERMISSIONS } from '@/lib/auth/permissions';
 import { cn } from '@/lib/utils/cn';
 import { usePatient, usePatientSearch } from '../hooks/use-patient-queries';
 import { patientDisplayName } from '../utils/display';
 import { PatientStatusBadges } from './patient-status-badges';
+import { QuickRegisterDialog } from './quick-register-dialog';
 
 /**
  * Patient selection for other workflows (booking, walk-in). Accessible combobox
@@ -95,7 +98,7 @@ function PatientCombobox({
   onSelect: (patientId: string) => void;
   labels: { label: string; placeholder: string; noResults: string };
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -104,6 +107,8 @@ function PatientCombobox({
   const show = q.length >= 2;
   const options = show ? (search.data?.pages[0]?.items ?? []) : [];
   const listId = `${id}-list`;
+  const canRegister = usePermission(PERMISSIONS.patientRegister);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   const choose = (index: number) => {
     const option = options[index];
@@ -190,6 +195,32 @@ function PatientCombobox({
             ))
           )}
         </ul>
+      ) : null}
+      {canRegister ? (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="mt-1 px-0"
+          onClick={() => {
+            setQuickOpen(true);
+          }}
+        >
+          <UserPlus aria-hidden="true" />
+          {t('patients.quick.open')}
+        </Button>
+      ) : null}
+      {quickOpen ? (
+        <QuickRegisterDialog
+          initialText={text}
+          onRegistered={(patientId) => {
+            setQuickOpen(false);
+            onSelect(patientId);
+          }}
+          onClose={() => {
+            setQuickOpen(false);
+          }}
+        />
       ) : null}
     </div>
   );
