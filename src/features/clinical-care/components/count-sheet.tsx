@@ -241,28 +241,26 @@ export function CountSheet({ caseId, writable }: { caseId: string; writable: boo
   return (
     <div className="space-y-3" data-testid="count-sheet">
       <ProvisionalNote assumption="C-50" />
-      <div className="overflow-x-auto">
-        <Table>
-          <THead>
-            <Tr>
-              <Th>{t('clinical.counts.itemType')}</Th>
-              <Th>{t('clinical.counts.initial')}</Th>
-              <Th>{t('clinical.counts.added')}</Th>
-              <Th>{t('clinical.counts.expected')}</Th>
-              <Th>{t('clinical.counts.closing')}</Th>
-              <Th>{t('clinical.counts.final')}</Th>
-              <Th>
-                <span className="sr-only">{t('clinical.counts.state')}</span>
-              </Th>
-            </Tr>
-          </THead>
-          <TBody>
-            {sheet.lines.map((l) => (
-              <LineRow key={`${l.id}-${l.rowVersion}`} caseId={caseId} line={l} locked={locked} />
-            ))}
-          </TBody>
-        </Table>
-      </div>
+      <Table scrollLabel={t('clinical.counts.title')}>
+        <THead>
+          <Tr>
+            <Th>{t('clinical.counts.itemType')}</Th>
+            <Th>{t('clinical.counts.initial')}</Th>
+            <Th>{t('clinical.counts.added')}</Th>
+            <Th>{t('clinical.counts.expected')}</Th>
+            <Th>{t('clinical.counts.closing')}</Th>
+            <Th>{t('clinical.counts.final')}</Th>
+            <Th>
+              <span className="sr-only">{t('clinical.counts.state')}</span>
+            </Th>
+          </Tr>
+        </THead>
+        <TBody>
+          {sheet.lines.map((l) => (
+            <LineRow key={`${l.id}-${l.rowVersion}`} caseId={caseId} line={l} locked={locked} />
+          ))}
+        </TBody>
+      </Table>
       {!locked ? <AddLine caseId={caseId} /> : null}
       <p className="text-sm">
         {sheet.reconciled ? (

@@ -1,9 +1,20 @@
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils/cn';
 
-export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
+/**
+ * Wide tables scroll horizontally on tablets. Pass `scrollLabel` for tables that can overflow:
+ * the scroll container then becomes a named, keyboard-focusable region (WCAG 2.1.1).
+ */
+export function Table({
+  className,
+  scrollLabel,
+  ...props
+}: HTMLAttributes<HTMLTableElement> & { scrollLabel?: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:outline-none"
+      {...(scrollLabel ? { role: 'region', 'aria-label': scrollLabel, tabIndex: 0 } : {})}
+    >
       <table className={cn('w-full text-start text-sm', className)} {...props} />
     </div>
   );

@@ -228,35 +228,33 @@ export function VitalsTab({ encounter }: { encounter: Schemas['Encounter'] }) {
           ) : (
             <>
               <VitalsTrend vitals={rows} ranges={ranges} />
-              <div className="overflow-x-auto">
-                <Table data-testid="vitals-table">
-                  <caption className="sr-only">{t('clinical.vitals.title')}</caption>
-                  <THead>
-                    <Tr>
-                      <Th>{t('clinical.vitals.takenAt')}</Th>
-                      {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
-                        <Th key={m}>{t(`clinical.vitals.measures.${m}`)}</Th>
-                      ))}
-                      <Th>{t('clinical.vitals.measures.urineMl')}</Th>
-                      <Th>{t('clinical.vitals.recordedBy')}</Th>
-                    </Tr>
-                  </THead>
-                  <TBody>
-                    {rows.map((v) => (
-                      <Tr key={v.id}>
-                        <Td className="whitespace-nowrap">
-                          {formatDateTime(v.takenAt, i18n.language)}
-                        </Td>
-                        {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
-                          <Cell key={m} value={v[m]} measure={m} ranges={ranges} />
-                        ))}
-                        <Td>{v.urineMl ?? '—'}</Td>
-                        <Td>{i18n.language === 'en' ? v.recordedByNameEn : v.recordedByNameAr}</Td>
-                      </Tr>
+              <Table data-testid="vitals-table" scrollLabel={t('clinical.vitals.title')}>
+                <caption className="sr-only">{t('clinical.vitals.title')}</caption>
+                <THead>
+                  <Tr>
+                    <Th>{t('clinical.vitals.takenAt')}</Th>
+                    {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
+                      <Th key={m}>{t(`clinical.vitals.measures.${m}`)}</Th>
                     ))}
-                  </TBody>
-                </Table>
-              </div>
+                    <Th>{t('clinical.vitals.measures.urineMl')}</Th>
+                    <Th>{t('clinical.vitals.recordedBy')}</Th>
+                  </Tr>
+                </THead>
+                <TBody>
+                  {rows.map((v) => (
+                    <Tr key={v.id}>
+                      <Td className="whitespace-nowrap">
+                        {formatDateTime(v.takenAt, i18n.language)}
+                      </Td>
+                      {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
+                        <Cell key={m} value={v[m]} measure={m} ranges={ranges} />
+                      ))}
+                      <Td>{v.urineMl ?? '—'}</Td>
+                      <Td>{i18n.language === 'en' ? v.recordedByNameEn : v.recordedByNameAr}</Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
             </>
           )}
         </CardContent>

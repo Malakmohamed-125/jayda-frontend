@@ -488,6 +488,7 @@ export const clinical: LocaleShape<typeof ar> = {
     cancelledBecause: 'Cancelled: {{reason}}',
   },
   counts: {
+    title: 'Count sheet',
     itemType: 'Item',
     initial: 'Initial',
     added: 'Added',

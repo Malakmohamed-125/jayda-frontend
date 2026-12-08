@@ -29,7 +29,7 @@ export function WardPage() {
           ) : stays.length === 0 ? (
             <EmptyState title={t('clinical.ward.empty')} />
           ) : (
-            <Table data-testid="ward-table">
+            <Table data-testid="ward-table" scrollLabel={t('clinical.ward.title')}>
               <THead>
                 <Tr>
                   <Th>{t('clinical.ward.location')}</Th>

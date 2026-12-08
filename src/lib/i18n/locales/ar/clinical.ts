@@ -478,6 +478,7 @@ export const clinical = {
     cancelledBecause: 'ألغيت: {{reason}}',
   },
   counts: {
+    title: 'ورقة العد',
     itemType: 'الصنف',
     initial: 'العدد الأولي',
     added: 'المضاف',

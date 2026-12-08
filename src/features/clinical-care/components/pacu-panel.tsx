@@ -118,38 +118,36 @@ export function PacuPanel({
       ) : pacu.isError ? (
         <ErrorState error={pacu.error} onRetry={() => void pacu.refetch()} />
       ) : rows.length ? (
-        <div className="overflow-x-auto">
-          <Table data-testid="pacu-table">
-            <THead>
-              <Tr>
-                <Th>{t('clinical.pacu.time')}</Th>
-                {ITEMS.map((k) => (
-                  <Th key={k}>{t(`clinical.pacu.items.${k}`)}</Th>
-                ))}
-                <Th>{t('clinical.pacu.total')}</Th>
-                <Th>{t('clinical.vitals.measures.pulse')}</Th>
-                <Th>{t('clinical.pacu.bp')}</Th>
-                <Th>{t('clinical.vitals.measures.spo2')}</Th>
-                <Th>{t('clinical.pacu.pain')}</Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {rows.map((r) => (
-                <Tr key={r.id}>
-                  <Td dir="ltr">{formatTime(r.assessedAt, i18n.language)}</Td>
-                  {ITEMS.map((k) => (
-                    <Td key={k}>{r[k]}</Td>
-                  ))}
-                  <Td className="font-bold">{r.total}</Td>
-                  <Td>{r.pulse ?? '—'}</Td>
-                  <Td dir="ltr">{r.bpSys !== null ? `${r.bpSys}/${r.bpDia ?? '—'}` : '—'}</Td>
-                  <Td>{r.spo2 ?? '—'}</Td>
-                  <Td>{r.painScore ?? '—'}</Td>
-                </Tr>
+        <Table data-testid="pacu-table" scrollLabel={t('clinical.pacu.total')}>
+          <THead>
+            <Tr>
+              <Th>{t('clinical.pacu.time')}</Th>
+              {ITEMS.map((k) => (
+                <Th key={k}>{t(`clinical.pacu.items.${k}`)}</Th>
               ))}
-            </TBody>
-          </Table>
-        </div>
+              <Th>{t('clinical.pacu.total')}</Th>
+              <Th>{t('clinical.vitals.measures.pulse')}</Th>
+              <Th>{t('clinical.pacu.bp')}</Th>
+              <Th>{t('clinical.vitals.measures.spo2')}</Th>
+              <Th>{t('clinical.pacu.pain')}</Th>
+            </Tr>
+          </THead>
+          <TBody>
+            {rows.map((r) => (
+              <Tr key={r.id}>
+                <Td dir="ltr">{formatTime(r.assessedAt, i18n.language)}</Td>
+                {ITEMS.map((k) => (
+                  <Td key={k}>{r[k]}</Td>
+                ))}
+                <Td className="font-bold">{r.total}</Td>
+                <Td>{r.pulse ?? '—'}</Td>
+                <Td dir="ltr">{r.bpSys !== null ? `${r.bpSys}/${r.bpDia ?? '—'}` : '—'}</Td>
+                <Td>{r.spo2 ?? '—'}</Td>
+                <Td>{r.painScore ?? '—'}</Td>
+              </Tr>
+            ))}
+          </TBody>
+        </Table>
       ) : (
         <p className="text-sm text-slate-500">{t('clinical.pacu.empty')}</p>
       )}
