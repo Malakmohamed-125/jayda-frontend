@@ -1,5 +1,8 @@
 import {
+  BedDouble,
   CalendarClock,
+  FlaskConical,
+  HeartPulse,
   CalendarPlus,
   Home,
   ListOrdered,
@@ -19,14 +22,17 @@ export interface NavItem {
     | 'common.nav.appointments'
     | 'common.nav.book'
     | 'common.nav.queue'
-    | 'common.nav.myDay';
+    | 'common.nav.myDay'
+    | 'common.nav.ward'
+    | 'common.nav.results'
+    | 'common.nav.orBoard';
   icon: LucideIcon;
   permission?: Permission;
   end?: boolean;
 }
 
 export interface NavGroup {
-  labelKey: 'common.nav.patientAccess' | 'common.nav.outpatient' | null;
+  labelKey: 'common.nav.patientAccess' | 'common.nav.outpatient' | 'common.nav.clinical' | null;
   items: NavItem[];
 }
 
@@ -76,6 +82,29 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'common.nav.myDay',
         icon: Stethoscope,
         permission: PERMISSIONS.doctorDayRead,
+      },
+    ],
+  },
+  {
+    labelKey: 'common.nav.clinical',
+    items: [
+      {
+        to: '/clinical/ward',
+        labelKey: 'common.nav.ward',
+        icon: BedDouble,
+        permission: PERMISSIONS.clinicalRead,
+      },
+      {
+        to: '/clinical/results',
+        labelKey: 'common.nav.results',
+        icon: FlaskConical,
+        permission: PERMISSIONS.clinicalRead,
+      },
+      {
+        to: '/clinical/or',
+        labelKey: 'common.nav.orBoard',
+        icon: HeartPulse,
+        permission: PERMISSIONS.clinicalRead,
       },
     ],
   },

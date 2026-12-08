@@ -54,6 +54,10 @@ export const common = {
     book: 'حجز موعد',
     queue: 'طابور الانتظار',
     myDay: 'قائمتي اليوم',
+    clinical: 'الرعاية السريرية',
+    ward: 'الأقسام الداخلية',
+    results: 'التحاليل والنتائج',
+    orBoard: 'غرف العمليات',
     skipToContent: 'تخطي إلى المحتوى',
   },
   unsaved: {

@@ -12,7 +12,17 @@ async function renderAt(path: string, username: User = 'reception1') {
   await signInAs(username);
   return renderWithApp(null, {
     path,
-    routes: [{ path: '/', children: [...patientAccessRoutes, ...outpatientRoutes] }],
+    routes: [
+      {
+        path: '/',
+        children: [
+          ...patientAccessRoutes,
+          ...outpatientRoutes,
+          // Stand-in for the Clinical Care encounter page (tested in its own feature).
+          { path: 'clinical/encounters/:encounterId', element: <h1>encounter-opened</h1> },
+        ],
+      },
+    ],
   });
 }
 type Ui = Awaited<ReturnType<typeof renderAt>>;
@@ -330,8 +340,11 @@ describe("doctor's day", () => {
     await ui.user.click(within(queue).getByRole('button', { name: /^بدء الكشف/ }));
     const context = screen.getByTestId('encounter-context');
     expect(await within(context).findByText(appointment.patientMrn)).toBeInTheDocument();
-    expect(within(context).getByText(/ليس ضمن المرحلة الأولى/)).toBeInTheDocument();
     expect(called.state).toBe('called');
+    await ui.user.click(within(context).getByTestId('open-consultation'));
+    expect(
+      await screen.findByRole('heading', { name: 'encounter-opened' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
   });
 
   it('is not available to reception users', async () => {

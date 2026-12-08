@@ -158,6 +158,5 @@ export const outpatient = {
     context: 'بيانات المريض الحالي',
     noCurrent: 'لا يوجد مريض في الكشف حالياً',
     openRecord: 'فتح ملف المريض',
-    consultationDeferred: 'فتح ملف الكشف الطبي ليس ضمن المرحلة الأولى.',
   },
 } as const;

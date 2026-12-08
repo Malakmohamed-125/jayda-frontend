@@ -57,6 +57,10 @@ export const common: LocaleShape<typeof ar> = {
     book: 'Book appointment',
     queue: 'Waiting queue',
     myDay: 'My day',
+    clinical: 'Clinical care',
+    ward: 'In-patient wards',
+    results: 'Results worklist',
+    orBoard: 'Operating rooms',
     skipToContent: 'Skip to content',
   },
   unsaved: {

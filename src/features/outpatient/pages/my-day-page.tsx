@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { OpenConsultationButton } from '@/features/clinical-care/public';
 import { PatientStatusBadges, usePatient } from '@/features/patient-access/public';
 import { useSession } from '@/lib/auth/auth-store';
 import { ageInYears, formatTime, hospitalDate } from '@/lib/dates/format';
@@ -19,7 +20,7 @@ import { useMyDay } from '../hooks/use-outpatient-queries';
 import type { QueueEntry } from '../types/outpatient.types';
 import { APPOINTMENT_TONE, patientName, QUEUE_TONE } from '../utils/display';
 
-/** Read-only patient context for the doctor (Phase 1: no clinical documentation, DEF). */
+/** Patient context for the doctor, with the entry point into the clinical encounter. */
 function EncounterContext({ entry }: { entry: QueueEntry | undefined }) {
   const { t, i18n } = useTranslation();
   const patient = usePatient(entry?.patientId ?? '');
@@ -59,7 +60,9 @@ function EncounterContext({ entry }: { entry: QueueEntry | undefined }) {
             <Button asChild variant="secondary" size="sm">
               <Link to={`/patients/${entry.patientId}`}>{t('outpatient.myDay.openRecord')}</Link>
             </Button>
-            <p className="text-xs text-slate-500">{t('outpatient.myDay.consultationDeferred')}</p>
+            {entry.state === 'called' || entry.state === 'in_consultation' ? (
+              <OpenConsultationButton queueEntryId={entry.id} />
+            ) : null}
           </>
         ) : (
           <ErrorState error={patient.error} />

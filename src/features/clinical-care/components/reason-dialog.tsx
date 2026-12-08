@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import { FormField } from '@/components/forms/form-field';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import type { CriticalOutcome, SubmitResult } from '@/lib/query/use-critical-mutation';
+
+/**
+ * A documented-reason confirmation (stop, cancel, entered in error, reverse, override).
+ * The reason is required (at least 3 characters) and is stored with the record.
+ */
+export function ReasonDialog({
+  title,
+  description,
+  label,
+  submitLabel,
+  destructive = false,
+  command,
+  onClose,
+}: {
+  title: string;
+  description?: string;
+  label: string;
+  submitLabel: string;
+  destructive?: boolean;
+  command: {
+    submit: (reason: string) => Promise<SubmitResult<unknown>>;
+    verify: () => Promise<void>;
+    outcome: CriticalOutcome;
+    isPending: boolean;
+    isBlocked: boolean;
+  };
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState(false);
+  return (
+    <Dialog open onOpenChange={(open) => !open && !command.isPending && onClose()}>
+      <DialogContent title={title} description={description}>
+        <form
+          className="space-y-3"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (reason.trim().length < 3) {
+              setError(true);
+              return;
+            }
+            void command.submit(reason.trim()).then((r) => {
+              if (r.status === 'confirmed') onClose();
+            });
+          }}
+        >
+          <FormField
+            label={label}
+            required
+            error={error ? t('clinical.common.reasonRequired') : undefined}
+          >
+            <Textarea
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError(false);
+              }}
+              rows={3}
+              maxLength={500}
+            />
+          </FormField>
+          <MutationOutcomeAlert outcome={command.outcome} onVerify={() => void command.verify()} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
+              {t('common.actions.close')}
+            </Button>
+            <Button
+              type="submit"
+              variant={destructive ? 'danger' : 'primary'}
+              disabled={command.isPending || command.isBlocked}
+              aria-busy={command.isPending}
+            >
+              {command.isPending ? t('common.states.saving') : submitLabel}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

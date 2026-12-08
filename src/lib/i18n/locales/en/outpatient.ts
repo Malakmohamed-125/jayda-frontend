@@ -163,6 +163,5 @@ export const outpatient: LocaleShape<typeof ar> = {
     context: 'Current patient',
     noCurrent: 'No patient in consultation',
     openRecord: 'Open patient record',
-    consultationDeferred: 'Opening the clinical consultation record is not part of Phase 1.',
   },
 };
