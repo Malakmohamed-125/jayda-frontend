@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
             <Th>{t('patients.visits.type')}</Th>
             <Th>{t('patients.visits.specialty')}</Th>
             <Th>{t('patients.visits.doctor')}</Th>
+            <Th>{t('patients.visits.contractClient')}</Th>
             <Th>{t('patients.visits.status')}</Th>
           </Tr>
         </THead>
@@ -37,9 +39,27 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
               <Td>{pickName(v.specialtyNameAr, v.specialtyNameEn, i18n.language)}</Td>
               <Td>{pickName(v.attendingDoctorNameAr, v.attendingDoctorNameEn, i18n.language)}</Td>
               <Td>
+                {v.contractClientNameAr
+                  ? pickName(v.contractClientNameAr, v.contractClientNameEn, i18n.language)
+                  : '—'}
+                {v.priceTierNameAr ? (
+                  <span className="block text-xs text-slate-500">
+                    {pickName(v.priceTierNameAr, v.priceTierNameEn, i18n.language)}
+                  </span>
+                ) : null}
+              </Td>
+              <Td>
                 <Badge tone={v.status === 'open' ? 'info' : 'neutral'}>
                   {t(`patients.visits.statuses.${v.status}`)}
                 </Badge>
+                {v.admissionId ? (
+                  <Link
+                    className="ms-2 text-xs text-sky-800 underline"
+                    to={`/admissions/${v.admissionId}`}
+                  >
+                    {t('patients.visits.admission')}
+                  </Link>
+                ) : null}
               </Td>
             </Tr>
           ))}

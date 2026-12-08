@@ -1,6 +1,7 @@
 import type { Schemas } from '@/lib/api/schema';
 import { addDays, hospitalDate } from '@/lib/dates/format';
 import { type ClinicalDb, seedClinical } from './clinical-db';
+import { type AtdDb, emptyAtd } from './atd-db';
 import { cairoLocalToUtcIso, mockClock, weekdayOf } from './clock';
 import { buildPatientFixtures } from './fixtures/patients';
 import {
@@ -43,6 +44,8 @@ export interface MockDb {
   counters: { patient: number; appointment: number; visit: number; queue: number; related: number };
   /** clinical-service state (Module 2). */
   clinical: ClinicalDb;
+  /** Admissions, beds, couples, merges (Module 1) and the simulated event outbox. */
+  atd: AtdDb;
 }
 
 export const SLOT_HORIZON_DAYS = 14;
@@ -92,7 +95,9 @@ function seed(): MockDb {
   const patients = buildPatientFixtures();
   const visits: Schemas['Visit'][] = [];
   let visitCounter = 0;
+  const atd = emptyAtd();
   const clinical = seedClinical({
+    atd,
     patients,
     visits,
     nextVisitNo: () => {
@@ -132,6 +137,7 @@ function seed(): MockDb {
       related: 1,
     },
     clinical,
+    atd,
   };
   // A few appointments today for doc-1 so the day list and queue are not empty.
   const todaysDoc1 = db.slots.filter(
@@ -228,7 +234,7 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
   slot.status = slot.bookedCount >= slot.capacity ? 'booked' : 'open';
 }
 
-const STORAGE_KEY = 'jayda.mock.db.v2';
+const STORAGE_KEY = 'jayda.mock.db.v3';
 let persist = false;
 
 export let db: MockDb = seed();

@@ -1,6 +1,7 @@
 import type { Schemas } from '@/lib/api/schema';
 import { robsonGroup } from '@/lib/clinical/robson';
 import { addDays } from '@/lib/dates/format';
+import { admit, encounterForAdmission, type AtdDb } from './atd-db';
 import { cairoLocalToUtcIso, mockClock } from './clock';
 
 type S = Schemas;
@@ -40,16 +41,19 @@ export function nextId(clinical: ClinicalDb, prefix: string): string {
 
 const DOC = { nameAr: 'د. أسامة القاضي (تجريبي)', nameEn: 'Dr. Osama El-Kady (demo)' };
 const NURSE = { nameAr: 'منى سعيد (تجريبي)', nameEn: 'Mona Saeed (demo)' };
+const CLERK = { nameAr: 'سامح فاروق (تجريبي)', nameEn: 'Sameh Farouk (demo)' };
 const LAB = { nameAr: 'كريم ناصر (تجريبي)', nameEn: 'Karim Nasser (demo)' };
 
 /**
- * Seeds SYNTHETIC in-patient stays and clinical records. Admissions (Module 1 ATD) are not built,
- * so the stays exist only as mock fixtures (DEP), to exercise ward, medication and discharge screens.
+ * Seeds SYNTHETIC clinical records on top of three seeded admissions (Module 1), so the ward,
+ * medication and discharge screens have data. The admissions go through the same `admit` routine
+ * as the admission screen.
  */
 export function seedClinical(input: {
   patients: S['Patient'][];
   visits: S['Visit'][];
   nextVisitNo: () => number;
+  atd: AtdDb;
 }): ClinicalDb {
   const clinical: ClinicalDb = {
     encounters: [],
@@ -76,46 +80,44 @@ export function seedClinical(input: {
   const at = (date: string, time: string) => cairoLocalToUtcIso(date, time);
   const women = input.patients.filter((p) => p.sex === 'female' && p.status === 'active');
   const stays = [
-    { patient: women[0], room: 'غرفة 201', since: at(yesterday, '08:30') },
-    { patient: women[3], room: 'غرفة 204', since: at(yesterday, '14:10') },
-    { patient: women[6], room: 'جناح 301', since: at(today, '07:15') },
+    {
+      patient: women[0],
+      bedId: 'bed-201',
+      since: at(yesterday, '08:30'),
+      reason: 'ولادة قيصرية مجدولة',
+    },
+    {
+      patient: women[3],
+      bedId: 'bed-204',
+      since: at(yesterday, '14:10'),
+      reason: 'ارتفاع ضغط الدم مع الحمل للملاحظة',
+    },
+    { patient: women[6], bedId: 'bed-301', since: at(today, '07:15'), reason: 'منظار رحمي' },
   ];
-  stays.forEach(({ patient, room, since }) => {
-    if (!patient) return;
-    const visitId = `vis-${String(input.nextVisitNo()).padStart(5, '0')}`;
-    input.visits.push({
-      id: visitId,
-      patientId: patient.id,
-      visitType: 'inpatient',
-      specialtyNameAr: 'نساء وتوليد',
-      specialtyNameEn: 'Obstetrics and gynaecology',
-      attendingDoctorNameAr: DOC.nameAr,
-      attendingDoctorNameEn: DOC.nameEn,
-      appointmentId: null,
-      status: 'open',
-      openedAt: since,
-      closedAt: null,
+  stays.forEach(({ patient, bedId, since, reason }) => {
+    const bed = input.atd.beds.find((b) => b.id === bedId);
+    if (!patient || !bed) return;
+    const admission = admit({
+      atd: input.atd,
+      visits: input.visits,
+      nextVisitNo: input.nextVisitNo,
+      patient,
+      bed,
+      admissionType: 'inpatient',
+      doctorId: 'doc-1',
+      reason,
+      expectedDischargeDate: addDays(today, 2),
+      contractClientId: 'cc-self',
+      priceTierId: bedId === 'bed-301' ? 'pt-prem' : 'pt-std',
+      episode: null,
+      companions: [],
+      guardianOverrideReason: null,
+      at: since,
+      by: CLERK,
     });
-    clinical.encounters.push({
-      id: nextId(clinical, 'enc'),
-      patientId: patient.id,
-      patientNameAr: patient.fullNameAr,
-      patientNameEn: patient.fullNameEn ?? null,
-      patientMrn: patient.mrn,
-      patientSex: patient.sex,
-      patientBirthDate: patient.birthDate,
-      visitId,
-      encounterType: 'inpatient',
-      status: 'open',
-      attendingNameAr: DOC.nameAr,
-      attendingNameEn: DOC.nameEn,
-      location: room,
-      startedAt: since,
-      endedAt: null,
-      queueEntryId: null,
-      clinicallyDischargedAt: null,
-      rowVersion: 1,
-    });
+    const encounter = encounterForAdmission(admission, nextId(clinical, 'enc'));
+    admission.encounterId = encounter.id;
+    clinical.encounters.push(encounter);
   });
   const [enc1, enc2] = clinical.encounters;
   if (!enc1 || !enc2) return clinical;

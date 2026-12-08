@@ -61,6 +61,9 @@ export const common: LocaleShape<typeof ar> = {
     ward: 'In-patient wards',
     results: 'Results worklist',
     orBoard: 'Operating rooms',
+    admissions: 'Admissions',
+    beds: 'Bed board',
+    integrationEvents: 'Integration events',
     skipToContent: 'Skip to content',
   },
   unsaved: {

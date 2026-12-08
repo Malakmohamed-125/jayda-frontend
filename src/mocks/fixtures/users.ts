@@ -15,9 +15,12 @@ const receptionPermissions = [
   P.queueRead,
   P.queueCheckIn,
   P.queueTransition,
+  P.coupleWrite,
+  P.admissionRead,
 ];
 
 const doctorClinical = [
+  P.admissionRead,
   P.clinicalRead,
   P.encounterManage,
   P.doctorNoteWrite,
@@ -35,6 +38,9 @@ const doctorClinical = [
   P.clearanceWrite,
 ];
 const nurseClinical = [
+  P.admissionRead,
+  P.bedStatusManage,
+  P.newbornRegister,
   P.clinicalRead,
   P.nursingWrite,
   P.historyWrite,
@@ -148,5 +154,39 @@ export const mockUsers: MockUser[] = [
       doctorId: null,
     },
     permissions: [P.patientRead, P.clinicalRead, P.resultWrite],
+  },
+  {
+    username: 'admission1',
+    user: {
+      id: 'u-atd-1',
+      displayNameAr: 'سامح فاروق (تجريبي)',
+      displayNameEn: 'Sameh Farouk (demo)',
+      role: 'admission_clerk',
+      doctorId: null,
+    },
+    // PROVISIONAL (J-xx): admission office registers, admits, transfers and records exits.
+    permissions: [
+      P.patientRead,
+      P.patientRegister,
+      P.patientUpdate,
+      P.patientRelatedWrite,
+      P.coupleWrite,
+      P.newbornRegister,
+      P.admissionRead,
+      P.admissionManage,
+      P.bedStatusManage,
+    ],
+  },
+  {
+    username: 'billing1',
+    user: {
+      id: 'u-bil-1',
+      displayNameAr: 'ياسمين رشدي (تجريبي)',
+      displayNameEn: 'Yasmin Roshdy (demo)',
+      role: 'billing',
+      doctorId: null,
+    },
+    // Billing (Module 5) is not built. This user only SIMULATES financial clearance for testing.
+    permissions: [P.patientRead, P.admissionRead, P.financialClearanceSimulate],
   },
 ];

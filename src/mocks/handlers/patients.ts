@@ -183,7 +183,7 @@ export const patientHandlers = [
         occupation: null,
         referralSource: null,
         ...body,
-        identifiers: body.identifiers ?? [],
+        identifiers: (body.identifiers ?? []).filter((i) => i.system !== 'MERGED_MRN'),
         id,
         mrn: `J-${String(100000 + db.counters.patient)}`,
         status: 'active',
@@ -219,6 +219,7 @@ export const patientHandlers = [
     const patient = db.patients.find((p) => p.id === params.patientId);
     if (!patient) return problem(404, 'NOT_FOUND');
     const body = (await request.json()) as Schemas['PatientUpdate'];
+    if (patient.status === 'merged') return problem(409, 'PATIENT_NOT_ACTIVE');
     if (body.rowVersion !== patient.rowVersion) return problem(409, 'VERSION_CONFLICT');
     const merged = { ...patient, ...body };
     const errors = validatePatientFields(merged, false);
@@ -234,6 +235,13 @@ export const patientHandlers = [
       }
     }
     const { rowVersion: _ignored, ...changes } = body;
+    const serverIdentifiers = patient.identifiers.filter((i) => i.system === 'MERGED_MRN');
+    if (changes.identifiers) {
+      changes.identifiers = [
+        ...changes.identifiers.filter((i) => i.system !== 'MERGED_MRN'),
+        ...serverIdentifiers,
+      ];
+    }
     Object.assign(patient, changes, {
       rowVersion: patient.rowVersion + 1,
       updatedAt: mockClock.now().toISOString(),

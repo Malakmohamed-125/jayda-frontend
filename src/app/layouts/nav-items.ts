@@ -4,6 +4,9 @@ import {
   FlaskConical,
   HeartPulse,
   CalendarPlus,
+  ClipboardList,
+  LayoutGrid,
+  Network,
   Home,
   ListOrdered,
   Stethoscope,
@@ -19,6 +22,9 @@ export interface NavItem {
     | 'common.nav.home'
     | 'common.nav.patients'
     | 'common.nav.registerPatient'
+    | 'common.nav.admissions'
+    | 'common.nav.beds'
+    | 'common.nav.integrationEvents'
     | 'common.nav.appointments'
     | 'common.nav.book'
     | 'common.nav.queue'
@@ -53,6 +59,25 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'common.nav.registerPatient',
         icon: UserPlus,
         permission: PERMISSIONS.patientRegister,
+      },
+      {
+        to: '/admissions',
+        labelKey: 'common.nav.admissions',
+        icon: ClipboardList,
+        permission: PERMISSIONS.admissionRead,
+        end: true,
+      },
+      {
+        to: '/admissions/beds',
+        labelKey: 'common.nav.beds',
+        icon: LayoutGrid,
+        permission: PERMISSIONS.admissionRead,
+      },
+      {
+        to: '/integration/events',
+        labelKey: 'common.nav.integrationEvents',
+        icon: Network,
+        permission: PERMISSIONS.integrationEventsRead,
       },
     ],
   },

@@ -1,0 +1,329 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { clinicalRoutes } from '@/features/clinical-care/routes';
+import { patientAccessRoutes } from '@/features/patient-access/routes';
+import { db } from '@/mocks/db';
+import { onClinicalClearance } from '@/mocks/handlers/admissions';
+import { renderWithApp, signInAs, type MockUsername } from '@/test/render';
+import { admissionRoutes } from '../routes';
+
+/** Scenario B on the screens: admit, move bed, clear clinically and financially, exit. */
+async function renderAt(path: string, username: MockUsername) {
+  await signInAs(username);
+  return renderWithApp(null, {
+    path,
+    routes: [
+      { path: '/', children: [...patientAccessRoutes, ...admissionRoutes, ...clinicalRoutes] },
+    ],
+  });
+}
+
+const freePatient = (sex: 'male' | 'female') =>
+  db.patients.find(
+    (p) =>
+      p.status === 'active' &&
+      p.sex === sex &&
+      p.birthDate < '2000-01-01' &&
+      !db.atd.admissions.some((a) => a.patientId === p.id),
+  )!;
+
+function clinicallyClear(encounterId: string) {
+  const encounter = db.clinical.encounters.find((e) => e.id === encounterId)!;
+  const at = '2026-12-07T06:30:00.000Z';
+  db.clinical.discharge[encounterId] = { summary: null, done: {}, clinicallyClearedAt: at };
+  encounter.clinicallyDischargedAt = at;
+  onClinicalClearance(encounter, { nameAr: 'د. اختبار', nameEn: 'Dr. Test' }, at);
+}
+
+describe('admission', () => {
+  it('validates, admits into a vacant bed and creates the inpatient encounter', async () => {
+    const patient = freePatient('male');
+    const ui = await act(() => renderAt(`/admissions/new?patientId=${patient.id}`, 'admission1'));
+    const form = await screen.findByTestId('admission-form');
+    await ui.user.click(within(form).getByTestId('submit-admission'));
+    expect(await within(form).findAllByText(/مطلوب/)).not.toHaveLength(0);
+    expect(db.atd.admissions.some((a) => a.patientId === patient.id)).toBe(false);
+
+    await ui.user.selectOptions(within(form).getByLabelText(/^الطبيب المعالج/), 'doc-1');
+    await ui.user.type(within(form).getByLabelText(/^سبب الدخول/), 'ملاحظة بعد سقوط');
+    await ui.user.click(within(form).getByRole('button', { name: 'إضافة مرافق' }));
+    const row = within(form).getByTestId('companion-row');
+    await ui.user.type(within(row).getByLabelText(/^اسم المرافق/), 'أحمد سمير');
+    await ui.user.type(within(row).getByLabelText(/^الهاتف/), '01012345678');
+    await ui.user.type(within(row).getByLabelText(/^صلة القرابة/), 'ابن');
+    const picker = within(form).getByTestId('bed-picker');
+    await ui.user.click(within(picker).getByRole('radio', { name: /عنبر 203 · 203-A/ }));
+    await ui.user.click(within(form).getByTestId('submit-admission'));
+
+    expect(await screen.findByTestId('admission-status')).toHaveTextContent('مقيم');
+    const admission = db.atd.admissions.find((a) => a.patientId === patient.id)!;
+    expect(admission.currentBed?.bedCode).toBe('203-A');
+    expect(admission.companions).toHaveLength(1);
+    expect(db.atd.beds.find((b) => b.code === '203-A')?.status).toBe('occupied');
+    const encounter = db.clinical.encounters.find((e) => e.id === admission.encounterId)!;
+    expect(encounter.location).toBe('عنبر 203 - سرير 203-A');
+    expect(db.visits.find((v) => v.id === admission.visitId)?.visitType).toBe('inpatient');
+    expect(db.atd.events.map((e) => e.type)).toEqual(
+      expect.arrayContaining(['PatientAdmitted', 'AdmissionPacketRequested']),
+    );
+  });
+
+  it('moves the patient to another bed without rewriting the bed history', async () => {
+    const admission = db.atd.admissions[0]!;
+    const ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
+    await ui.user.click(await screen.findByTestId('open-transfer'));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByTestId('confirm-transfer'));
+    expect(await within(dialog).findAllByText(/مطلوب/)).not.toHaveLength(0);
+    await ui.user.click(within(dialog).getByRole('radio', { name: /جناح 302/ }));
+    await ui.user.type(within(dialog).getByLabelText(/^سبب النقل/), 'طلب جناح');
+    await ui.user.click(within(dialog).getByTestId('confirm-transfer'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const rows = within(await screen.findByTestId('bed-history')).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(admission.bedAssignments[0]?.endedAt).not.toBeNull();
+    expect(db.atd.beds.find((b) => b.code === '201')?.status).toBe('cleaning');
+    expect(db.clinical.encounters.find((e) => e.id === admission.encounterId)?.location).toBe(
+      'جناح 302',
+    );
+  });
+
+  it('needs both clearances for a routine exit, then frees the bed for cleaning', async () => {
+    const admission = db.atd.admissions[1]!;
+    clinicallyClear(admission.encounterId!);
+    expect(admission.status).toBe('discharge_pending');
+    expect(db.atd.beds.find((b) => b.id === admission.currentBed?.bedId)?.status).toBe(
+      'awaiting_exit',
+    );
+
+    let ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
+    await ui.user.click(await screen.findByTestId('open-exit'));
+    let dialog = await screen.findByRole('dialog');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^نوع الخروج/), 'routine');
+    expect(
+      within(dialog).getByText('الخروج العادي يحتاج الإخلاء الطبي والمالي.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('confirm-exit')).toBeDisabled();
+    ui.unmount();
+
+    ui = await act(() => renderAt(`/admissions/${admission.id}`, 'billing1'));
+    expect(screen.queryByTestId('open-exit')).not.toBeInTheDocument();
+    await ui.user.click(await screen.findByTestId('simulate-financial'));
+    await waitFor(() =>
+      expect(screen.getByTestId('financial-clearance')).toHaveTextContent('محاكاة'),
+    );
+    ui.unmount();
+
+    ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
+    await ui.user.click(await screen.findByTestId('open-exit'));
+    dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByTestId('confirm-exit'));
+    await waitFor(() => expect(screen.getByTestId('admission-status')).toHaveTextContent('خرج'));
+    expect(admission.dischargeType).toBe('routine');
+    expect(db.atd.beds.find((b) => b.code === '204')?.status).toBe('cleaning');
+    expect(db.clinical.encounters.find((e) => e.id === admission.encounterId)?.status).toBe(
+      'completed',
+    );
+    expect(db.visits.find((v) => v.id === admission.visitId)?.status).toBe('closed');
+  });
+
+  it('records leaving against medical advice only with a reason', async () => {
+    const admission = db.atd.admissions[2]!;
+    const ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
+    await ui.user.click(await screen.findByTestId('open-exit'));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByTestId('confirm-exit'));
+    expect(await within(dialog).findAllByText(/مطلوب/)).not.toHaveLength(0);
+    await ui.user.type(within(dialog).getByLabelText(/^السبب/), 'رفضت الأسرة استكمال العلاج');
+    await ui.user.click(within(dialog).getByTestId('confirm-exit'));
+    await waitFor(() => expect(admission.status).toBe('discharged'));
+    expect(admission.dischargeType).toBe('against_medical_advice');
+    expect(admission.clinicalClearance).toBeNull();
+  });
+});
+
+describe('bed board', () => {
+  it('shows every status and lets housekeeping mark a cleaned bed vacant', async () => {
+    const ui = await act(() => renderAt('/admissions/beds', 'nurse1'));
+    const tile = await screen.findByTestId('bed-202');
+    expect(tile).toHaveTextContent('تنظيف');
+    expect(screen.getByTestId('bed-201')).toHaveTextContent('مشغول');
+    expect(screen.getByTestId('bed-402')).toHaveTextContent('خارج الخدمة');
+    await ui.user.click(within(tile).getByTestId('bed-202-vacant'));
+    await ui.user.click(
+      within(await screen.findByRole('dialog')).getByTestId('confirm-bed-status'),
+    );
+    await waitFor(() => expect(screen.getByTestId('bed-202')).toHaveTextContent('شاغر'));
+    expect(screen.getByTestId('bed-summary')).toHaveTextContent('شاغر من');
+  });
+
+  it('hides housekeeping actions from users without the permission', async () => {
+    await act(() => renderAt('/admissions/beds', 'doctor1'));
+    expect(await screen.findByTestId('bed-202')).toBeInTheDocument();
+    expect(screen.queryByTestId('bed-202-vacant')).not.toBeInTheDocument();
+  });
+});
+
+describe('couples, merge and newborn registration', () => {
+  it('links a wife and husband from the profile', async () => {
+    const wife = freePatient('female');
+    const husband = freePatient('male');
+    const ui = await act(() => renderAt(`/patients/${wife.id}?tab=couples`, 'reception1'));
+    await ui.user.click(await screen.findByTestId('add-couple'));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.type(within(dialog).getByRole('combobox', { name: 'الطرف الآخر' }), husband.mrn);
+    await ui.user.click(await screen.findByRole('option', { name: new RegExp(husband.mrn) }));
+    await ui.user.click(within(dialog).getByTestId('confirm-couple'));
+    expect(await screen.findByTestId('couples-table')).toHaveTextContent(husband.mrn);
+    expect(screen.queryByTestId('add-couple')).not.toBeInTheDocument();
+  });
+
+  it('merges a duplicate after comparison and typed confirmation, and shows the audit line', async () => {
+    const [survivor, duplicate] = db.patients.filter(
+      (p) => p.status === 'active' && !db.atd.admissions.some((a) => a.patientId === p.id),
+    );
+    const ui = await act(() => renderAt(`/patients/${survivor!.id}`, 'admin1'));
+    await ui.user.click(await screen.findByTestId('open-merge'));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.type(
+      within(dialog).getByRole('combobox', { name: 'الملف المكرر' }),
+      duplicate!.mrn,
+    );
+    await ui.user.click(await screen.findByRole('option', { name: new RegExp(duplicate!.mrn) }));
+    expect(await within(dialog).findByTestId('merge-compare')).toBeInTheDocument();
+    await ui.user.type(within(dialog).getByLabelText(/^سبب الدمج/), 'نفس المريضة سُجلت مرتين');
+    await ui.user.type(within(dialog).getByLabelText(/^اكتب رقم ملف المكرر/), 'J-000');
+    await ui.user.click(within(dialog).getByTestId('confirm-merge'));
+    expect(await within(dialog).findByText(/غير مطابقة|لا تطابق|mismatch/i)).toBeInTheDocument();
+    await ui.user.clear(within(dialog).getByLabelText(/^اكتب رقم ملف المكرر/));
+    await ui.user.type(within(dialog).getByLabelText(/^اكتب رقم ملف المكرر/), duplicate!.mrn);
+    await ui.user.click(within(dialog).getByTestId('confirm-merge'));
+    expect(await screen.findByTestId('merge-history')).toHaveTextContent(duplicate!.mrn);
+    expect(duplicate!.status).toBe('merged');
+    expect(duplicate!.mergedIntoId).toBe(survivor!.id);
+    expect(survivor!.identifiers.some((i) => i.system === 'MERGED_MRN')).toBe(true);
+  });
+
+  it('registers a newborn from the delivery record and links mother and child', async () => {
+    const delivery = db.clinical.deliveries[0]!;
+    const encounter = db.clinical.encounters.find((e) => e.patientId === delivery.patientId)!;
+    const ui = await act(() =>
+      renderAt(`/clinical/encounters/${encounter.id}?tab=obstetrics`, 'nurse1'),
+    );
+    await ui.user.click(await screen.findByTestId('register-newborn'));
+    expect(await screen.findByRole('link', { name: 'فتح ملف المولود' })).toBeInTheDocument();
+    const babyId = delivery.newborns[0]!.newbornPatientId!;
+    const baby = db.patients.find((p) => p.id === babyId)!;
+    expect(baby.fullNameAr).toMatch(/^مولود/);
+    expect(
+      db.relatedPersons.find((r) => r.patientId === babyId && r.relation === 'guardian')
+        ?.linkedPatientId,
+    ).toBe(delivery.patientId);
+  });
+});
+
+describe('integration events', () => {
+  it('lists the simulated cross-module events for the administrator', async () => {
+    const ui = await act(() => renderAt('/integration/events', 'admin1'));
+    const table = await screen.findByTestId('events-table');
+    expect(table).toHaveTextContent('PatientAdmitted');
+    await ui.user.selectOptions(screen.getByLabelText('الحدث'), 'PatientAdmitted');
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('events-table'))
+          .getAllByRole('row')
+          .slice(1)
+          .every((r) => r.textContent.includes('PatientAdmitted')),
+      ).toBe(true),
+    );
+  });
+});
+
+describe('admission details and lists', () => {
+  it('adds and ends a companion, requests the packet again and opens the print view', async () => {
+    const admission = db.atd.admissions[0]!;
+    const ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
+    await ui.user.click(await screen.findByRole('button', { name: 'إضافة مرافق' }));
+    let dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByTestId('confirm-companion'));
+    expect(await within(dialog).findAllByText(/مطلوب|غير صحيح/)).not.toHaveLength(0);
+    await ui.user.type(within(dialog).getByLabelText(/^اسم المرافق/), 'هدى سمير');
+    await ui.user.type(within(dialog).getByLabelText(/^الهاتف/), '01112345678');
+    await ui.user.type(within(dialog).getByLabelText(/^صلة القرابة/), 'أخت');
+    await ui.user.click(within(dialog).getByTestId('confirm-companion'));
+    expect(await screen.findByTestId('companions')).toHaveTextContent('هدى سمير');
+    await ui.user.click(screen.getByRole('button', { name: 'إنهاء الإقامة' }));
+    await waitFor(() => expect(admission.companions[0]?.endedAt).not.toBeNull());
+    const before = admission.packetRequestedAt;
+    await ui.user.click(screen.getByRole('button', { name: 'إعادة الطلب' }));
+    await waitFor(() => expect(admission.packetRequestedAt).not.toBe(before));
+    await ui.user.click(screen.getByTestId('print-packet'));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('packet-print')).toHaveTextContent(admission.admissionNo);
+    await ui.user.click(within(dialog).getAllByRole('button', { name: 'إغلاق' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('filters the admissions list by status and text', async () => {
+    const ui = await act(() => renderAt('/admissions', 'admission1'));
+    const table = await screen.findByTestId('admissions-table');
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
+    await ui.user.selectOptions(screen.getByLabelText('الحالة'), 'discharged');
+    expect(await screen.findByText('لا توجد حالات دخول')).toBeInTheDocument();
+    await ui.user.selectOptions(screen.getByLabelText('الحالة'), '');
+    await ui.user.type(screen.getByLabelText(/^ابحث بالاسم/), db.atd.admissions[0]!.patientMrn);
+    await waitFor(() =>
+      expect(within(screen.getByTestId('admissions-table')).getAllByRole('row')).toHaveLength(2),
+    );
+  });
+
+  it('takes a bed out of service only with a reason, and returns it', async () => {
+    const ui = await act(() => renderAt('/admissions/beds', 'admission1'));
+    const tile = await screen.findByTestId('bed-203-B');
+    await ui.user.click(within(tile).getByTestId('bed-203-B-out_of_service'));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByTestId('confirm-bed-status'));
+    expect(await within(dialog).findByText(/مطلوب/)).toBeInTheDocument();
+    await ui.user.type(within(dialog).getByLabelText(/^سبب الإيقاف/), 'صيانة السرير');
+    await ui.user.click(within(dialog).getByTestId('confirm-bed-status'));
+    await waitFor(() => expect(screen.getByTestId('bed-203-B')).toHaveTextContent('خارج الخدمة'));
+    await ui.user.click(screen.getByTestId('bed-203-B-vacant'));
+    await ui.user.click(
+      within(await screen.findByRole('dialog')).getByTestId('confirm-bed-status'),
+    );
+    await waitFor(() => expect(screen.getByTestId('bed-203-B')).toHaveTextContent('شاغر'));
+    await ui.user.selectOptions(screen.getByLabelText('القسم'), 'ward-nicu');
+    expect(screen.getByTestId('bed-summary')).toHaveTextContent('4 سرير شاغر من 4');
+  });
+
+  it('ends a couple record with a reason and shows the patient admissions tab', async () => {
+    const wife = freePatient('female');
+    const husband = freePatient('male');
+    db.atd.couples.push({
+      id: 'cpl-test',
+      wifePatientId: wife.id,
+      wifeNameAr: wife.fullNameAr,
+      wifeMrn: wife.mrn,
+      husbandPatientId: husband.id,
+      husbandNameAr: husband.fullNameAr,
+      husbandMrn: husband.mrn,
+      status: 'active',
+      linkedAt: '2026-12-01T08:00:00.000Z',
+      linkedByNameAr: 'x',
+      linkedByNameEn: 'x',
+      endedAt: null,
+      endReason: null,
+      rowVersion: 1,
+    });
+    const ui = await act(() => renderAt(`/patients/${husband.id}?tab=couples`, 'admission1'));
+    await ui.user.click(await screen.findByRole('button', { name: 'إنهاء' }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'إنهاء' }));
+    expect(await within(dialog).findByText(/مطلوب/)).toBeInTheDocument();
+    await ui.user.type(within(dialog).getByLabelText(/^السبب/), 'ربط بالخطأ');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'إنهاء' }));
+    expect(await screen.findByText('ربط بالخطأ')).toBeInTheDocument();
+    await ui.user.click(screen.getByRole('tab', { name: 'الدخول' }));
+    expect(await screen.findByText('لا توجد حالات دخول')).toBeInTheDocument();
+  });
+});

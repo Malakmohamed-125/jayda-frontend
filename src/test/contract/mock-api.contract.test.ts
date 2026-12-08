@@ -633,6 +633,202 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     expect(errors).toEqual([]);
   });
 
+  it('admissions, beds, couples, merge, newborn registration and integration events', async () => {
+    const h = header;
+    await authActions.signIn('admission1');
+    const ref = await apiClient.GET('/v1/admissions/reference');
+    await apiClient.GET('/v1/beds');
+    await apiClient.GET('/v1/admissions', { params: { query: { status: 'admitted' } } });
+    const patient = db.patients.find(
+      (p) =>
+        p.status === 'active' &&
+        p.sex === 'male' &&
+        p.birthDate < '2000-01-01' &&
+        !db.atd.admissions.some((a) => a.patientId === p.id),
+    )!;
+    const vacant = db.atd.beds.filter((b) => b.status === 'vacant' && b.roomType !== 'nursery');
+    const body = {
+      patientId: patient.id,
+      admissionType: 'inpatient' as const,
+      attendingDoctorId: ref.data!.doctors[0]!.id,
+      reason: 'Observation after fall',
+      expectedDischargeDate: '2026-12-09',
+      contractClientId: ref.data!.defaultContractClientId,
+      priceTierId: ref.data!.defaultPriceTierId,
+      episode: null,
+      bedId: vacant[0]!.id,
+      companions: [
+        { fullNameAr: 'أحمد سمير', nationalId: null, phone: '01012345678', relationship: 'ابن' },
+      ],
+      guardianOverrideReason: null,
+    };
+    await apiClient.POST('/v1/admissions', {
+      params: { header: h() },
+      body: { ...body, reason: '' },
+    }); // 400
+    const admitted = await apiClient.POST('/v1/admissions', { params: { header: h() }, body });
+    expect(admitted.response.status).toBe(201);
+    const admission = admitted.data!;
+    expect(admission.encounterId).not.toBeNull();
+    await apiClient.POST('/v1/admissions', { params: { header: h() }, body }); // 409 active admission
+    const admissionId = admission.id;
+    await apiClient.GET('/v1/admissions/{admissionId}', { params: { path: { admissionId } } });
+    await apiClient.GET('/v1/patients/{patientId}/admissions', {
+      params: { path: { patientId: patient.id } },
+    });
+    const moved = await apiClient.POST('/v1/admissions/{admissionId}/transfer', {
+      params: { path: { admissionId }, header: h() },
+      body: {
+        toBedId: vacant[1]!.id,
+        reason: 'Needs a quieter room',
+        rowVersion: admission.rowVersion,
+      },
+    });
+    expect(moved.data!.bedAssignments).toHaveLength(2);
+    await apiClient.POST('/v1/admissions/{admissionId}/transfer', {
+      params: { path: { admissionId }, header: h() },
+      body: { toBedId: vacant[1]!.id, reason: 'again', rowVersion: moved.data!.rowVersion },
+    }); // 409 bed not available
+    const withCompanion = await apiClient.POST('/v1/admissions/{admissionId}/companions', {
+      params: { path: { admissionId }, header: h() },
+      body: {
+        fullNameAr: 'منى سمير',
+        nationalId: null,
+        phone: '01112345678',
+        relationship: 'ابنة',
+      },
+    });
+    const companion = withCompanion.data!.companions[0]!;
+    const ended = await apiClient.POST(
+      '/v1/admissions/{admissionId}/companions/{companionId}/end',
+      {
+        params: { path: { admissionId, companionId: companion.id }, header: h() },
+        body: { rowVersion: withCompanion.data!.rowVersion },
+      },
+    );
+    const packet = await apiClient.POST('/v1/admissions/{admissionId}/packet', {
+      params: { path: { admissionId }, header: h() },
+      body: { rowVersion: ended.data!.rowVersion },
+    });
+    await apiClient.POST('/v1/admissions/{admissionId}/exit', {
+      params: { path: { admissionId }, header: h() },
+      body: { dischargeType: 'routine', reason: null, rowVersion: packet.data!.rowVersion },
+    }); // 422 clearance required
+    const cleaning = db.atd.beds.find((b) => b.status === 'cleaning')!;
+    await apiClient.POST('/v1/beds/{bedId}/status', {
+      params: { path: { bedId: cleaning.id }, header: h() },
+      body: { status: 'vacant', reason: null, rowVersion: cleaning.rowVersion },
+    });
+    await apiClient.POST('/v1/beds/{bedId}/status', {
+      params: { path: { bedId: cleaning.id }, header: h() },
+      body: { status: 'cleaning', reason: null, rowVersion: cleaning.rowVersion },
+    }); // 409 invalid transition
+
+    await authActions.signIn('billing1');
+    const cleared = await apiClient.POST('/v1/admissions/{admissionId}/financial-clearance', {
+      params: { path: { admissionId }, header: h() },
+      body: { rowVersion: packet.data!.rowVersion },
+    });
+    await authActions.signIn('admission1');
+    const left = await apiClient.POST('/v1/admissions/{admissionId}/exit', {
+      params: { path: { admissionId }, header: h() },
+      body: {
+        dischargeType: 'against_medical_advice',
+        reason: 'Family insisted on leaving',
+        rowVersion: cleared.data!.rowVersion,
+      },
+    });
+    expect(left.data!.status).toBe('discharged');
+    expect(left.data!.bedAssignments.every((a) => a.endedAt !== null)).toBe(true);
+
+    // Couples.
+    const wife = db.patients.find(
+      (p) =>
+        p.status === 'active' &&
+        p.sex === 'female' &&
+        !db.atd.admissions.some((a) => a.patientId === p.id),
+    )!;
+    const husband = db.patients.find(
+      (p) => p.status === 'active' && p.sex === 'male' && p.id !== patient.id,
+    )!;
+    const couple = await apiClient.POST('/v1/couples', {
+      params: { header: h() },
+      body: { wifePatientId: wife.id, husbandPatientId: husband.id },
+    });
+    expect(couple.response.status).toBe(201);
+    await apiClient.POST('/v1/couples', {
+      params: { header: h() },
+      body: { wifePatientId: wife.id, husbandPatientId: husband.id },
+    }); // 409 couple conflict
+    await apiClient.GET('/v1/patients/{patientId}/couples', {
+      params: { path: { patientId: wife.id } },
+    });
+    await apiClient.POST('/v1/couples/{coupleId}/end', {
+      params: { path: { coupleId: couple.data!.id }, header: h() },
+      body: { reason: 'Linked by mistake', rowVersion: couple.data!.rowVersion },
+    });
+
+    // Newborn registration from the seeded delivery.
+    await authActions.signIn('nurse1');
+    const delivery = db.clinical.deliveries[0]!;
+    const baby = delivery.newborns[0]!;
+    const registered = await apiClient.POST('/v1/patients/newborn-registrations', {
+      params: { header: h() },
+      body: { deliveryId: delivery.id, newbornId: baby.id },
+    });
+    expect(registered.response.status).toBe(201);
+    await apiClient.POST('/v1/patients/newborn-registrations', {
+      params: { header: h() },
+      body: { deliveryId: delivery.id, newbornId: baby.id },
+    }); // 409 already registered
+
+    // Merge (administrator).
+    await authActions.signIn('admin1');
+    const [survivor, duplicate] = db.patients.filter(
+      (p) =>
+        p.status === 'active' &&
+        !db.atd.admissions.some((a) => a.patientId === p.id && a.status !== 'discharged'),
+    );
+    await apiClient.POST('/v1/patients/{patientId}/merge', {
+      params: { path: { patientId: survivor!.id }, header: h() },
+      body: {
+        duplicatePatientId: duplicate!.id,
+        reason: 'Same person registered twice',
+        confirmMrn: 'WRONG',
+        rowVersion: survivor!.rowVersion,
+      },
+    }); // 400 mismatch
+    const merged = await apiClient.POST('/v1/patients/{patientId}/merge', {
+      params: { path: { patientId: survivor!.id }, header: h() },
+      body: {
+        duplicatePatientId: duplicate!.id,
+        reason: 'Same person registered twice',
+        confirmMrn: duplicate!.mrn,
+        rowVersion: survivor!.rowVersion,
+      },
+    });
+    expect(merged.data!.identifiers.some((i) => i.system === 'MERGED_MRN')).toBe(true);
+    await apiClient.GET('/v1/patients/{patientId}/merges', {
+      params: { path: { patientId: survivor!.id } },
+    });
+    const events = await apiClient.GET('/v1/integration/events');
+    const types = new Set(events.data!.items.map((e) => e.type));
+    [
+      'PatientAdmitted',
+      'PatientTransferred',
+      'FinancialClearanceCompleted',
+      'PatientDischarged',
+      'CoupleLinked',
+      'NewbornRegistered',
+      'PatientsMerged',
+    ].forEach((t) => {
+      expect(types.has(t)).toBe(true);
+    });
+
+    const errors = await validate(recorder);
+    expect(errors).toEqual([]);
+  });
+
   it('every contract operation is exercised by the suites above (coverage of the mock inventory)', () => {
     const missing = contract.operations().filter((id) => !exercised.has(id));
     expect(missing).toEqual([]);

@@ -10,7 +10,15 @@ import { createQueryClient } from '@/lib/query/query-client';
 import { db } from '@/mocks/db';
 
 export type MockUsername =
-  'reception1' | 'doctor1' | 'nurse1' | 'manager1' | 'admin1' | 'anesthetist1' | 'lab1';
+  | 'reception1'
+  | 'doctor1'
+  | 'nurse1'
+  | 'manager1'
+  | 'admin1'
+  | 'anesthetist1'
+  | 'lab1'
+  | 'admission1'
+  | 'billing1';
 
 export function createTestQueryClient(): QueryClient {
   const client = createQueryClient();

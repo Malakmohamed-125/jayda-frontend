@@ -1,6 +1,7 @@
 import { Baby } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RegisterNewbornButton } from '@/features/patient-access/public';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
@@ -532,15 +533,22 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                   </p>
                   <ul className="mt-2 space-y-1">
                     {d.newborns.map((n, i) => (
-                      <li key={n.id}>
-                        {t('clinical.obstetrics.newborn', { n: i + 1 })}:{' '}
-                        {t(`clinical.obstetrics.sexes.${n.sex}`)} ·{' '}
-                        <span dir="ltr">{n.weightG} g</span> · Apgar{' '}
-                        <span dir="ltr">
-                          {n.apgar1}/{n.apgar5}
-                          {n.apgar10 !== null ? `/${n.apgar10}` : ''}
+                      <li key={n.id} className="flex flex-wrap items-center gap-x-2">
+                        <span>
+                          {t('clinical.obstetrics.newborn', { n: i + 1 })}:{' '}
+                          {t(`clinical.obstetrics.sexes.${n.sex}`)} ·{' '}
+                          <span dir="ltr">{n.weightG} g</span> · Apgar{' '}
+                          <span dir="ltr">
+                            {n.apgar1}/{n.apgar5}
+                            {n.apgar10 !== null ? `/${n.apgar10}` : ''}
+                          </span>
+                          {n.anomalies ? ` · ${n.anomalies}` : ''}
                         </span>
-                        {n.anomalies ? ` · ${n.anomalies}` : ''}
+                        <RegisterNewbornButton
+                          deliveryId={d.id}
+                          newbornId={n.id}
+                          newbornPatientId={n.newbornPatientId}
+                        />
                       </li>
                     ))}
                   </ul>

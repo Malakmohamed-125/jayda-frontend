@@ -2,6 +2,7 @@ import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { addDays, hospitalDate } from '@/lib/dates/format';
 import { mockClock } from '../clock';
+import { publish } from '../atd-db';
 import { bookIntoSlot, clinicById, db, doctorById, reference, releaseSlot } from '../db';
 import { authorize, json, paginate, problem, route, withIdempotency } from './http-helpers';
 
@@ -64,6 +65,22 @@ function openVisitAndQueue(input: {
     closedAt: null,
   };
   db.visits.push(visit);
+  publish(db.atd, {
+    occurredAt: now,
+    type: 'PatientCheckedIn',
+    sourceModule: 'M8',
+    targetModules: ['M1'],
+    aggregateId: input.appointment?.id ?? visit.id,
+    summaryAr: `حضور ${input.patient.fullNameAr} وفتح زيارة عيادات خارجية`,
+    summaryEn: `${input.patient.mrn} checked in; outpatient visit ${visit.id} opened`,
+    payload: {
+      appointmentId: input.appointment?.id ?? null,
+      patientId: input.patient.id,
+      clinicId: input.clinicId,
+      doctorId: input.doctorId,
+      visitId: visit.id,
+    },
+  });
   const sameQueue = db.queue.filter(
     (q) => q.queueDate === today && q.doctorId === input.doctorId && q.clinicId === input.clinicId,
   );

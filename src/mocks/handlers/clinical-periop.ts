@@ -5,7 +5,7 @@ import { aldreteTotal, eddFromLmp } from '@/lib/clinical/scores';
 import { hospitalDate } from '@/lib/dates/format';
 import { db } from '../db';
 import { clinicalStaff } from '../fixtures/clinical-reference';
-import { actor, bump, isTrue, Checker, now, patientExists } from './clinical-helpers';
+import { actor, authorizeAny, bump, isTrue, Checker, now, patientExists } from './clinical-helpers';
 import { authorize, json, problem, route, withIdempotency } from './http-helpers';
 
 type S = Schemas;
@@ -411,7 +411,8 @@ export const clinicalPeriopHandlers = [
   ),
 
   route<{ patientId: string }>('get', '/v1/patients/:patientId/pregnancies', ({ params }) => {
-    const auth = authorize(P.clinicalRead);
+    // J-13: the admission office reads episodes to link them to an admission.
+    const auth = authorizeAny(P.clinicalRead, P.admissionRead);
     if (auth instanceof Response) return auth;
     if (!patientExists(params.patientId)) return problem(404, 'NOT_FOUND');
     const items = db.clinical.pregnancies

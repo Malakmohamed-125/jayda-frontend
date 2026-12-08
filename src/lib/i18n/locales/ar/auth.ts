@@ -16,6 +16,8 @@ export const auth = {
     admin: 'مدير النظام',
     anesthetist: 'طبيب تخدير',
     lab_tech: 'فني معمل',
+    admission_clerk: 'موظف الدخول',
+    billing: 'الحسابات (محاكاة)',
   },
   session: {
     signedInAs: 'مسجل باسم',
