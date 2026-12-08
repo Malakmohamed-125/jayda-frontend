@@ -97,6 +97,15 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
             <FormField
               label={t('patients.fields.birthDate')}
               error={err(errors.birthDate?.message)}
+              // The native picker follows the browser locale (may show MM/DD); always echo the
+              // date with the month name so day and month cannot be confused.
+              hint={
+                /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? (
+                  <span data-testid="birth-date-readable">
+                    {formatDate(birthDate, i18n.language)}
+                  </span>
+                ) : undefined
+              }
               required
             >
               <Input type="date" max={today} {...register('birthDate')} />

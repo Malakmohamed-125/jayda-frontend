@@ -86,6 +86,17 @@ export const patients: LocaleShape<typeof ar> = {
   },
   status: { active: 'Active', merged: 'Merged', deceased: 'Deceased' },
   verification: { verified: 'Identity verified', unverified: 'Unverified (quick registration)' },
+  quick: {
+    open: 'Quick-register a new patient',
+    title: 'Quick registration',
+    description:
+      'For booking only: the record is saved as "unverified"; complete the details and verify identity at check-in.',
+    submit: 'Register and select',
+    duplicatesTitle: 'This patient may already be registered',
+    useExisting: 'Select this patient',
+    registerAnyway: 'Checked: a different person, register a new record',
+    blocked: 'A patient with this national ID exists. Select the existing record.',
+  },
   search: {
     title: 'Find patient',
     description: 'Search by national ID, mobile, file number or name.',

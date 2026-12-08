@@ -1,5 +1,5 @@
 import { Search, UserPlus } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { Can } from '@/lib/auth/can';
@@ -14,7 +14,6 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { ageInYears } from '@/lib/dates/format';
 import { PatientStatusBadges } from '../components/patient-status-badges';
@@ -59,14 +58,18 @@ export function PatientSearchPage() {
   const { t, i18n } = useTranslation();
   const [state, update] = useSearchState();
   const [text, setText] = useState(state.q ?? '');
-  const debounced = useDebouncedValue(text, 300);
   const ids = { q: useId(), status: useId(), sex: useId(), sort: useId() };
+  const typingTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(typingTimer.current), []);
 
-  useEffect(() => {
-    const q = debounced.trim();
-    if ((state.q ?? '') !== q) update({ q: q || undefined });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync only when the typed text settles
-  }, [debounced]);
+  /** Push the query to the URL once typing settles (one history entry, fewer requests). */
+  const onTextChange = (value: string) => {
+    setText(value);
+    window.clearTimeout(typingTimer.current);
+    typingTimer.current = window.setTimeout(() => {
+      update({ q: value.trim() || undefined });
+    }, 300);
+  };
 
   const tooShort = text.trim().length === 1;
   const search = usePatientSearch(state);
@@ -104,7 +107,7 @@ export function PatientSearchPage() {
               value={text}
               placeholder={t('patients.search.placeholder')}
               onChange={(e) => {
-                setText(e.target.value);
+                onTextChange(e.target.value);
               }}
               aria-describedby={tooShort ? `${ids.q}-hint` : undefined}
               autoComplete="off"
