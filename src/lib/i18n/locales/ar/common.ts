@@ -26,6 +26,14 @@ export const common = {
     discard: 'تجاهل التغييرات',
     keepEditing: 'متابعة التعديل',
   },
+  appointmentStatus: {
+    booked: 'محجوز',
+    arrived: 'حضر',
+    in_consultation: 'في الكشف',
+    completed: 'تم الكشف',
+    no_show: 'لم يحضر',
+    cancelled: 'ملغي',
+  },
   states: {
     loading: 'جارٍ التحميل…',
     saving: 'جارٍ الحفظ…',

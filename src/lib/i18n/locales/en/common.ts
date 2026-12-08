@@ -29,6 +29,14 @@ export const common: LocaleShape<typeof ar> = {
     discard: 'Discard changes',
     keepEditing: 'Keep editing',
   },
+  appointmentStatus: {
+    booked: 'Booked',
+    arrived: 'Arrived',
+    in_consultation: 'In consultation',
+    completed: 'Completed',
+    no_show: 'No-show',
+    cancelled: 'Cancelled',
+  },
   states: {
     loading: 'Loading…',
     saving: 'Saving…',
