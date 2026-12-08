@@ -8,6 +8,8 @@ export type DuplicateCandidate = Schemas['DuplicateCandidate'];
 export type RelatedPerson = Schemas['RelatedPerson'];
 export type RelatedPersonInput = Schemas['RelatedPersonInput'];
 export type Visit = Schemas['Visit'];
+export type PatientAppointment = Schemas['Appointment'];
+export type Relation = Schemas['Relation'];
 export type IdentifierSystem = Schemas['IdentifierSystem'];
 
 export interface PatientSearchParams {

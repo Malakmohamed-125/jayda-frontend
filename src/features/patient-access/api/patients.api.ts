@@ -2,6 +2,7 @@ import { apiClient, unwrap, unwrapVoid } from '@/lib/api/api-client';
 import type {
   DuplicateCandidate,
   Patient,
+  PatientAppointment,
   PatientCreate,
   PatientSearchParams,
   PatientUpdate,
@@ -97,5 +98,17 @@ export function removeRelatedPerson(patientId: string, personId: string): Promis
 export function listPatientVisits(patientId: string, signal?: AbortSignal): Promise<Visit[]> {
   return unwrap(
     apiClient.GET('/v1/patients/{patientId}/visits', { params: { path: { patientId } }, signal }),
+  );
+}
+
+export function listPatientAppointments(
+  patientId: string,
+  signal?: AbortSignal,
+): Promise<PatientAppointment[]> {
+  return unwrap(
+    apiClient.GET('/v1/patients/{patientId}/appointments', {
+      params: { path: { patientId } },
+      signal,
+    }),
   );
 }

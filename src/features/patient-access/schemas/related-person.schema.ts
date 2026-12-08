@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { normalizeDigits, parseNationalId } from '@/lib/validation/egyptian-national-id';
+import { EGYPT_MOBILE } from './patient.schema';
+
+/** Related person (spouse, guarantor, guardian, relative). PROVISIONAL rules (A-01, A-11). */
+export const RELATIONS = ['spouse', 'guarantor', 'guardian', 'relative'] as const;
+
+export function createRelatedPersonSchema(today: string) {
+  return z
+    .object({
+      relation: z.union([z.enum(RELATIONS), z.literal('')]).refine((v) => v !== '', 'required'),
+      fullName: z.string().trim().min(2, 'required').max(120, 'too_long'),
+      nationalId: z.string().trim(),
+      phone: z.string().trim(),
+      isGuarantor: z.boolean(),
+      isConsentSignatory: z.boolean(),
+    })
+    .superRefine((values, ctx) => {
+      if (values.nationalId !== '') {
+        const parsed = parseNationalId(values.nationalId, today);
+        if (!parsed.ok) {
+          ctx.addIssue({ code: 'custom', path: ['nationalId'], message: `nid_${parsed.error}` });
+        }
+      }
+      if (values.phone !== '' && !EGYPT_MOBILE.test(normalizeDigits(values.phone))) {
+        ctx.addIssue({ code: 'custom', path: ['phone'], message: 'invalid_phone' });
+      }
+    });
+}
+
+export type RelatedPersonFormInput = z.input<ReturnType<typeof createRelatedPersonSchema>>;
+export type RelatedPersonFormValues = z.output<ReturnType<typeof createRelatedPersonSchema>>;
+
+export const emptyRelatedPerson: RelatedPersonFormInput = {
+  relation: '',
+  fullName: '',
+  nationalId: '',
+  phone: '',
+  isGuarantor: false,
+  isConsentSignatory: false,
+};

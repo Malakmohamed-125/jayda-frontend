@@ -14,4 +14,13 @@ test.describe('documentation screenshots', () => {
       fullPage: false,
     });
   });
+
+  test('search and profile', async ({ page }) => {
+    await signIn(page, 'reception1', '/patients');
+    await page.getByTestId('patient-results').waitFor();
+    await page.screenshot({ path: 'docs/screenshots/patient-search-ar.png' });
+    await page.goto('/patients/pat-0001');
+    await page.getByTestId('patient-identity-banner').waitFor();
+    await page.screenshot({ path: 'docs/screenshots/patient-profile-ar.png' });
+  });
 });
