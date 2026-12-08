@@ -1,0 +1,82 @@
+import {
+  CalendarClock,
+  CalendarPlus,
+  Home,
+  ListOrdered,
+  Stethoscope,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { PERMISSIONS, type Permission } from '@/lib/auth/permissions';
+
+export interface NavItem {
+  to: string;
+  labelKey:
+    | 'common.nav.home'
+    | 'common.nav.patients'
+    | 'common.nav.registerPatient'
+    | 'common.nav.appointments'
+    | 'common.nav.book'
+    | 'common.nav.queue'
+    | 'common.nav.myDay';
+  icon: LucideIcon;
+  permission?: Permission;
+  end?: boolean;
+}
+
+export interface NavGroup {
+  labelKey: 'common.nav.patientAccess' | 'common.nav.outpatient' | null;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  { labelKey: null, items: [{ to: '/', labelKey: 'common.nav.home', icon: Home, end: true }] },
+  {
+    labelKey: 'common.nav.patientAccess',
+    items: [
+      {
+        to: '/patients',
+        labelKey: 'common.nav.patients',
+        icon: Users,
+        permission: PERMISSIONS.patientRead,
+        end: true,
+      },
+      {
+        to: '/patients/new',
+        labelKey: 'common.nav.registerPatient',
+        icon: UserPlus,
+        permission: PERMISSIONS.patientRegister,
+      },
+    ],
+  },
+  {
+    labelKey: 'common.nav.outpatient',
+    items: [
+      {
+        to: '/outpatient/appointments',
+        labelKey: 'common.nav.appointments',
+        icon: CalendarClock,
+        permission: PERMISSIONS.appointmentRead,
+      },
+      {
+        to: '/outpatient/book',
+        labelKey: 'common.nav.book',
+        icon: CalendarPlus,
+        permission: PERMISSIONS.appointmentBook,
+      },
+      {
+        to: '/outpatient/queue',
+        labelKey: 'common.nav.queue',
+        icon: ListOrdered,
+        permission: PERMISSIONS.queueRead,
+      },
+      {
+        to: '/outpatient/my-day',
+        labelKey: 'common.nav.myDay',
+        icon: Stethoscope,
+        permission: PERMISSIONS.doctorDayRead,
+      },
+    ],
+  },
+];

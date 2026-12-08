@@ -1,0 +1,1352 @@
+openapi: 3.1.0
+info:
+  title: Jayda HIS - Patient Access & Outpatient API (PROVISIONAL)
+  version: 0.1.0-provisional
+  summary: Frontend-authored provisional contract for Phase 1 mock development.
+  description: |
+    PROVISIONAL. Authored by the frontend team from the Jayda FINAL architecture plan (B6 schema,
+    B7 API conventions) so that the frontend can be built against MSW mocks before the NestJS
+    services exist. NOTHING here is a final business rule, permission model or endpoint.
+    Every path, property and error code must be reviewed by the backend team; differences are
+    tracked in docs/api/backend-handover.md.
+
+    Conventions (FAP B7): paths under /v1; JSON; `Idempotency-Key` on every create/command;
+    `X-Correlation-Id` on every request and response; cursor pagination; RFC 9457 problem
+    details; optimistic locking via `rowVersion`.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api
+    description: Same-origin reverse proxy (NGINX). Mocked by MSW in Phase 1.
+security:
+  - session: []
+tags:
+  - name: auth
+    description: SIMULATED session API. Real identity provider (OIDC/Keycloak vs identity-service) is undecided (A-08).
+  - name: patients
+    description: patient-access-service
+  - name: outpatient
+    description: outpatient-service
+  - name: operations
+    description: Outcome verification for uncertain writes
+paths:
+  /v1/auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Current session and permissions
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Active session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [auth]
+      operationId: signIn
+      summary: SIMULATED sign-in (mock only, no passwords)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignInRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Session created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [auth]
+      operationId: signOut
+      summary: End session
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients:
+    get:
+      tags: [patients]
+      operationId: searchPatients
+      summary: Search the patient master index
+      parameters:
+        - name: q
+          in: query
+          description: National ID, phone, MRN / file number, or name (Arabic or English). Min 2 chars.
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PatientStatus' }
+        - name: sex
+          in: query
+          schema: { $ref: '#/components/schemas/Sex' }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name_asc, name_desc, created_desc, created_asc]
+            default: created_desc
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Page of patients
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [patients]
+      operationId: registerPatient
+      summary: Register a patient
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientCreate' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/duplicate-check:
+    post:
+      tags: [patients]
+      operationId: checkPatientDuplicates
+      summary: Find possible duplicates before registration (match rules PROVISIONAL, A-03)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DuplicateCheckRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Candidates (may be empty)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuplicateCheckResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      tags: [patients]
+      operationId: getPatient
+      summary: Get patient
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Patient
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [patients]
+      operationId: updatePatient
+      summary: Replace demographic fields (optimistic locking via rowVersion)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientUpdate' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/related-persons:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      tags: [patients]
+      operationId: listRelatedPersons
+      summary: List related persons
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Related persons
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RelatedPerson' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [patients]
+      operationId: addRelatedPerson
+      summary: Add related person
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelatedPersonInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/related-persons/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+      - name: personId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [patients]
+      operationId: updateRelatedPerson
+      summary: Update related person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelatedPersonUpdate' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [patients]
+      operationId: removeRelatedPerson
+      summary: Remove related person
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/visits:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      tags: [patients]
+      operationId: listPatientVisits
+      summary: List patient visits
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Visits, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Visit' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/appointments:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      tags: [outpatient]
+      operationId: listPatientAppointments
+      summary: Appointments of one patient (served by outpatient-service)
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Appointments, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Appointment' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/specialties:
+    get:
+      tags: [outpatient]
+      operationId: listSpecialties
+      summary: List specialties
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Active specialties
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Specialty' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/outpatient/clinics:
+    get:
+      tags: [outpatient]
+      operationId: listClinics
+      summary: List clinics
+      parameters:
+        - name: specialtyId
+          in: query
+          schema: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Active clinics
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Clinic' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/outpatient/doctors:
+    get:
+      tags: [outpatient]
+      operationId: listDoctors
+      summary: List doctors
+      parameters:
+        - name: clinicId
+          in: query
+          schema: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Active doctor profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Doctor' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/outpatient/appointment-types:
+    get:
+      tags: [outpatient]
+      operationId: listAppointmentTypes
+      summary: List appointment types
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Appointment types
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AppointmentType' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/slots:
+    get:
+      tags: [outpatient]
+      operationId: listSlots
+      summary: List slots
+      parameters:
+        - name: clinicId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: doctorId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Inclusive; max 7 days after `from`.
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Slots in range
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments:
+    get:
+      tags: [outpatient]
+      operationId: listAppointments
+      summary: List appointments
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: clinicId
+          in: query
+          schema: { type: string }
+        - name: doctorId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AppointmentStatus' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Page of appointments ordered by start time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [outpatient]
+      operationId: bookAppointment
+      summary: Book appointment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentCreate' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments/{appointmentId}:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    get:
+      tags: [outpatient]
+      operationId: getAppointment
+      summary: Get appointment
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Appointment with history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments/{appointmentId}/reschedule:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [outpatient]
+      operationId: rescheduleAppointment
+      summary: Reschedule appointment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RescheduleRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: The new appointment (old one is marked rescheduled-from)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments/{appointmentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [outpatient]
+      operationId: cancelAppointment
+      summary: Cancel appointment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments/{appointmentId}/no-show:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [outpatient]
+      operationId: markNoShow
+      summary: Mark no show
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RowVersionRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Marked no-show
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/appointments/{appointmentId}/check-in:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [outpatient]
+      operationId: checkInAppointment
+      summary: Arrival. Assigns a queue number; patient-access opens the outpatient visit (PatientCheckedIn).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Checked in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/queue:
+    get:
+      tags: [outpatient]
+      operationId: listQueue
+      summary: List queue
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: clinicId
+          in: query
+          schema: { type: string }
+        - name: doctorId
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { $ref: '#/components/schemas/QueueState' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Queue entries ordered by queue number
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueueSnapshot' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/queue/walk-ins:
+    post:
+      tags: [outpatient]
+      operationId: addWalkIn
+      summary: Add walk in
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WalkInRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Walk-in queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/queue/{queueEntryId}/transitions:
+    parameters:
+      - name: queueEntryId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [outpatient]
+      operationId: transitionQueueEntry
+      summary: Move a queue entry to another state (transition table PROVISIONAL, A-06)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QueueTransitionRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Updated entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueueEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /v1/outpatient/doctors/me/day:
+    get:
+      tags: [outpatient]
+      operationId: getMyDay
+      summary: Signed-in doctor's daily list
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Daily list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DoctorDay' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /v1/operations/{idempotencyKey}:
+    get:
+      tags: [operations]
+      operationId: getOperation
+      summary: Verify the outcome of a write whose response was lost
+      parameters:
+        - name: idempotencyKey
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Operation known to the server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Operation' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: jayda_session
+      description: PROVISIONAL. Final mechanism (OIDC + PKCE / cookie BFF) pending (A-08).
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    PatientId:
+      name: patientId
+      in: path
+      required: true
+      schema: { type: string }
+    AppointmentId:
+      name: appointmentId
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+        duplicates:
+          type: array
+          items: { $ref: '#/components/schemas/DuplicateCandidate' }
+    ErrorCode:
+      type: string
+      description: PROVISIONAL machine-readable codes; the UI maps them to localized messages.
+      enum:
+        - VALIDATION_FAILED
+        - UNAUTHENTICATED
+        - SESSION_EXPIRED
+        - FORBIDDEN
+        - NOT_FOUND
+        - DUPLICATE_PATIENT
+        - VERSION_CONFLICT
+        - SLOT_UNAVAILABLE
+        - INVALID_TRANSITION
+        - PATIENT_NOT_ACTIVE
+        - IDENTITY_NOT_VERIFIED
+        - IDEMPOTENCY_KEY_REUSED
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+        - SERVICE_UNAVAILABLE
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          { type: string, description: 'JSON pointer-like dotted path, e.g. identifiers.0.value' }
+        code:
+          type: string
+          enum:
+            [
+              required,
+              invalid_format,
+              too_short,
+              too_long,
+              out_of_range,
+              not_unique,
+              mismatch,
+              invalid,
+            ]
+        message: { type: string }
+    CursorPageMeta:
+      type: object
+      required: [nextCursor, total]
+      properties:
+        nextCursor: { type: [string, 'null'] }
+        total:
+          {
+            type: integer,
+            minimum: 0,
+            description: 'Total matching rows (PROVISIONAL; may become approximate)',
+          }
+
+    Role:
+      type: string
+      enum: [reception, doctor, nurse, clinic_manager, admin]
+    Session:
+      type: object
+      required: [user, permissions, expiresAt, simulated]
+      properties:
+        user:
+          type: object
+          required: [id, displayNameAr, displayNameEn, role]
+          properties:
+            id: { type: string }
+            displayNameAr: { type: string }
+            displayNameEn: { type: string }
+            role: { $ref: '#/components/schemas/Role' }
+            doctorId: { type: [string, 'null'] }
+        permissions:
+          type: array
+          items: { type: string }
+        expiresAt: { type: string, format: date-time }
+        simulated:
+          type: boolean
+          description: Always true in Phase 1. A real provider must return false.
+    SignInRequest:
+      type: object
+      required: [username]
+      properties:
+        username:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 60,
+            description: 'Synthetic demo username (see README). No password: SIMULATED.',
+          }
+
+    Sex:
+      type: string
+      enum: [female, male]
+    PatientStatus:
+      type: string
+      enum: [active, merged, deceased]
+    VerificationStatus:
+      type: string
+      enum: [verified, unverified]
+    MaritalStatus:
+      type: string
+      enum: [single, married, divorced, widowed]
+    BloodGroup:
+      type: string
+      enum: [O+, O-, A+, A-, B+, B-, AB+, AB-]
+    IdentifierSystem:
+      type: string
+      enum: [BLUESOFT_CARD, PAPER_FILE, PASSPORT, OTHER]
+    PatientIdentifier:
+      type: object
+      required: [system, value]
+      properties:
+        system: { $ref: '#/components/schemas/IdentifierSystem' }
+        value: { type: string, minLength: 1, maxLength: 40 }
+    PatientFields:
+      type: object
+      required: [fullNameAr, birthDate, sex, nationality, phone]
+      properties:
+        fullNameAr: { type: string, minLength: 2, maxLength: 120 }
+        fullNameEn: { type: [string, 'null'], maxLength: 120 }
+        nationalId: { type: [string, 'null'], pattern: '^[23][0-9]{13}$' }
+        birthDate: { type: string, format: date }
+        sex: { $ref: '#/components/schemas/Sex' }
+        nationality: { type: string, minLength: 2, maxLength: 2, description: ISO 3166-1 alpha-2 }
+        religion: { type: [string, 'null'], maxLength: 40 }
+        maritalStatus:
+          oneOf:
+            - $ref: '#/components/schemas/MaritalStatus'
+            - type: 'null'
+        bloodGroup:
+          oneOf:
+            - $ref: '#/components/schemas/BloodGroup'
+            - type: 'null'
+        phone: { type: string, minLength: 6, maxLength: 20 }
+        whatsapp: { type: [string, 'null'], maxLength: 20 }
+        email: { type: [string, 'null'], format: email, maxLength: 120 }
+        address: { type: [string, 'null'], maxLength: 250 }
+        governorate:
+          {
+            type: [string, 'null'],
+            pattern: '^[0-9]{2}$',
+            description: 'Egyptian governorate code',
+          }
+        occupation: { type: [string, 'null'], maxLength: 80 }
+        referralSource: { type: [string, 'null'], maxLength: 120 }
+        identifiers:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/PatientIdentifier' }
+    PatientCreate:
+      allOf:
+        - $ref: '#/components/schemas/PatientFields'
+        - type: object
+          required: [verificationStatus]
+          properties:
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+            duplicateOverride:
+              type: object
+              description: Present when the user confirmed a WARN-level candidate is a different person (audited).
+              required: [confirmed, candidateIds]
+              properties:
+                confirmed: { type: boolean, const: true }
+                candidateIds:
+                  type: array
+                  items: { type: string }
+    PatientUpdate:
+      allOf:
+        - $ref: '#/components/schemas/PatientFields'
+        - type: object
+          required: [rowVersion]
+          properties:
+            rowVersion: { type: integer }
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+    Patient:
+      allOf:
+        - $ref: '#/components/schemas/PatientFields'
+        - type: object
+          required:
+            [id, mrn, identifiers, status, verificationStatus, createdAt, updatedAt, rowVersion]
+          properties:
+            id: { type: string }
+            identifiers:
+              type: array
+              items: { $ref: '#/components/schemas/PatientIdentifier' }
+            mrn:
+              {
+                type: string,
+                description: 'Server-generated unique file number; opaque to the UI (A-10)',
+              }
+            status: { $ref: '#/components/schemas/PatientStatus' }
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+            mergedIntoId: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            rowVersion: { type: integer }
+    PatientSummary:
+      type: object
+      required: [id, mrn, fullNameAr, birthDate, sex, phone, status, verificationStatus]
+      properties:
+        id: { type: string }
+        mrn: { type: string }
+        fullNameAr: { type: string }
+        fullNameEn: { type: [string, 'null'] }
+        nationalIdLast4: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
+        birthDate: { type: string, format: date }
+        sex: { $ref: '#/components/schemas/Sex' }
+        phone: { type: string }
+        status: { $ref: '#/components/schemas/PatientStatus' }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+    PatientPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorPageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/PatientSummary' }
+    DuplicateCheckRequest:
+      type: object
+      properties:
+        nationalId: { type: [string, 'null'] }
+        fullNameAr: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        birthDate: { type: [string, 'null'], format: date }
+        excludePatientId: { type: [string, 'null'] }
+    DuplicateCandidate:
+      type: object
+      required: [patient, matchType, severity]
+      properties:
+        patient: { $ref: '#/components/schemas/PatientSummary' }
+        matchType:
+          type: string
+          enum: [national_id, phone_and_name, name_and_birth_date]
+        severity:
+          type: string
+          enum: [block, warn]
+    DuplicateCheckResponse:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/DuplicateCandidate' }
+
+    Relation:
+      type: string
+      enum: [spouse, guarantor, guardian, relative]
+    RelatedPersonInput:
+      type: object
+      required: [relation, fullName, isGuarantor, isConsentSignatory]
+      properties:
+        relation: { $ref: '#/components/schemas/Relation' }
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        nationalId: { type: [string, 'null'], pattern: '^[23][0-9]{13}$' }
+        phone: { type: [string, 'null'], maxLength: 20 }
+        isGuarantor: { type: boolean }
+        isConsentSignatory: { type: boolean }
+        linkedPatientId: { type: [string, 'null'] }
+    RelatedPersonUpdate:
+      allOf:
+        - $ref: '#/components/schemas/RelatedPersonInput'
+        - type: object
+          required: [rowVersion]
+          properties:
+            rowVersion: { type: integer }
+    RelatedPerson:
+      allOf:
+        - $ref: '#/components/schemas/RelatedPersonInput'
+        - type: object
+          required: [id, rowVersion]
+          properties:
+            id: { type: string }
+            rowVersion: { type: integer }
+    Visit:
+      type: object
+      required: [id, patientId, visitType, status, openedAt]
+      properties:
+        id: { type: string }
+        patientId: { type: string }
+        visitType:
+          type: string
+          enum: [outpatient, inpatient, day_case, emergency]
+        specialtyNameAr: { type: [string, 'null'] }
+        specialtyNameEn: { type: [string, 'null'] }
+        attendingDoctorNameAr: { type: [string, 'null'] }
+        attendingDoctorNameEn: { type: [string, 'null'] }
+        appointmentId: { type: [string, 'null'] }
+        status:
+          type: string
+          enum: [open, closed]
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+
+    Specialty:
+      type: object
+      required: [id, code, nameAr, nameEn]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+    Clinic:
+      type: object
+      required: [id, specialtyId, nameAr, nameEn, defaultSlotMinutes]
+      properties:
+        id: { type: string }
+        specialtyId: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        location: { type: [string, 'null'] }
+        defaultSlotMinutes: { type: integer }
+    Doctor:
+      type: object
+      required: [id, displayNameAr, displayNameEn, clinicIds]
+      properties:
+        id: { type: string }
+        displayNameAr: { type: string }
+        displayNameEn: { type: string }
+        title: { type: [string, 'null'] }
+        clinicIds:
+          type: array
+          items: { type: string }
+    AppointmentType:
+      type: object
+      required: [id, code, nameAr, nameEn, durationMinutes]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        durationMinutes: { type: integer }
+    Slot:
+      type: object
+      required:
+        [id, clinicId, doctorId, startsAt, endsAt, capacity, bookedCount, status, overbookRemaining]
+      properties:
+        id: { type: string }
+        clinicId: { type: string }
+        doctorId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        capacity: { type: integer }
+        bookedCount: { type: integer }
+        status:
+          type: string
+          enum: [open, booked, blocked]
+        overbookRemaining:
+          type: integer
+          description: Extra bookings still allowed in this session for users with appointment.overbook (A-14)
+    AppointmentStatus:
+      type: string
+      enum: [booked, arrived, in_consultation, completed, no_show, cancelled]
+    AppointmentSource:
+      type: string
+      enum: [reception, phone, walk_in]
+    CancelReasonCode:
+      type: string
+      enum: [patient_request, doctor_unavailable, duplicate_booking, other]
+    Appointment:
+      type: object
+      required:
+        [
+          id,
+          patientId,
+          patientNameAr,
+          patientMrn,
+          patientPhone,
+          clinicId,
+          clinicNameAr,
+          clinicNameEn,
+          doctorId,
+          doctorNameAr,
+          doctorNameEn,
+          typeId,
+          slotId,
+          startsAt,
+          endsAt,
+          status,
+          source,
+          isOverbook,
+          bookedAt,
+          bookedByName,
+          rowVersion,
+        ]
+      properties:
+        id: { type: string }
+        patientId: { type: string }
+        patientNameAr: { type: string }
+        patientNameEn: { type: [string, 'null'] }
+        patientMrn: { type: string }
+        patientPhone: { type: string }
+        patientVerificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        clinicId: { type: string }
+        clinicNameAr: { type: string }
+        clinicNameEn: { type: string }
+        doctorId: { type: string }
+        doctorNameAr: { type: string }
+        doctorNameEn: { type: string }
+        typeId: { type: string }
+        slotId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        source: { $ref: '#/components/schemas/AppointmentSource' }
+        isOverbook: { type: boolean }
+        cancelReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/CancelReasonCode'
+            - type: 'null'
+        cancelReason: { type: [string, 'null'] }
+        rescheduledFromId: { type: [string, 'null'] }
+        rescheduledToId: { type: [string, 'null'] }
+        queueEntryId: { type: [string, 'null'] }
+        queueNo: { type: [integer, 'null'] }
+        visitId: { type: [string, 'null'] }
+        notes: { type: [string, 'null'], maxLength: 500 }
+        bookedAt: { type: string, format: date-time }
+        bookedByName: { type: string }
+        rowVersion: { type: integer }
+    AppointmentEvent:
+      type: object
+      required: [event, at, byName]
+      properties:
+        event:
+          type: string
+          enum: [booked, rescheduled, cancelled, checked_in, started, completed, no_show]
+        at: { type: string, format: date-time }
+        byName: { type: string }
+        details: { type: [string, 'null'] }
+    AppointmentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Appointment'
+        - type: object
+          required: [events]
+          properties:
+            events:
+              type: array
+              items: { $ref: '#/components/schemas/AppointmentEvent' }
+    AppointmentPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorPageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Appointment' }
+    AppointmentCreate:
+      type: object
+      required: [patientId, slotId, typeId, source]
+      properties:
+        patientId: { type: string }
+        slotId: { type: string }
+        typeId: { type: string }
+        source: { $ref: '#/components/schemas/AppointmentSource' }
+        overbook: { type: boolean }
+        notes: { type: [string, 'null'], maxLength: 500 }
+    RowVersionRequest:
+      type: object
+      required: [rowVersion]
+      properties:
+        rowVersion: { type: integer }
+    RescheduleRequest:
+      type: object
+      required: [newSlotId, rowVersion]
+      properties:
+        newSlotId: { type: string }
+        rowVersion: { type: integer }
+        overbook: { type: boolean }
+        reason: { type: [string, 'null'], maxLength: 250 }
+    CancelRequest:
+      type: object
+      required: [reasonCode, reason, rowVersion]
+      properties:
+        reasonCode: { $ref: '#/components/schemas/CancelReasonCode' }
+        reason: { type: string, minLength: 3, maxLength: 250 }
+        rowVersion: { type: integer }
+    CheckInRequest:
+      type: object
+      required: [rowVersion, identityVerified]
+      properties:
+        rowVersion: { type: integer }
+        identityVerified:
+          type: boolean
+          const: true
+          description: Receptionist confirmed patient identity (A-04)
+
+    QueueState:
+      type: string
+      enum: [waiting, called, in_consultation, done, left]
+    QueueEntry:
+      type: object
+      required:
+        [
+          id,
+          patientId,
+          patientNameAr,
+          patientMrn,
+          clinicId,
+          clinicNameAr,
+          clinicNameEn,
+          doctorId,
+          doctorNameAr,
+          doctorNameEn,
+          queueDate,
+          queueNo,
+          state,
+          isWalkIn,
+          checkedInAt,
+          rowVersion,
+        ]
+      properties:
+        id: { type: string }
+        appointmentId: { type: [string, 'null'] }
+        visitId: { type: [string, 'null'] }
+        patientId: { type: string }
+        patientNameAr: { type: string }
+        patientNameEn: { type: [string, 'null'] }
+        patientMrn: { type: string }
+        clinicId: { type: string }
+        clinicNameAr: { type: string }
+        clinicNameEn: { type: string }
+        doctorId: { type: string }
+        doctorNameAr: { type: string }
+        doctorNameEn: { type: string }
+        queueDate: { type: string, format: date }
+        queueNo: { type: integer }
+        scheduledAt: { type: [string, 'null'], format: date-time }
+        state: { $ref: '#/components/schemas/QueueState' }
+        isWalkIn: { type: boolean }
+        checkedInAt: { type: string, format: date-time }
+        calledAt: { type: [string, 'null'], format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        rowVersion: { type: integer }
+    QueueSnapshot:
+      type: object
+      required: [items, generatedAt]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/QueueEntry' }
+        generatedAt: { type: string, format: date-time }
+    WalkInRequest:
+      type: object
+      required: [patientId, clinicId, doctorId, identityVerified]
+      properties:
+        patientId: { type: string }
+        clinicId: { type: string }
+        doctorId: { type: string }
+        identityVerified: { type: boolean, const: true }
+    CheckInResult:
+      type: object
+      required: [queueEntry, visit]
+      properties:
+        appointment:
+          oneOf:
+            - $ref: '#/components/schemas/Appointment'
+            - type: 'null'
+        queueEntry: { $ref: '#/components/schemas/QueueEntry' }
+        visit: { $ref: '#/components/schemas/Visit' }
+    QueueTransitionRequest:
+      type: object
+      required: [to, rowVersion]
+      properties:
+        to: { $ref: '#/components/schemas/QueueState' }
+        rowVersion: { type: integer }
+    DoctorDay:
+      type: object
+      required: [date, doctorId, appointments, queue, generatedAt]
+      properties:
+        date: { type: string, format: date }
+        doctorId: { type: string }
+        appointments:
+          type: array
+          items: { $ref: '#/components/schemas/Appointment' }
+        queue:
+          type: array
+          items: { $ref: '#/components/schemas/QueueEntry' }
+        generatedAt: { type: string, format: date-time }
+
+    Operation:
+      type: object
+      required: [idempotencyKey, status, httpStatus]
+      properties:
+        idempotencyKey: { type: string }
+        status:
+          type: string
+          enum: [completed, failed, in_progress]
+        httpStatus: { type: integer }
+        resourceType: { type: [string, 'null'] }
+        resourceId: { type: [string, 'null'] }

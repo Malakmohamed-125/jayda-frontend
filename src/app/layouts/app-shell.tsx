@@ -1,0 +1,156 @@
+import { LogOut, Menu, X } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { JaydaLogo } from '@/components/layout/jayda-logo';
+import { Button } from '@/components/ui/button';
+import { authActions, useAuth } from '@/lib/auth/auth-store';
+import { hasPermission } from '@/lib/auth/permissions';
+import { useIdleSignOut } from '@/lib/auth/use-idle-sign-out';
+import { cn } from '@/lib/utils/cn';
+import { RouteErrorBoundary } from '../error-boundaries/route-error-boundary';
+import { NAV_GROUPS } from './nav-items';
+
+/** Authenticated layout: role-aware navigation (presentation only), header, idle protection. */
+export function AppShell() {
+  const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const status = useAuth((s) => s.status);
+  const session = useAuth((s) => s.session);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useIdleSignOut();
+
+  if (status !== 'authenticated' || !session) {
+    const returnTo = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/sign-in?returnTo=${returnTo}`} replace />;
+  }
+
+  const displayName =
+    i18n.language === 'ar' ? session.user.displayNameAr : session.user.displayNameEn;
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) => !item.permission || hasPermission(session, item.permission),
+    ),
+  })).filter((group) => group.items.length > 0);
+
+  return (
+    <div className="flex min-h-[calc(100vh-2rem)]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2"
+      >
+        {t('common.nav.skipToContent')}
+      </a>
+      {menuOpen ? (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
+      <aside
+        id="app-sidebar"
+        className={cn(
+          'fixed inset-y-0 start-0 z-40 flex w-66 flex-col border-e border-slate-200 bg-white transition-transform lg:static lg:translate-x-0',
+          menuOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full',
+        )}
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
+          <div className="flex items-center gap-2.5">
+            <JaydaLogo className="size-9 shrink-0" />
+            <div>
+              <div className="font-display text-sm leading-tight font-bold">
+                {t('common.appName')}
+              </div>
+              <div className="text-[11px] text-slate-500">{t('common.appFullName')}</div>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label={t('common.actions.closeMenu')}
+            onClick={() => setMenuOpen(false)}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+        <nav aria-label={t('common.nav.main')} className="flex-1 overflow-y-auto p-3">
+          {groups.map((group, index) => (
+            <div key={group.labelKey ?? index} className="mb-4">
+              {group.labelKey ? (
+                <p className="mb-1 px-2 text-[11px] font-semibold text-slate-500">
+                  {t(group.labelKey)}
+                </p>
+              ) : null}
+              <ul className="space-y-1">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end ?? false}
+                      onClick={() => setMenuOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'min-h-touch flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100',
+                          isActive && 'bg-primary-soft font-semibold text-teal-800',
+                        )
+                      }
+                    >
+                      <item.icon className="size-4.5 shrink-0" aria-hidden="true" />
+                      {t(item.labelKey)}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="border-t border-slate-200 p-3 text-xs text-slate-500">
+          <p>
+            {t('auth.session.signedInAs')}:{' '}
+            <span className="font-semibold text-slate-800">{displayName}</span>
+          </p>
+          <p>{t(`auth.roles.${session.user.role}`)}</p>
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="secondary"
+              size="icon"
+              className="lg:hidden"
+              aria-label={t('common.actions.openMenu')}
+              aria-controls="app-sidebar"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu aria-hidden="true" />
+            </Button>
+            <span className="font-display font-bold">Jayda HIS</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void authActions.signOut('user')}
+              data-testid="sign-out"
+            >
+              <LogOut aria-hidden="true" />
+              {t('common.actions.signOut')}
+            </Button>
+          </div>
+        </header>
+        <main id="main" tabIndex={-1} className="flex-1 p-4 lg:p-6">
+          <RouteErrorBoundary key={location.pathname}>
+            <Outlet />
+          </RouteErrorBoundary>
+        </main>
+      </div>
+    </div>
+  );
+}

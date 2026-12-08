@@ -1,0 +1,342 @@
+import type { Schemas } from '@/lib/api/schema';
+import { PERMISSIONS } from '@/lib/auth/permissions';
+import { normalizeArabicName } from '@/lib/validation/arabic-text';
+import { normalizeDigits, parseNationalId } from '@/lib/validation/egyptian-national-id';
+import { mockClock } from '../clock';
+import { db } from '../db';
+import {
+  authorize,
+  json,
+  noContent,
+  paginate,
+  problem,
+  route,
+  withIdempotency,
+} from './http-helpers';
+
+type Patient = Schemas['Patient'];
+type FieldError = Schemas['FieldError'];
+
+export function toSummary(p: Patient): Schemas['PatientSummary'] {
+  return {
+    id: p.id,
+    mrn: p.mrn,
+    fullNameAr: p.fullNameAr,
+    fullNameEn: p.fullNameEn ?? null,
+    nationalIdLast4: p.nationalId ? p.nationalId.slice(-4) : null,
+    birthDate: p.birthDate,
+    sex: p.sex,
+    phone: p.phone,
+    status: p.status,
+    verificationStatus: p.verificationStatus,
+  };
+}
+
+function firstTwoTokens(name: string): string {
+  return normalizeArabicName(name).split(' ').slice(0, 2).join(' ');
+}
+
+/** PROVISIONAL duplicate rules (A-03). */
+export function findDuplicates(
+  input: Schemas['DuplicateCheckRequest'],
+): Schemas['DuplicateCandidate'][] {
+  const candidates: Schemas['DuplicateCandidate'][] = [];
+  for (const p of db.patients) {
+    if (p.id === input.excludePatientId || p.status === 'merged') continue;
+    if (input.nationalId && p.nationalId === normalizeDigits(input.nationalId)) {
+      candidates.push({ patient: toSummary(p), matchType: 'national_id', severity: 'block' });
+      continue;
+    }
+    const sameName = input.fullNameAr
+      ? firstTwoTokens(p.fullNameAr) === firstTwoTokens(input.fullNameAr)
+      : false;
+    if (sameName && input.phone && p.phone === normalizeDigits(input.phone)) {
+      candidates.push({ patient: toSummary(p), matchType: 'phone_and_name', severity: 'warn' });
+    } else if (sameName && input.birthDate && p.birthDate === input.birthDate) {
+      candidates.push({
+        patient: toSummary(p),
+        matchType: 'name_and_birth_date',
+        severity: 'warn',
+      });
+    }
+  }
+  return candidates;
+}
+
+/** Minimal server-side validation mirror (the real backend remains authoritative). */
+function validatePatientFields(
+  body: Partial<Schemas['PatientCreate']>,
+  partial: boolean,
+): FieldError[] {
+  const errors: FieldError[] = [];
+  const required = ['fullNameAr', 'birthDate', 'sex', 'nationality', 'phone'] as const;
+  if (!partial) {
+    for (const field of required) {
+      if (body[field] === undefined || body[field] === '') errors.push({ field, code: 'required' });
+    }
+  }
+  if (body.nationalId) {
+    const parsed = parseNationalId(body.nationalId, mockClock.today());
+    if (!parsed.ok) errors.push({ field: 'nationalId', code: 'invalid_format' });
+    else {
+      if (body.birthDate && body.birthDate !== parsed.value.birthDate)
+        errors.push({ field: 'birthDate', code: 'mismatch' });
+      if (body.sex && body.sex !== parsed.value.sex)
+        errors.push({ field: 'sex', code: 'mismatch' });
+    }
+  }
+  if (body.birthDate && body.birthDate > mockClock.today())
+    errors.push({ field: 'birthDate', code: 'out_of_range' });
+  return errors;
+}
+
+function matchesQuery(p: Patient, q: string): boolean {
+  const digits = normalizeDigits(q);
+  if (/^\d+$/.test(digits)) {
+    return (
+      (p.nationalId ?? '').includes(digits) ||
+      p.phone.includes(digits) ||
+      p.mrn.replace(/\D/g, '').includes(digits) ||
+      p.identifiers.some((i) => i.value.includes(digits))
+    );
+  }
+  const needle = normalizeArabicName(q);
+  return (
+    normalizeArabicName(p.fullNameAr).includes(needle) ||
+    (p.fullNameEn ?? '').toLowerCase().includes(needle) ||
+    p.mrn.toLowerCase() === needle
+  );
+}
+
+export const patientHandlers = [
+  route('get', '/v1/patients', ({ request }) => {
+    const auth = authorize(PERMISSIONS.patientRead);
+    if (auth instanceof Response) return auth;
+    const url = new URL(request.url);
+    const q = url.searchParams.get('q')?.trim() ?? '';
+    if (q.length === 1)
+      return problem(400, 'VALIDATION_FAILED', { errors: [{ field: 'q', code: 'too_short' }] });
+    const status = url.searchParams.get('status');
+    const sex = url.searchParams.get('sex');
+    const sort = url.searchParams.get('sort') ?? 'created_desc';
+    let rows = db.patients.filter((p) => p.status !== 'merged');
+    if (q) rows = rows.filter((p) => matchesQuery(p, q));
+    if (status) rows = rows.filter((p) => p.status === status);
+    if (sex) rows = rows.filter((p) => p.sex === sex);
+    rows = [...rows].sort((a, b) => {
+      switch (sort) {
+        case 'name_asc':
+          return a.fullNameAr.localeCompare(b.fullNameAr, 'ar');
+        case 'name_desc':
+          return b.fullNameAr.localeCompare(a.fullNameAr, 'ar');
+        case 'created_asc':
+          return a.createdAt.localeCompare(b.createdAt);
+        default:
+          return b.createdAt.localeCompare(a.createdAt);
+      }
+    });
+    const page = paginate(rows, url);
+    return json({ ...page, items: page.items.map(toSummary) });
+  }),
+
+  route('post', '/v1/patients/duplicate-check', async ({ request }) => {
+    const auth = authorize(PERMISSIONS.patientRegister);
+    if (auth instanceof Response) return auth;
+    const body = (await request.json()) as Schemas['DuplicateCheckRequest'];
+    return json({ candidates: findDuplicates(body) });
+  }),
+
+  route('post', '/v1/patients', async ({ request }) => {
+    const auth = authorize(PERMISSIONS.patientRegister);
+    if (auth instanceof Response) return auth;
+    return withIdempotency(request, 'patient', async () => {
+      const body = (await request.json()) as Schemas['PatientCreate'];
+      const errors = validatePatientFields(body, false);
+      if (errors.length > 0) return problem(400, 'VALIDATION_FAILED', { errors });
+      const duplicates = findDuplicates({
+        nationalId: body.nationalId ?? null,
+        fullNameAr: body.fullNameAr,
+        phone: body.phone,
+        birthDate: body.birthDate,
+      });
+      const blocking = duplicates.filter((d) => d.severity === 'block');
+      const overridden = new Set(body.duplicateOverride?.candidateIds ?? []);
+      const unconfirmed = duplicates.filter(
+        (d) => d.severity === 'warn' && !overridden.has(d.patient.id),
+      );
+      if (blocking.length > 0 || unconfirmed.length > 0) {
+        return problem(409, 'DUPLICATE_PATIENT', { duplicates: [...blocking, ...unconfirmed] });
+      }
+      db.counters.patient += 1;
+      const now = mockClock.now().toISOString();
+      const id = `pat-${String(db.counters.patient).padStart(4, '0')}`;
+      const patient: Patient = {
+        fullNameEn: null,
+        nationalId: null,
+        religion: null,
+        maritalStatus: null,
+        bloodGroup: null,
+        whatsapp: null,
+        email: null,
+        address: null,
+        governorate: null,
+        occupation: null,
+        referralSource: null,
+        ...body,
+        identifiers: body.identifiers ?? [],
+        id,
+        mrn: `J-${String(100000 + db.counters.patient)}`,
+        status: 'active',
+        mergedIntoId: null,
+        createdAt: now,
+        updatedAt: now,
+        rowVersion: 1,
+      };
+      delete (patient as Partial<Schemas['PatientCreate']>).duplicateOverride;
+      db.patients.push(patient);
+      if (body.duplicateOverride) {
+        db.duplicateOverrides.push({
+          patientId: id,
+          candidateIds: body.duplicateOverride.candidateIds,
+          at: now,
+          by: auth.user.id,
+        });
+      }
+      return json(patient, 201);
+    });
+  }),
+
+  route<{ patientId: string }>('get', '/v1/patients/:patientId', ({ params }) => {
+    const auth = authorize(PERMISSIONS.patientRead);
+    if (auth instanceof Response) return auth;
+    const patient = db.patients.find((p) => p.id === params.patientId);
+    return patient ? json(patient) : problem(404, 'NOT_FOUND');
+  }),
+
+  route<{ patientId: string }>('patch', '/v1/patients/:patientId', async ({ request, params }) => {
+    const auth = authorize(PERMISSIONS.patientUpdate);
+    if (auth instanceof Response) return auth;
+    const patient = db.patients.find((p) => p.id === params.patientId);
+    if (!patient) return problem(404, 'NOT_FOUND');
+    const body = (await request.json()) as Schemas['PatientUpdate'];
+    if (body.rowVersion !== patient.rowVersion) return problem(409, 'VERSION_CONFLICT');
+    const merged = { ...patient, ...body };
+    const errors = validatePatientFields(merged, false);
+    if (errors.length > 0) return problem(400, 'VALIDATION_FAILED', { errors });
+    if (body.nationalId && body.nationalId !== patient.nationalId) {
+      const clash = db.patients.find(
+        (p) => p.id !== patient.id && p.nationalId === body.nationalId,
+      );
+      if (clash) {
+        return problem(409, 'DUPLICATE_PATIENT', {
+          duplicates: [{ patient: toSummary(clash), matchType: 'national_id', severity: 'block' }],
+        });
+      }
+    }
+    const { rowVersion: _ignored, ...changes } = body;
+    Object.assign(patient, changes, {
+      rowVersion: patient.rowVersion + 1,
+      updatedAt: mockClock.now().toISOString(),
+    });
+    // outpatient-service keeps a local copy of name/phone (FAP B6 local_patient): simulate the event.
+    for (const appointment of db.appointments) {
+      if (appointment.patientId === patient.id) {
+        appointment.patientNameAr = patient.fullNameAr;
+        appointment.patientNameEn = patient.fullNameEn ?? null;
+        appointment.patientPhone = patient.phone;
+        appointment.patientVerificationStatus = patient.verificationStatus;
+      }
+    }
+    for (const entry of db.queue) {
+      if (entry.patientId === patient.id) {
+        entry.patientNameAr = patient.fullNameAr;
+        entry.patientNameEn = patient.fullNameEn ?? null;
+      }
+    }
+    return json(patient);
+  }),
+
+  route<{ patientId: string }>('get', '/v1/patients/:patientId/related-persons', ({ params }) => {
+    const auth = authorize(PERMISSIONS.patientRead);
+    if (auth instanceof Response) return auth;
+    if (!db.patients.some((p) => p.id === params.patientId)) return problem(404, 'NOT_FOUND');
+    return json(
+      db.relatedPersons
+        .filter((r) => r.patientId === params.patientId)
+        .map(({ patientId: _p, ...r }) => r),
+    );
+  }),
+
+  route<{ patientId: string }>(
+    'post',
+    '/v1/patients/:patientId/related-persons',
+    async ({ request, params }) => {
+      const auth = authorize(PERMISSIONS.patientRelatedWrite);
+      if (auth instanceof Response) return auth;
+      if (!db.patients.some((p) => p.id === params.patientId)) return problem(404, 'NOT_FOUND');
+      return withIdempotency(request, 'related_person', async () => {
+        const body = (await request.json()) as Schemas['RelatedPersonInput'];
+        if (!body.fullName || body.fullName.trim().length < 2) {
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: 'fullName', code: 'too_short' }],
+          });
+        }
+        db.counters.related += 1;
+        const person = {
+          nationalId: null,
+          phone: null,
+          linkedPatientId: null,
+          ...body,
+          id: `rp-${String(db.counters.related).padStart(4, '0')}`,
+          rowVersion: 1,
+        };
+        db.relatedPersons.push({ ...person, patientId: params.patientId });
+        return json(person, 201);
+      });
+    },
+  ),
+
+  route<{ patientId: string; personId: string }>(
+    'patch',
+    '/v1/patients/:patientId/related-persons/:personId',
+    async ({ request, params }) => {
+      const auth = authorize(PERMISSIONS.patientRelatedWrite);
+      if (auth instanceof Response) return auth;
+      const person = db.relatedPersons.find(
+        (r) => r.id === params.personId && r.patientId === params.patientId,
+      );
+      if (!person) return problem(404, 'NOT_FOUND');
+      const body = (await request.json()) as Schemas['RelatedPersonUpdate'];
+      if (body.rowVersion !== person.rowVersion) return problem(409, 'VERSION_CONFLICT');
+      Object.assign(person, body, { rowVersion: person.rowVersion + 1 });
+      const { patientId: _p, ...rest } = person;
+      return json(rest);
+    },
+  ),
+
+  route<{ patientId: string; personId: string }>(
+    'delete',
+    '/v1/patients/:patientId/related-persons/:personId',
+    ({ params }) => {
+      const auth = authorize(PERMISSIONS.patientRelatedWrite);
+      if (auth instanceof Response) return auth;
+      const index = db.relatedPersons.findIndex(
+        (r) => r.id === params.personId && r.patientId === params.patientId,
+      );
+      if (index === -1) return problem(404, 'NOT_FOUND');
+      db.relatedPersons.splice(index, 1);
+      return noContent();
+    },
+  ),
+
+  route<{ patientId: string }>('get', '/v1/patients/:patientId/visits', ({ params }) => {
+    const auth = authorize(PERMISSIONS.patientRead);
+    if (auth instanceof Response) return auth;
+    if (!db.patients.some((p) => p.id === params.patientId)) return problem(404, 'NOT_FOUND');
+    return json(
+      db.visits
+        .filter((v) => v.patientId === params.patientId)
+        .sort((a, b) => b.openedAt.localeCompare(a.openedAt)),
+    );
+  }),
+];

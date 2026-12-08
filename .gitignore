@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 coverage/
 playwright-report/
@@ -10,3 +10,4 @@ blob-report/
 *.local
 .DS_Store
 .vite/
+!.env.mock
