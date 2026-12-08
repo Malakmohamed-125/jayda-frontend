@@ -1,0 +1,163 @@
+import { screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { scenarios } from '@/mocks/scenarios/scenarios';
+import { server } from '@/mocks/server';
+import { renderWithApp, signInAs } from '@/test/render';
+import { patientKeys } from '../api/patient-query-keys';
+import { patientAccessRoutes } from '../routes';
+
+/**
+ * Registration page wired end to end in jsdom: RHF + Zod + TanStack Query + typed client + MSW.
+ * Synthetic data only.
+ */
+const NID = '29504120102248';
+type User = ReturnType<typeof renderWithApp>['user'];
+
+async function renderPage(username: 'reception1' | 'nurse1' = 'reception1') {
+  await signInAs(username);
+  return renderWithApp(null, {
+    path: '/patients/new',
+    routes: [{ path: '/', children: patientAccessRoutes }],
+  });
+}
+
+async function fillMinimum(
+  user: User,
+  { name = 'سلمى عادل حسن', nid = NID, phone = '01011112222' } = {},
+) {
+  await user.type(await screen.findByLabelText(/الاسم بالعربية/), name);
+  if (nid) await user.type(screen.getByLabelText(/الرقم القومي/), nid);
+  await user.type(screen.getByLabelText(/رقم الموبايل/), phone);
+}
+
+const submit = (user: User) => user.click(screen.getByRole('button', { name: 'حفظ في الفهرس' }));
+
+describe('patient registration (integration)', () => {
+  it('registers, caches the new patient and invalidates patient lists', async () => {
+    const { user, queryClient } = await renderPage();
+    const listKey = patientKeys.list({ q: 'x' });
+    queryClient.setQueryData(listKey, { items: [], nextCursor: null, total: 0 });
+    const before = db.patients.length;
+    await fillMinimum(user);
+    await user.click(screen.getByLabelText(/تحققت من هوية المريض/));
+    await submit(user);
+
+    const mrn = await screen.findByTestId('registered-mrn');
+    expect(mrn.textContent).toMatch(/^J-\d{6}$/);
+    expect(db.patients).toHaveLength(before + 1);
+    const created = db.patients.at(-1)!;
+    expect(created).toMatchObject({
+      nationalId: NID,
+      verificationStatus: 'verified',
+      sex: 'female',
+    });
+    expect(queryClient.getQueryData(patientKeys.detail(created.id))).toMatchObject({
+      id: created.id,
+    });
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(screen.getByRole('link', { name: 'حجز موعد عيادة' })).toHaveAttribute(
+      'href',
+      `/outpatient/book?patientId=${created.id}`,
+    );
+  });
+
+  it('requires an explicit "different person" confirmation for warning duplicates and records the override', async () => {
+    const existing =
+      db.patients.find((p) => p.status === 'active' && p.nationalId === null) ?? db.patients[1]!;
+    const { user } = await renderPage();
+    await fillMinimum(user, { name: existing.fullNameAr, nid: '', phone: existing.phone });
+    await user.type(screen.getByLabelText(/تاريخ الميلاد/), '1990-01-01');
+    await user.selectOptions(screen.getByLabelText(/^النوع/), 'female');
+
+    expect(await screen.findByTestId('duplicate-candidates')).toHaveTextContent(existing.mrn);
+    await submit(user);
+    expect(await screen.findByText('يجب تأكيد أن المريض شخص مختلف قبل الحفظ')).toBeInTheDocument();
+    expect(db.duplicateOverrides).toHaveLength(0);
+
+    await user.click(screen.getByLabelText(/أؤكد أن هذا شخص مختلف/));
+    await submit(user);
+    await screen.findByTestId('registered-mrn');
+    expect(db.duplicateOverrides.at(-1)?.candidateIds).toContain(existing.id);
+  });
+
+  it('maps server validation errors onto the fields and keeps the entered values', async () => {
+    server.use(
+      http.post('*/api/v1/patients', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Invalid',
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'phone', code: 'not_unique' }],
+          },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    await submit(user);
+    const phone = screen.getByLabelText(/رقم الموبايل/);
+    await waitFor(() => expect(phone).toHaveAccessibleDescription(/القيمة مستخدمة لمريض آخر/));
+    expect(phone).toHaveValue('01011112222');
+    expect(screen.getByLabelText(/الاسم بالعربية/)).toHaveValue('سلمى عادل حسن');
+  });
+
+  it('shows a safe server-error message without technical details and allows a retry', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    scenarios.failNext({ kind: 'server', method: 'POST', path: '/v1/patients' });
+    await submit(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('خطأ في الخادم');
+    expect(screen.queryByText(/stack|exception/i)).not.toBeInTheDocument();
+    await submit(user);
+    await screen.findByTestId('registered-mrn');
+  });
+
+  it('reports a 403 from the server even when the UI allowed the action', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    scenarios.failNext({ kind: 'forbidden', method: 'POST', path: '/v1/patients' });
+    const before = db.patients.length;
+    await submit(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('غير مصرح');
+    expect(db.patients).toHaveLength(before);
+  });
+
+  it('shows the forbidden state to a user without the registration permission', async () => {
+    await renderPage('nurse1');
+    expect(await screen.findByText('ليست لديك صلاحية', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/الاسم بالعربية/)).not.toBeInTheDocument();
+  });
+
+  it('treats a dropped connection after commit as uncertain and recovers by verification, not resubmission', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    scenarios.failNext({ kind: 'network_after_commit', method: 'POST', path: '/v1/patients' });
+    const before = db.patients.length;
+    await submit(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('نتيجة العملية غير مؤكدة');
+    expect(screen.getByRole('button', { name: 'حفظ في الفهرس' })).toBeDisabled();
+    expect(db.patients).toHaveLength(before + 1); // the server did commit
+
+    await user.click(screen.getByTestId('verify-outcome'));
+    await screen.findByTestId('registered-mrn');
+    expect(db.patients).toHaveLength(before + 1); // no duplicate record
+  });
+
+  it('allows a safe resubmission when verification shows the request never reached the server', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    scenarios.failNext({ kind: 'network_before_commit', method: 'POST', path: '/v1/patients' });
+    const before = db.patients.length;
+    await submit(user);
+    await user.click(await screen.findByTestId('verify-outcome'));
+    expect(await screen.findByText(/لم يُنفذ الطلب/)).toBeInTheDocument();
+    await submit(user);
+    await screen.findByTestId('registered-mrn');
+    expect(db.patients).toHaveLength(before + 1);
+  });
+});

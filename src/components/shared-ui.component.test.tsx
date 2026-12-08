@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RouteErrorBoundary } from '@/app/error-boundaries/route-error-boundary';
 import { RouterErrorElement } from '@/app/error-boundaries/router-error-element';
-import { RequirePermission } from '@/app/router/require-permission';
+import { RequirePermission } from '@/components/layout/require-permission';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Spinner } from '@/components/feedback/spinner';
 import { Ltr } from '@/components/patient/bidi-text';
