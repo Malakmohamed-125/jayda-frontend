@@ -18,6 +18,17 @@ async function enableMocking(): Promise<void> {
   }
 }
 
+async function registerAppShellWorker(): Promise<void> {
+  // Production only: in development the MSW worker owns the service-worker scope.
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    const { registerSW } = await import('virtual:pwa-register');
+    // A new release waits until every tab is closed; it never reloads a screen mid-entry.
+    registerSW({ immediate: true });
+  }
+}
+
+void registerAppShellWorker();
+
 void enableMocking().then(() => {
   const container = document.getElementById('root');
   if (!container) throw new Error('Root element missing');

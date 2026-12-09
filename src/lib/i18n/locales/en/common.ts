@@ -97,6 +97,41 @@ export const common: LocaleShape<typeof ar> = {
     description:
       "Today's work in your areas. Start by finding the patient, then follow the next step.",
   },
+  offline: {
+    offline: 'Offline',
+    unsentCount: 'Unsent: {{count}}',
+    title: 'Data kept on this device',
+    description:
+      'This data has not reached the system yet and is not in the patient record until the server confirms it.',
+    empty: 'Nothing is waiting to be sent.',
+    takenAt: 'Recorded at {{time}}',
+    kinds: { vitals: 'Vital signs', usage: 'Item usage', form: 'Form draft' },
+    status: {
+      pending: 'Waiting to send',
+      sending: 'Sending',
+      needs_review: 'Rejected by the server: review and re-enter',
+    },
+    reviewHint:
+      'The server rejected some entries. Re-enter them from the patient screen, then remove them here.',
+    sendNow: 'Send now',
+    sending: 'Sending…',
+    discard: 'Remove from device',
+    discardTitle: 'Remove this data from the device?',
+    discardDescription:
+      'This data has not reached the system. If you remove it, it will not be recorded.',
+    captureTitle: 'No connection right now',
+    captureDetail:
+      'What you record will be kept on this device as unconfirmed and sent automatically when the connection returns.',
+    keptTitle: 'Kept on the device, not sent yet',
+    keptDetail:
+      'It will be sent automatically when the connection returns. Do not rely on it until it appears in the patient record.',
+    keepFailed: 'Could not keep this on the device. It was not recorded. Try again.',
+    keepOnDevice: 'Keep on device and send later',
+    signOutTitle: 'There is unsent data',
+    signOutDescription:
+      'You have {{count}} unsent entries on this device. If you sign out now they stay encrypted and are only sent if you sign in again before they expire.',
+    signOutConfirm: 'Sign out anyway',
+  },
   today: {
     frontDoor: {
       label: 'Find a patient',

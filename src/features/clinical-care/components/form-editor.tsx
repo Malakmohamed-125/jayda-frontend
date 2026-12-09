@@ -3,6 +3,10 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import {
+  KeepOnDeviceButton,
+  OfflineCaptureNotice,
+} from '@/components/feedback/offline-capture-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Schemas } from '@/lib/api/schema';
@@ -10,6 +14,7 @@ import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { canonicalJson } from '@/lib/clinical/canonical-hash';
 import { formatDateTime } from '@/lib/dates/format';
+import { useOfflineCommand } from '@/lib/offline/use-offline-command';
 import { saveFormDraft } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
@@ -41,9 +46,10 @@ export function FormEditor({
   const editable = canWrite && form.status === 'draft';
   const dirty = canonicalJson(payload) !== canonicalJson(form.payload);
   const save = useClinicalCommand({
-    run: (_: null, key) => saveFormDraft(form.id, { payload, rowVersion: form.rowVersion }, key),
+    run: (body: Schemas['FormDraftSave'], key) => saveFormDraft(form.id, body, key),
     invalidate: [clinicalKeys.form(form.id), [...clinicalKeys.all, 'forms']],
   });
+  const offline = useOfflineCommand('form', { formId: form.id }, save);
   const savedErrors = validatePayload(template.code, template.version, form.payload);
   const complete = Object.keys(savedErrors).length === 0;
   const body = i18n.language === 'en' ? template.bodyEn : template.bodyAr;
@@ -122,14 +128,27 @@ export function FormEditor({
       })}
       {editable ? (
         <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
-          <MutationOutcomeAlert outcome={save.outcome} onVerify={() => void save.verify()} />
+          <OfflineCaptureNotice
+            online={offline.online}
+            kept={offline.kept}
+            keepError={offline.keepError}
+          />
+          <MutationOutcomeAlert
+            outcome={save.outcome}
+            onVerify={() => void save.verify()}
+            uncertainAction={
+              offline.canKeepUncertain ? (
+                <KeepOnDeviceButton onKeep={() => void offline.keepUncertain()} />
+              ) : null
+            }
+          />
           {dirty ? (
             <span className="text-xs text-amber-700">{t('clinical.forms.unsaved')}</span>
           ) : null}
           <Button
             variant="secondary"
             disabled={!dirty || save.isPending || save.isBlocked}
-            onClick={() => void save.submit(null)}
+            onClick={() => void offline.submit({ payload, rowVersion: form.rowVersion })}
           >
             <Save aria-hidden="true" />
             {save.isPending ? t('common.states.saving') : t('clinical.forms.saveDraft')}

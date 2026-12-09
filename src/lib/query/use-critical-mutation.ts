@@ -126,6 +126,13 @@ export function useCriticalMutation<TVars, TData>({
     verify,
     reset,
     outcome,
+    /**
+     * The idempotency key of the current attempt. An approved offline draft keeps this key so
+     * that sending it later can never duplicate a request the server already received.
+     */
+    currentKey: () => keyRef.current,
+    /** The request body of the current attempt (null when nothing was submitted). */
+    lastVars: () => lastVarsRef.current,
     isPending: outcome.state === 'pending' || outcome.state === 'verifying',
     /** Submitting is blocked until an uncertain outcome has been verified. */
     isBlocked: outcome.state === 'uncertain' || outcome.state === 'verify_failed',

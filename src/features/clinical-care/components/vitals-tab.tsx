@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import {
+  KeepOnDeviceButton,
+  OfflineCaptureNotice,
+} from '@/components/feedback/offline-capture-notice';
 import { FormField } from '@/components/forms/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +22,7 @@ import { PERMISSIONS } from '@/lib/auth/permissions';
 import { vitalFlag, type VitalMeasure } from '@/lib/clinical/vitals';
 import { formatDateTime } from '@/lib/dates/format';
 import { fromHospitalLocal, nowHospitalLocal } from '@/lib/dates/hospital-time';
+import { useOfflineCommand } from '@/lib/offline/use-offline-command';
 import { recordVitals } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
@@ -66,11 +71,13 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
   const command = useClinicalCommand({
     run: (body: Schemas['VitalCreate'], key) => recordVitals(encounter.id, body, key),
     invalidate: [clinicalKeys.patient(encounter.patientId)],
-    onDone: () => {
-      setValues(EMPTY);
-      setTakenAt(nowHospitalLocal());
-    },
+    onDone: () => clear(),
   });
+  const offline = useOfflineCommand('vitals', { encounterId: encounter.id }, command);
+  function clear() {
+    setValues(EMPTY);
+    setTakenAt(nowHospitalLocal());
+  }
 
   const validate = () => {
     const next: typeof errors = {};
@@ -111,7 +118,9 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
         ENTRY_MEASURES.forEach((m) => {
           body[m] = values[m].trim() === '' ? null : Number(values[m]);
         });
-        void command.submit(body);
+        void offline.submit(body).then((result) => {
+          if (result === 'kept') clear();
+        });
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -165,7 +174,26 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
           {t('clinical.vitals.atLeastOne')}
         </p>
       ) : null}
-      <MutationOutcomeAlert outcome={command.outcome} onVerify={() => void command.verify()} />
+      <OfflineCaptureNotice
+        online={offline.online}
+        kept={offline.kept}
+        keepError={offline.keepError}
+      />
+      <MutationOutcomeAlert
+        outcome={command.outcome}
+        onVerify={() => void command.verify()}
+        uncertainAction={
+          offline.canKeepUncertain ? (
+            <KeepOnDeviceButton
+              onKeep={() =>
+                void offline.keepUncertain().then((ok) => {
+                  if (ok) clear();
+                })
+              }
+            />
+          ) : null
+        }
+      />
       <div className="flex justify-end">
         <Button type="submit" disabled={command.isPending || command.isBlocked}>
           {command.isPending ? t('common.states.saving') : t('clinical.vitals.save')}

@@ -1,16 +1,23 @@
 import { LogOut, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { OfflineIndicator } from '@/components/layout/offline-indicator';
+import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { JaydaLogo } from '@/components/layout/jayda-logo';
 import { Button } from '@/components/ui/button';
 import { authActions, useAuth } from '@/lib/auth/auth-store';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useIdleSignOut } from '@/lib/auth/use-idle-sign-out';
+import { useOfflineDrafts, useOfflineSync } from '@/lib/offline/offline-store';
 import { cn } from '@/lib/utils/cn';
+import { registerClinicalDraftSenders } from '@/features/clinical-care/public';
 import { RouteErrorBoundary } from '../error-boundaries/route-error-boundary';
 import { NAV_GROUPS } from './nav-items';
+
+registerClinicalDraftSenders();
 
 /** Authenticated layout: role-aware navigation (presentation only), header, idle protection. */
 export function AppShell() {
@@ -19,6 +26,12 @@ export function AppShell() {
   const status = useAuth((s) => s.status);
   const session = useAuth((s) => s.session);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const queryClient = useQueryClient();
+  const unsent = useOfflineDrafts((s) => s.drafts.length);
+  // Drafts the server confirmed change what other screens show: refetch everything visible.
+  const onDraftsSent = useCallback(() => void queryClient.invalidateQueries(), [queryClient]);
+  useOfflineSync(status === 'authenticated' ? (session?.user.id ?? null) : null, onDraftsSent);
   useIdleSignOut();
 
   if (status !== 'authenticated' || !session) {
@@ -133,11 +146,15 @@ export function AppShell() {
             <span className="font-display font-bold">Jayda HIS</span>
           </div>
           <div className="flex items-center gap-2">
+            <OfflineIndicator />
             <LanguageSwitcher />
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void authActions.signOut('user')}
+              onClick={() => {
+                if (unsent > 0) setConfirmSignOut(true);
+                else void authActions.signOut('user');
+              }}
               data-testid="sign-out"
             >
               <LogOut aria-hidden="true" />
@@ -145,6 +162,19 @@ export function AppShell() {
             </Button>
           </div>
         </header>
+        <ConfirmDialog
+          open={confirmSignOut}
+          onOpenChange={setConfirmSignOut}
+          title={t('common.offline.signOutTitle')}
+          description={t('common.offline.signOutDescription', { count: unsent })}
+          confirmLabel={t('common.offline.signOutConfirm')}
+          cancelLabel={t('common.actions.cancel')}
+          destructive
+          onConfirm={() => {
+            setConfirmSignOut(false);
+            void authActions.signOut('user');
+          }}
+        />
         <main id="main" tabIndex={-1} className="flex-1 p-4 lg:p-6">
           <RouteErrorBoundary key={location.pathname}>
             <Outlet />

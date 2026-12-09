@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import type { CriticalOutcome } from '@/lib/query/use-critical-mutation';
@@ -14,10 +15,13 @@ export function MutationOutcomeAlert({
   outcome,
   onVerify,
   hideKinds = [],
+  uncertainAction,
 }: {
   outcome: CriticalOutcome;
   onVerify: () => void;
   hideKinds?: string[];
+  /** Extra choice while the outcome is unknown, e.g. keeping an approved offline draft. */
+  uncertainAction?: ReactNode;
 }) {
   const { t } = useTranslation();
   switch (outcome.state) {
@@ -28,10 +32,13 @@ export function MutationOutcomeAlert({
           tone="warning"
           title={t('errors.uncertain.title')}
           action={
-            <Button variant="secondary" onClick={onVerify} data-testid="verify-outcome">
-              <ShieldCheck aria-hidden="true" />
-              {t('common.actions.verifyOutcome')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={onVerify} data-testid="verify-outcome">
+                <ShieldCheck aria-hidden="true" />
+                {t('common.actions.verifyOutcome')}
+              </Button>
+              {uncertainAction}
+            </div>
           }
         >
           <p>{t('errors.uncertain.detail')}</p>

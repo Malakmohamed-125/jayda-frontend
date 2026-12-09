@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import {
+  KeepOnDeviceButton,
+  OfflineCaptureNotice,
+} from '@/components/feedback/offline-capture-notice';
 import { FormField } from '@/components/forms/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +19,7 @@ import type { Schemas } from '@/lib/api/schema';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatDateTime } from '@/lib/dates/format';
+import { useOfflineCommand } from '@/lib/offline/use-offline-command';
 import { recordUsage, reverseUsage } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
@@ -52,11 +57,13 @@ function UsageEntry({
   const command = useClinicalCommand({
     run: (body: Schemas['UsageCreate'], key) => recordUsage(body, key),
     invalidate: [usageScope],
-    onDone: () => {
-      setLines([]);
-      setKitCode(null);
-    },
+    onDone: () => clear(),
   });
+  const offline = useOfflineCommand('usage', { patientId }, command);
+  function clear() {
+    setLines([]);
+    setKitCode(null);
+  }
   const add = (itemCode: string, qty = 1) =>
     setLines((ls) => {
       const found = ls.find((l) => l.itemCode === itemCode && l.sizeSpec === '');
@@ -210,23 +217,46 @@ function UsageEntry({
           })}
         </ul>
       ) : null}
-      <MutationOutcomeAlert outcome={command.outcome} onVerify={() => void command.verify()} />
+      <OfflineCaptureNotice
+        online={offline.online}
+        kept={offline.kept}
+        keepError={offline.keepError}
+      />
+      <MutationOutcomeAlert
+        outcome={command.outcome}
+        onVerify={() => void command.verify()}
+        uncertainAction={
+          offline.canKeepUncertain ? (
+            <KeepOnDeviceButton
+              onKeep={() =>
+                void offline.keepUncertain().then((ok) => {
+                  if (ok) clear();
+                })
+              }
+            />
+          ) : null
+        }
+      />
       <div className="flex justify-end">
         <Button
           disabled={lines.length === 0 || command.isPending || command.isBlocked}
           onClick={() =>
-            void command.submit({
-              patientId,
-              encounterId: scope.encounterId ?? null,
-              caseId: scope.caseId ?? null,
-              context,
-              kitCode,
-              entries: lines.map((l) => ({
-                itemCode: l.itemCode,
-                qty: l.qty,
-                sizeSpec: l.sizeSpec || null,
-              })),
-            })
+            void offline
+              .submit({
+                patientId,
+                encounterId: scope.encounterId ?? null,
+                caseId: scope.caseId ?? null,
+                context,
+                kitCode,
+                entries: lines.map((l) => ({
+                  itemCode: l.itemCode,
+                  qty: l.qty,
+                  sizeSpec: l.sizeSpec || null,
+                })),
+              })
+              .then((result) => {
+                if (result === 'kept') clear();
+              })
           }
         >
           <PackagePlus aria-hidden="true" />
