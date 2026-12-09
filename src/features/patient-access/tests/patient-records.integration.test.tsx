@@ -32,8 +32,14 @@ describe('patient search', () => {
     const { user, router } = await renderAt('/patients');
     await user.type(await screen.findByLabelText('بحث عن مريض'), target.mrn);
     await waitFor(() => expect(router.state.location.search).toContain(`q=${target.mrn}`));
-    const table = await screen.findByTestId('patient-results');
-    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    // Re-query the table inside waitFor: the filtered result can replace the first-page table,
+    // and under coverage instrumentation the debounced search can take longer than 1 s.
+    await waitFor(
+      () =>
+        expect(within(screen.getByTestId('patient-results')).getAllByRole('row')).toHaveLength(2),
+      { timeout: 5000 },
+    );
+    const table = screen.getByTestId('patient-results');
     expect(within(table).getByRole('link', { name: target.fullNameAr })).toHaveAttribute(
       'href',
       `/patients/${target.id}`,
