@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest';
+// jsdom has no IndexedDB; the offline draft store (CC-91) runs on an in-memory implementation.
+import 'fake-indexeddb/auto';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import '@/lib/i18n/types';
 import { i18n } from '@/lib/i18n/i18n';
 import { authActions } from '@/lib/auth/auth-store';
+import { resetOfflineDbForTests } from '@/lib/offline/offline-db';
+import { offlineActions } from '@/lib/offline/offline-store';
 import { mockClock } from '@/mocks/clock';
 import { resetMockDb } from '@/mocks/db';
 import { scenarios } from '@/mocks/scenarios/scenarios';
@@ -40,6 +44,8 @@ beforeEach(async () => {
   resetMockDb();
   scenarios.reset(0);
   authActions.reset();
+  await resetOfflineDbForTests();
+  offlineActions.clear();
   await i18n.changeLanguage('ar');
 });
 

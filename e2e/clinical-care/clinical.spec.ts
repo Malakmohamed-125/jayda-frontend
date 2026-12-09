@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, signIn, test } from '../fixtures';
+import { expect, failNext, signIn, test } from '../fixtures';
 
 /**
  * Clinical Care (provisional) in the real app with MSW: ward round, medication safety,
@@ -49,6 +49,47 @@ test.describe('Clinical care @tablet', () => {
     await expect(page.getByTestId('vitals-table')).toContainText('130');
     await expect(page.getByTestId('vitals-trend')).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+
+  test('offline: a reading is kept on the tablet, marked unsent, and sent when Wi-Fi returns', async ({
+    page,
+    context,
+  }) => {
+    await signIn(page, 'nurse1');
+    await openFirstStay(page);
+    await page.getByRole('tab', { name: 'العلامات الحيوية' }).click();
+    const form = page.getByTestId('vitals-form');
+    await context.setOffline(true);
+    await expect(form.getByTestId('offline-capture-notice')).toBeVisible();
+    await form.getByRole('textbox', { name: /النبض/ }).fill('93');
+    await form.getByRole('button', { name: 'حفظ القياس' }).click();
+    await expect(form.getByTestId('offline-kept')).toContainText('لم تُرسل بعد');
+    await expect(page.getByTestId('offline-indicator')).toContainText('غير مرسلة: 1');
+    await expect(page.getByRole('cell', { name: '93', exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    await context.setOffline(false);
+    await expect(page.getByTestId('offline-indicator')).toBeHidden();
+    await expect(page.getByTestId('vitals-table')).toContainText('93');
+  });
+
+  test('lost response: the reading can be kept on the tablet and is not duplicated', async ({
+    page,
+  }) => {
+    await signIn(page, 'nurse1');
+    await openFirstStay(page);
+    await page.getByRole('tab', { name: 'العلامات الحيوية' }).click();
+    const form = page.getByTestId('vitals-form');
+    await failNext(page, { kind: 'network_after_commit', method: 'POST', path: '/vitals' });
+    await form.getByRole('textbox', { name: /النبض/ }).fill('94');
+    await form.getByRole('button', { name: 'حفظ القياس' }).click();
+    await form.getByTestId('keep-on-device').click();
+    await expect(form.getByTestId('offline-kept')).toBeVisible();
+    // Online, so the kept reading is replayed with its original key and the indicator clears.
+    await expect(page.getByTestId('offline-indicator')).toBeHidden();
+    await expect(
+      page.getByTestId('vitals-table').getByRole('cell', { name: '94', exact: true }),
+    ).toHaveCount(1);
   });
 
   test('medication order needs a documented reason when it matches an allergy', async ({

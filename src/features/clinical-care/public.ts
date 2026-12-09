@@ -4,3 +4,4 @@
  */
 export { OpenConsultationButton } from './components/open-consultation-button';
 export { ClinicalToday } from './components/today-section';
+export { registerClinicalDraftSenders } from './api/offline-senders';
