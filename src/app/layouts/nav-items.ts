@@ -1,11 +1,8 @@
 import {
-  BedDouble,
   CalendarClock,
   CalendarPlus,
   ClipboardList,
   FileCheck2,
-  FlaskConical,
-  HeartPulse,
   Home,
   LayoutGrid,
   ListOrdered,
@@ -13,7 +10,6 @@ import {
   Network,
   Printer,
   Baby,
-  Stethoscope,
   UserPlus,
   Users,
   type LucideIcon,
@@ -83,8 +79,10 @@ const chart = (tab: string) => `/clinical/ward?tab=${tab}`;
 
 /**
  * Sidebar by module, in the order of the patient's journey (UX-04, layout agreed 9 Dec).
- * The chart's everyday parts (summary, history, notes, vitals, medications, orders) are opened
- * from the clinical overview's patient list, not the sidebar (Malak, 9 Dec). Obstetrics,
+ * Module 2 lists only obstetrics and consent forms (Malak, 9 Dec). They open the in-patient
+ * list with that part preselected: choosing the patient lands directly on it. Everything else
+ * in Module 2 opens from the overview page (in-patient wards, results, surgical cases, my clinic
+ * day) and from the patient's chart tabs. Obstetrics,
  * consents and clinical discharge stay here and open the patient list with that part
  * preselected: choosing the patient lands directly on it. Items, groups and modules the user may not open
  * are hidden (presentation only; the server checks every request).
@@ -168,42 +166,8 @@ export const NAV_MODULES: NavModule[] = [
     labelKey: 'common.nav.modules.clinical',
     groups: [
       {
-        labelKey: 'common.nav.sections.workspace',
+        labelKey: null,
         items: [
-          {
-            to: '/clinical/ward',
-            labelKey: 'common.nav.items.clinicalOverview',
-            icon: BedDouble,
-            permission: P.clinicalRead,
-          },
-          {
-            to: '/outpatient/my-day',
-            labelKey: 'common.nav.items.myDay',
-            icon: Stethoscope,
-            permission: P.doctorDayRead,
-          },
-        ],
-      },
-      {
-        labelKey: 'common.nav.sections.treatment',
-        items: [
-          {
-            to: '/clinical/results',
-            labelKey: 'common.nav.items.results',
-            icon: FlaskConical,
-            permission: P.clinicalRead,
-          },
-        ],
-      },
-      {
-        labelKey: 'common.nav.sections.specialized',
-        items: [
-          {
-            to: '/clinical/or',
-            labelKey: 'common.nav.items.surgery',
-            icon: HeartPulse,
-            permission: P.clinicalRead,
-          },
           {
             to: chart('obstetrics'),
             labelKey: 'common.nav.items.obstetrics',
@@ -214,17 +178,6 @@ export const NAV_MODULES: NavModule[] = [
             to: chart('forms'),
             labelKey: 'common.nav.items.consents',
             icon: FileCheck2,
-            permission: P.clinicalRead,
-          },
-        ],
-      },
-      {
-        labelKey: 'common.nav.sections.endOfCare',
-        items: [
-          {
-            to: chart('discharge'),
-            labelKey: 'common.nav.items.clinicalDischarge',
-            icon: LogOut,
             permission: P.clinicalRead,
           },
         ],

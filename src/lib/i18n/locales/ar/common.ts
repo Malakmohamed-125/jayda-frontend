@@ -218,6 +218,7 @@ export const common = {
       admissions: 'قائمة الدخول',
       ward: 'الأقسام الداخلية',
       results: 'النتائج',
+      surgery: 'العمليات الجراحية',
     },
   },
   pagination: {

@@ -64,6 +64,10 @@ export function seedClinical(input: {
     since: string;
     reason: string;
     doctorId: string;
+    expectedDischargeDate: string;
+    contractClientId: string;
+    payerName: string | null;
+    companions: S['CompanionInput'][];
   }[];
 }): ClinicalDb {
   const clinical: ClinicalDb = {
@@ -96,6 +100,10 @@ export function seedClinical(input: {
     since: string;
     reason: string;
     doctorId?: string;
+    expectedDischargeDate?: string;
+    contractClientId?: string;
+    payerName?: string | null;
+    companions?: S['CompanionInput'][];
   }[] = input.demoStays ?? [
     {
       patient: women[0],
@@ -111,7 +119,8 @@ export function seedClinical(input: {
     },
     { patient: women[6], bedId: 'bed-301', since: at(today, '07:15'), reason: 'منظار رحمي' },
   ];
-  stays.forEach(({ patient, bedId, since, reason, doctorId = 'doc-1' }) => {
+  stays.forEach((stay) => {
+    const { patient, bedId, since, reason, doctorId = 'doc-1' } = stay;
     const bed = input.atd.beds.find((b) => b.id === bedId);
     if (!patient || !bed) return;
     const admission = admit({
@@ -123,11 +132,12 @@ export function seedClinical(input: {
       admissionType: 'inpatient',
       doctorId,
       reason,
-      expectedDischargeDate: addDays(today, 2),
-      contractClientId: 'cc-self',
-      priceTierId: bedId.startsWith('bed-30') ? 'pt-prem' : 'pt-std',
+      expectedDischargeDate: stay.expectedDischargeDate ?? addDays(today, 2),
+      contractClientId: stay.contractClientId ?? 'cc-self',
+      payerName: stay.payerName ?? null,
+      priceTierId: bed.roomType === 'suite' ? 'pt-prem' : 'pt-std',
       episode: null,
-      companions: [],
+      companions: stay.companions ?? [],
       guardianOverrideReason: null,
       at: since,
       by: CLERK,

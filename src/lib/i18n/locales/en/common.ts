@@ -226,6 +226,7 @@ export const common: LocaleShape<typeof ar> = {
       admissions: 'Admissions list',
       ward: 'In-patient wards',
       results: 'Results',
+      surgery: 'Surgical cases',
     },
   },
   pagination: {

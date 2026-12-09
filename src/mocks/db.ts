@@ -7,8 +7,11 @@ import {
   DEMO_APPOINTMENTS,
   DEMO_COUPLE,
   DEMO_PATIENTS,
+  DEMO_QUEUE,
   DEMO_RELATED_PERSONS,
+  DEMO_SLOT_TIMES,
   DEMO_STAYS,
+  demoBeds,
 } from './fixtures/demo-dataset';
 import { buildPatientFixtures } from './fixtures/patients';
 import {
@@ -120,6 +123,7 @@ function seedDemo(): MockDb {
   const visits: Schemas['Visit'][] = [];
   let visitCounter = 0;
   const atd = emptyAtd();
+  atd.beds = demoBeds(mockClock.now().toISOString());
   const clinical = seedClinical({
     atd,
     patients,
@@ -138,11 +142,47 @@ function seedDemo(): MockDb {
               reason: s.reason,
               doctorId: s.doctorId,
               since: cairoLocalToUtcIso(addDays(today, -s.daysAgo), s.time),
+              expectedDischargeDate: addDays(today, s.expectedInDays),
+              contractClientId: s.payer.contractClientId,
+              payerName: s.payer.payerName,
+              companions: s.companions.map((c) => ({ ...c })),
             },
           ]
         : [];
     }),
   });
+  // The prototype's admission numbers and discharge progress.
+  for (const stay of DEMO_STAYS) {
+    const admission = atd.admissions.find((a) => a.patientId === stay.patientId);
+    if (!admission) continue;
+    admission.admissionNo = stay.admissionCode;
+    admission.packet = admission.packet.map((d) => ({
+      ...d,
+      barcode: d.barcode.replace(/^ADM-[\d-]+?-(?=[PWD]$)/, `${stay.admissionCode}-`),
+    }));
+    const staff = { byNameAr: 'د/ أسامه القاضي', byNameEn: 'Dr. Osama El-Kady', simulated: false };
+    if (stay.clinicallyClearedAt) {
+      const at = cairoLocalToUtcIso(today, stay.clinicallyClearedAt);
+      admission.clinicalClearance = { at, ...staff };
+      admission.status = 'discharge_pending';
+      const encounter = clinical.encounters.find((e) => e.id === admission.encounterId);
+      if (encounter) {
+        encounter.clinicallyDischargedAt = at;
+        clinical.discharge[encounter.id] = { summary: null, done: {}, clinicallyClearedAt: at };
+      }
+    }
+    if (stay.financiallyClearedAt) {
+      admission.financialClearance = {
+        at: cairoLocalToUtcIso(today, stay.financiallyClearedAt),
+        byNameAr: 'ندى محمد',
+        byNameEn: 'Nada Mohamed',
+        simulated: true,
+      };
+      // Both clearances done: the bed waits for the patient to leave (prototype bed 105).
+      const bed = atd.beds.find((b) => b.id === stay.bedId);
+      if (bed) bed.status = 'awaiting_exit';
+    }
+  }
   const wife = byId(DEMO_COUPLE.wifeId);
   const husband = byId(DEMO_COUPLE.husbandId);
   if (wife && husband) {
@@ -168,7 +208,7 @@ function seedDemo(): MockDb {
     patients,
     relatedPersons: DEMO_RELATED_PERSONS.map((r) => structuredClone(r)),
     visits,
-    slots: generateSlots(today),
+    slots: demoSlots(today),
     appointments: [],
     appointmentEvents: [],
     queue: [],
@@ -184,6 +224,7 @@ function seedDemo(): MockDb {
     clinical,
     atd,
   };
+  const queueIds = new Map(DEMO_QUEUE.map((q) => [q.id, seedQueueEntry(db, q)]));
   for (const a of DEMO_APPOINTMENTS) {
     const patient = byId(a.patientId);
     if (!patient) continue;
@@ -197,7 +238,20 @@ function seedDemo(): MockDb {
       overbook: false,
       notes: a.notes,
     });
-    if (a.checkedIn) checkInSeeded(db, patient, appointment);
+    const entryId = a.queueId ? queueIds.get(a.queueId) : undefined;
+    const entry = db.queue.find((e) => e.id === entryId);
+    if (entry) {
+      // APT-1001 is checked in: it is the queue's entry Q-02.
+      entry.appointmentId = appointment.id;
+      Object.assign(appointment, {
+        status: 'arrived',
+        queueEntryId: entry.id,
+        queueNo: entry.queueNo,
+        visitId: entry.visitId,
+      });
+      const visit = db.visits.find((v) => v.id === entry.visitId);
+      if (visit) visit.appointmentId = appointment.id;
+    }
   }
   return db;
 }
@@ -226,12 +280,43 @@ function slotAt(db: MockDb, doctorId: string, clinicId: string, date: string, ti
   return slot;
 }
 
-/** Seed-time check-in (APT-1001 is "checked in" in the prototype): visit + queue entry. */
-function checkInSeeded(db: MockDb, patient: Patient, appointment: Appointment): void {
-  const clinic = clinicById(appointment.clinicId);
-  const doctor = doctorById(appointment.doctorId);
-  const specialty = specialties.find((s) => s.id === clinic?.specialtyId);
-  const now = mockClock.now().toISOString();
+/** The prototype's booking grid: every doctor at their clinic, 09:00–16:30, every 30 minutes. */
+function demoSlots(fromDate: string): MockSlot[] {
+  const slots: MockSlot[] = [];
+  for (let offset = 0; offset < SLOT_HORIZON_DAYS; offset += 1) {
+    const date = addDays(fromDate, offset);
+    for (const doctor of doctors) {
+      const clinicId = doctor.clinicIds[0];
+      if (!clinicId) continue;
+      for (const time of DEMO_SLOT_TIMES) {
+        const startsAt = cairoLocalToUtcIso(date, time);
+        slots.push({
+          id: `slot-${doctor.id}-${startsAt}`,
+          clinicId,
+          doctorId: doctor.id,
+          startsAt,
+          endsAt: new Date(Date.parse(startsAt) + 30 * 60_000).toISOString(),
+          capacity: 1,
+          bookedCount: 0,
+          status: 'open',
+          overbookRemaining: 0,
+          maxOverbook: 0,
+        });
+      }
+    }
+  }
+  return slots;
+}
+
+/** One entry of the prototype's queue, with its visit, as it stands today. */
+function seedQueueEntry(db: MockDb, q: (typeof DEMO_QUEUE)[number]): string | undefined {
+  const patient = db.patients.find((p) => p.id === q.patientId);
+  const clinic = clinicById(q.clinicId);
+  const doctor = doctorById(q.doctorId);
+  if (!patient || !clinic || !doctor) return undefined;
+  const specialty = specialties.find((s) => s.id === clinic.specialtyId);
+  const today = mockClock.today();
+  const arrivedAt = cairoLocalToUtcIso(today, q.arrived);
   db.counters.visit += 1;
   const visit: Schemas['Visit'] = {
     id: `vis-${String(db.counters.visit).padStart(5, '0')}`,
@@ -239,47 +324,42 @@ function checkInSeeded(db: MockDb, patient: Patient, appointment: Appointment): 
     visitType: 'outpatient',
     specialtyNameAr: specialty?.nameAr ?? null,
     specialtyNameEn: specialty?.nameEn ?? null,
-    attendingDoctorNameAr: doctor?.displayNameAr ?? null,
-    attendingDoctorNameEn: doctor?.displayNameEn ?? null,
-    appointmentId: appointment.id,
-    status: 'open',
-    openedAt: now,
-    closedAt: null,
+    attendingDoctorNameAr: doctor.displayNameAr,
+    attendingDoctorNameEn: doctor.displayNameEn,
+    appointmentId: null,
+    status: q.state === 'done' ? 'closed' : 'open',
+    openedAt: arrivedAt,
+    closedAt: q.state === 'done' ? arrivedAt : null,
   };
   db.visits.push(visit);
   db.counters.queue += 1;
-  const entry: QueueEntry = {
-    id: `q-${String(db.counters.queue).padStart(5, '0')}`,
-    appointmentId: appointment.id,
+  const id = `q-${String(db.counters.queue).padStart(5, '0')}`;
+  db.queue.push({
+    id,
+    appointmentId: null,
     visitId: visit.id,
     patientId: patient.id,
-    patientNameAr: patient.fullNameAr,
-    patientNameEn: patient.fullNameEn ?? null,
+    patientNameAr: q.patientNameAr,
+    patientNameEn: null,
     patientMrn: patient.mrn,
-    clinicId: appointment.clinicId,
-    clinicNameAr: clinic?.nameAr ?? '',
-    clinicNameEn: clinic?.nameEn ?? '',
-    doctorId: appointment.doctorId,
-    doctorNameAr: doctor?.displayNameAr ?? '',
-    doctorNameEn: doctor?.displayNameEn ?? '',
-    queueDate: mockClock.today(),
-    queueNo: 1,
-    scheduledAt: appointment.startsAt,
-    state: 'waiting',
+    clinicId: clinic.id,
+    clinicNameAr: clinic.nameAr,
+    clinicNameEn: clinic.nameEn,
+    doctorId: doctor.id,
+    doctorNameAr: doctor.displayNameAr,
+    doctorNameEn: doctor.displayNameEn,
+    queueDate: today,
+    queueNo: q.queueNo,
+    scheduledAt: cairoLocalToUtcIso(today, q.scheduled),
+    state: q.state,
     isWalkIn: false,
-    checkedInAt: now,
-    calledAt: null,
-    startedAt: null,
-    completedAt: null,
+    checkedInAt: arrivedAt,
+    calledAt: q.state === 'waiting' ? null : arrivedAt,
+    startedAt: q.state === 'in_consultation' || q.state === 'done' ? arrivedAt : null,
+    completedAt: q.state === 'done' ? arrivedAt : null,
     rowVersion: 1,
-  };
-  db.queue.push(entry);
-  Object.assign(appointment, {
-    status: 'arrived',
-    queueEntryId: entry.id,
-    queueNo: entry.queueNo,
-    visitId: visit.id,
   });
+  return id;
 }
 
 function seedTest(): MockDb {

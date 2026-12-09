@@ -91,14 +91,7 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     ].map((label) => text.indexOf(label));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const name of [
-      'نظرة طبية عامة',
-      'العمليات الجراحية',
-      'التوليد',
-      'نماذج الإقرار والموافقة',
-      'الخروج الطبي',
-      'ملف الدخول (للطباعة)',
-    ]) {
+    for (const name of ['التوليد', 'نماذج الإقرار والموافقة', 'ملف الدخول (للطباعة)']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
     }
     // Opened from the clinical overview's patient list instead of the sidebar (9 Dec).
@@ -111,6 +104,11 @@ describe('sidebar by module (agreed 9 Dec)', () => {
       'العلامات الحيوية',
       'إعطاء الأدوية',
       'طلبات الفحوصات',
+      'قائمتي اليوم (العيادة)',
+      'النتائج',
+      'العمليات الجراحية',
+      'نظرة طبية عامة',
+      'الخروج الطبي',
     ]) {
       expect(within(nav).queryByRole('link', { name })).toBeNull();
     }
@@ -119,20 +117,18 @@ describe('sidebar by module (agreed 9 Dec)', () => {
   it('a chart item opens the patient list, then the chosen patient on that part', async () => {
     const { user, router } = await renderTodayAs('demo');
     const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
-    await user.click(within(nav).getByRole('link', { name: 'الخروج الطبي' }));
+    await user.click(within(nav).getByRole('link', { name: 'نماذج الإقرار والموافقة' }));
     expect(await screen.findByTestId('pick-patient-notice')).toHaveTextContent(
-      'اختر المريض لفتح: الخروج الطبي',
+      'اختر المريض لفتح: نماذج الإقرار والموافقة',
     );
-    expect(within(nav).getByRole('link', { name: 'الخروج الطبي' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'نماذج الإقرار والموافقة' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'نظرة طبية عامة' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(within(nav).getByRole('link', { name: 'التوليد' })).not.toHaveAttribute('aria-current');
     const table = await screen.findByTestId('ward-table');
     await user.click(within(table).getAllByRole('link')[0]!);
-    await waitFor(() => expect(router.state.location.search).toBe('?tab=discharge'));
-    expect(await screen.findByTestId('discharge-summary-form')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=forms'));
+    expect(await screen.findByTestId('new-form')).toBeInTheDocument();
   });
 });

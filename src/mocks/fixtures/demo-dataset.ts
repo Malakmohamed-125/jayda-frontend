@@ -246,70 +246,240 @@ export const DEMO_RELATED_PERSONS: (Schemas['RelatedPerson'] & { patientId: stri
 /** Couple CPL-101 of the prototype (wife PAT-49629). */
 export const DEMO_COUPLE = { id: 'cpl-101', wifeId: 'pat-49629', husbandId: 'pat-mokhtar' };
 
-/** The prototype's in-patient stays: patient, attending doctor and admission reason. */
-export const DEMO_STAYS: {
+type Bed = Schemas['Bed'];
+
+/**
+ * The prototype's rooms and beds (INITIAL_ROOMS), with their status. Occupied and
+ * awaiting-exit beds get their patient from the stays below.
+ */
+const DEMO_ROOM_SEEDS: {
+  bedId: string;
+  code: string;
+  ward: [string, string, string];
+  room: [string, string, string, string];
+  roomType: Schemas['RoomType'];
+  status: Schemas['BedStatus'];
+}[] = (() => {
+  const F1: [string, string, string] = ['ward-f1', 'الدور الأول', '1st floor'];
+  const F2: [string, string, string] = ['ward-f2', 'الدور الثاني', '2nd floor'];
+  const NICU: [string, string, string] = ['ward-nicu', 'الحضانة', 'Nursery'];
+  const single = (code: string, ward: typeof F1, status: Schemas['BedStatus'] = 'vacant') => ({
+    bedId: `bed-${code}`,
+    code,
+    ward,
+    room: [`room-${code}`, code, `غرفة ${code}`, `Room ${code}`] as [
+      string,
+      string,
+      string,
+      string,
+    ],
+    roomType: 'single' as const,
+    status,
+  });
+  const suite = (code: string, ward: typeof F1) => ({
+    ...single(code, ward),
+    room: [`room-${code}`, code, `جناح ${code}`, `Suite ${code}`] as [
+      string,
+      string,
+      string,
+      string,
+    ],
+    roomType: 'suite' as const,
+  });
+  const shared = (code: string, bed: string) => ({
+    bedId: `bed-${bed}`,
+    code: bed,
+    ward: F2,
+    room: [`room-${code}`, code, `غرفة مشتركة ${code}`, `Shared room ${code}`] as [
+      string,
+      string,
+      string,
+      string,
+    ],
+    roomType: 'shared' as const,
+    status: 'vacant' as const,
+  });
+  const nursery = (n: number) => ({
+    bedId: `bed-NICU-${String(n)}`,
+    code: `حضانة ${String(n)}`,
+    ward: NICU,
+    room: ['room-nicu', 'NICU', 'الحضانة', 'Nursery'] as [string, string, string, string],
+    roomType: 'nursery' as const,
+    status: 'vacant' as const,
+  });
+  return [
+    single('102', F1),
+    single('103', F1),
+    single('104', F1),
+    single('105', F1),
+    single('106', F1, 'cleaning'),
+    suite('201', F2),
+    single('202', F2),
+    shared('205', '205-1'),
+    shared('205', '205-2'),
+    shared('205', '205-3'),
+    suite('208', F2),
+    // "blocked" in the prototype.
+    single('209', F2, 'out_of_service'),
+    nursery(1),
+    nursery(2),
+  ];
+})();
+
+export function demoBeds(at: string): Bed[] {
+  return DEMO_ROOM_SEEDS.map((b) => ({
+    id: b.bedId,
+    code: b.code,
+    wardId: b.ward[0],
+    wardNameAr: b.ward[1],
+    wardNameEn: b.ward[2],
+    roomId: b.room[0],
+    roomCode: b.room[1],
+    roomNameAr: b.room[2],
+    roomNameEn: b.room[3],
+    roomType: b.roomType,
+    status: b.status,
+    admissionId: null,
+    patientId: null,
+    patientNameAr: null,
+    patientNameEn: null,
+    patientMrn: null,
+    statusChangedAt: at,
+    rowVersion: 1,
+  }));
+}
+
+/**
+ * The prototype's in-patient stays (INITIAL_STAYS). Its "today" is 22 Nov 2026; days are counted
+ * back from there and placed relative to the demo's today.
+ */
+export interface DemoStay {
+  admissionCode: string;
   patientId: string;
   doctorId: string;
   reason: string;
   bedId: string;
   daysAgo: number;
   time: string;
-}[] = [
+  /** Expected discharge, in days after today. */
+  expectedInDays: number;
+  payer: { contractClientId: string; payerName: string | null };
+  companions: { fullNameAr: string; nationalId: string; relationship: string; phone: string }[];
+  /** clinically_discharged / fin_cleared in the prototype, at today's local time. */
+  clinicallyClearedAt?: string;
+  financiallyClearedAt?: string;
+}
+
+const CASH = { contractClientId: 'cc-self', payerName: null };
+
+export const DEMO_STAYS: DemoStay[] = [
   {
+    admissionCode: '29220',
     patientId: 'pat-49901',
     doctorId: 'doc-2',
     reason: 'ولادة قيصرية',
-    bedId: 'bed-301',
+    bedId: 'bed-208',
     daysAgo: 0,
     time: '06:30',
+    expectedInDays: 1,
+    payer: CASH,
+    companions: [
+      {
+        fullNameAr: 'أحمد عبد الستار بدر',
+        nationalId: '29502010101641',
+        relationship: 'الزوج',
+        phone: '',
+      },
+    ],
   },
   {
+    admissionCode: '29198',
     patientId: 'pat-49833',
     doctorId: 'doc-1',
     reason: 'عملية كحت',
-    bedId: 'bed-201',
+    bedId: 'bed-102',
     daysAgo: 1,
     time: '08:43',
+    expectedInDays: 0,
+    payer: CASH,
+    companions: [
+      {
+        fullNameAr: 'محمد أحمد محمود عباس',
+        nationalId: '28207060103614',
+        relationship: 'الزوج',
+        phone: '',
+      },
+    ],
+    clinicallyClearedAt: '11:20',
   },
   {
+    admissionCode: '29059',
     patientId: 'pat-49629',
     doctorId: 'doc-4',
     reason: 'حقن مجهري — المرحلة الثانية: نقل أجنة بدون تخدير',
-    bedId: 'bed-202',
+    bedId: 'bed-103',
     daysAgo: 3,
     time: '08:38',
+    expectedInDays: 0,
+    payer: CASH,
+    companions: [
+      {
+        fullNameAr: 'محمد مختار عباس عثمان',
+        nationalId: '27710210101691',
+        relationship: 'الزوج',
+        phone: '012170998462',
+      },
+    ],
   },
   {
+    admissionCode: '29210',
     patientId: 'pat-49915',
     doctorId: 'doc-1',
     reason: 'منظار رحمي',
-    bedId: 'bed-204',
+    bedId: 'bed-105',
     daysAgo: 1,
     time: '10:15',
+    expectedInDays: 0,
+    payer: CASH,
+    companions: [],
+    clinicallyClearedAt: '10:30',
+    financiallyClearedAt: '10:50',
   },
   {
+    admissionCode: '29201',
     patientId: 'pat-49920',
     doctorId: 'doc-2',
     reason: 'ولادة طبيعية',
-    bedId: 'bed-302',
+    bedId: 'bed-202',
     daysAgo: 0,
     time: '04:20',
+    expectedInDays: 1,
+    payer: CASH,
+    companions: [],
   },
   {
+    admissionCode: '29205',
     patientId: 'pat-49880',
     doctorId: 'doc-1',
     reason: 'جراحة نسائية',
-    bedId: 'bed-203-A',
+    bedId: 'bed-205-1',
     daysAgo: 1,
     time: '14:00',
+    expectedInDays: 1,
+    payer: { contractClientId: 'cc-co-b', payerName: 'نقابة المهندسين' },
+    companions: [],
   },
   {
+    admissionCode: '29158',
     patientId: 'pat-49958',
     doctorId: 'doc-3',
     reason: 'متابعة صفراء فسيولوجية — حديث ولادة',
-    bedId: 'bed-N1-1',
+    bedId: 'bed-NICU-1',
     daysAgo: 2,
     time: '16:00',
+    expectedInDays: 1,
+    payer: CASH,
+    companions: [],
   },
 ];
 
@@ -321,7 +491,8 @@ export const DEMO_APPOINTMENTS: {
   time: string;
   typeId: string;
   notes: string | null;
-  checkedIn: boolean;
+  /** APT-1001 is "checked in": it is the prototype's queue entry Q-02. */
+  queueId: string | null;
 }[] = [
   {
     patientId: 'pat-49958',
@@ -330,7 +501,7 @@ export const DEMO_APPOINTMENTS: {
     time: '10:00',
     typeId: 'type-fu',
     notes: 'متابعة صفراء بعد الخروج',
-    checkedIn: true,
+    queueId: 'Q-02',
   },
   {
     patientId: 'pat-49833',
@@ -339,7 +510,7 @@ export const DEMO_APPOINTMENTS: {
     time: '11:00',
     typeId: 'type-scan',
     notes: 'سونار متابعة بعد الكحت',
-    checkedIn: false,
+    queueId: null,
   },
   {
     patientId: 'pat-49920',
@@ -348,7 +519,7 @@ export const DEMO_APPOINTMENTS: {
     time: '11:30',
     typeId: 'type-new',
     notes: null,
-    checkedIn: false,
+    queueId: null,
   },
   {
     patientId: 'pat-mokhtar',
@@ -357,6 +528,100 @@ export const DEMO_APPOINTMENTS: {
     time: '12:00',
     typeId: 'type-new',
     notes: 'استشارة تحضير حقن مجهري',
-    checkedIn: false,
+    queueId: null,
   },
+];
+
+/**
+ * The prototype's outpatient queue (INITIAL_OUTPATIENT_QUEUE), as it is: numbers, names,
+ * doctors, scheduled and arrival times and states ("new" is shown as waiting). The prototype
+ * gives some entries a name that differs from the patient its id points to (Q-01, Q-03, Q-04,
+ * Q-05); the name is kept as written and the entry links to that patient id.
+ */
+export const DEMO_QUEUE: {
+  id: string;
+  queueNo: number;
+  patientId: string;
+  patientNameAr: string;
+  doctorId: string;
+  clinicId: string;
+  scheduled: string;
+  arrived: string;
+  state: Schemas['QueueState'];
+}[] = [
+  {
+    id: 'Q-01',
+    queueNo: 1,
+    patientId: 'pat-49629',
+    patientNameAr: 'همس محمد كمال منشاوي',
+    doctorId: 'doc-3',
+    clinicId: 'cl-peds',
+    scheduled: '08:34',
+    arrived: '08:40',
+    state: 'waiting',
+  },
+  {
+    id: 'Q-02',
+    queueNo: 2,
+    patientId: 'pat-49958',
+    patientNameAr: 'حواء محمد يسري بن خيزير',
+    doctorId: 'doc-3',
+    clinicId: 'cl-peds',
+    scheduled: '08:35',
+    arrived: '08:50',
+    state: 'in_consultation',
+  },
+  {
+    id: 'Q-03',
+    queueNo: 3,
+    patientId: 'pat-49833',
+    patientNameAr: 'روعة محمود يعقوب',
+    doctorId: 'doc-1',
+    clinicId: 'cl-gyn',
+    scheduled: '10:14',
+    arrived: '10:25',
+    state: 'waiting',
+  },
+  {
+    id: 'Q-04',
+    queueNo: 4,
+    patientId: 'pat-49629',
+    patientNameAr: 'سالم حامد أحمد',
+    doctorId: 'doc-4',
+    clinicId: 'cl-andro',
+    scheduled: '10:28',
+    arrived: '10:28',
+    state: 'waiting',
+  },
+  {
+    id: 'Q-05',
+    queueNo: 5,
+    patientId: 'pat-49901',
+    patientNameAr: 'عزيزة إبراهيم الحبيشي',
+    doctorId: 'doc-2',
+    clinicId: 'cl-gyn',
+    scheduled: '12:00',
+    arrived: '12:00',
+    state: 'done',
+  },
+];
+
+/** The prototype's booking grid: every doctor, 09:00 to 16:30, one patient per 30 minutes. */
+export const DEMO_SLOT_TIMES = [
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
 ];

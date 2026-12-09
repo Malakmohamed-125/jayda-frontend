@@ -60,7 +60,12 @@ test.describe('Patient journey @tablet', () => {
     await page.locator('input[autocomplete="username"]').fill('doctor1');
     await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(page.getByTestId('sign-out')).toBeVisible();
-    await page.getByRole('link', { name: 'قائمتي اليوم' }).click();
+    // My clinic day is not in the sidebar since 9 Dec: it opens from the overview page.
+    await page
+      .getByRole('navigation', { name: 'القائمة الرئيسية' })
+      .getByRole('link', { name: 'نظرة عامة (اليوم)' })
+      .click();
+    await page.getByRole('main').getByRole('link', { name: 'افتح قائمتي' }).click();
     const mine = page
       .getByTestId('my-queue')
       .getByRole('listitem')

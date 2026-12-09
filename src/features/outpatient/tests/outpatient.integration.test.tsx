@@ -34,7 +34,7 @@ const todaysBooked = () => db.appointments.filter((a) => a.status === 'booked');
 
 async function chooseClinicDoctor(ui: Ui) {
   await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
-    name: 'عيادة النساء',
+    name: 'عيادة النساء والتوليد',
   });
   await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
   await ui.user.selectOptions(screen.getByLabelText(/^الطبيب/), 'doc-1');
@@ -69,7 +69,7 @@ describe('booking', () => {
     const ui = await renderAt(`/outpatient/book?patientId=${man.id}`);
     await screen.findByTestId('selected-patient');
     await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
-      name: 'عيادة النساء',
+      name: 'عيادة النساء والتوليد',
     });
     await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
     expect(await screen.findByTestId('clinic-not-eligible')).toHaveTextContent(

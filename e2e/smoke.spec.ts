@@ -25,7 +25,7 @@ test.describe('Application shell @tablet', () => {
       await expect(nav.getByRole('region', { name: module })).toBeVisible();
     }
     await expect(nav.getByRole('link', { name: 'العلامات الحيوية', exact: true })).toHaveCount(0);
-    await nav.getByRole('link', { name: 'الخروج الطبي', exact: true }).click();
+    await nav.getByRole('link', { name: 'نماذج الإقرار والموافقة', exact: true }).click();
     await expect(page.getByTestId('pick-patient-notice')).toBeVisible();
     // The browser demo starts from the prototype's own inpatients (none added).
     await expect(page.getByTestId('ward-table')).toContainText(
@@ -33,7 +33,7 @@ test.describe('Application shell @tablet', () => {
     );
     await expect(page.getByTestId('ward-table').getByRole('row')).toHaveCount(8);
     await page.getByTestId('ward-table').getByRole('link').first().click();
-    await expect(page.getByTestId('discharge-summary-form')).toBeVisible();
+    await expect(page.getByTestId('new-form')).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
       .exclude('#jayda-mock-toolbar')
