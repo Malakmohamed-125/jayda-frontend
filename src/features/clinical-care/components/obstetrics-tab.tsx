@@ -9,6 +9,7 @@ import { FormField } from '@/components/forms/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,7 +18,7 @@ import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { robsonGroup } from '@/lib/clinical/robson';
 import { eddFromLmp, gestationalWeeks } from '@/lib/clinical/scores';
-import { formatDate, formatDateTime, hospitalDate } from '@/lib/dates/format';
+import { formatDate, formatDateTime, hospitalDate, isIsoDate } from '@/lib/dates/format';
 import { fromHospitalLocal, nowHospitalLocal } from '@/lib/dates/hospital-time';
 import { createPregnancy, recordDelivery } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
@@ -61,7 +62,9 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
         const c = int(cs);
         const next: Record<string, string> = {};
         if (!lmp && !edd) next.lmp = 'required';
-        if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
+        if (lmp && !isIsoDate(lmp)) next.lmp = 'invalid_format';
+        else if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
+        if (edd && !isIsoDate(edd)) next.edd = 'invalid_format';
         if (!Number.isInteger(g) || g < 1 || g > 30)
           next.gravida = gravida ? 'out_of_range' : 'required';
         if (!Number.isInteger(p) || p < 0 || p > 30) next.para = para ? 'out_of_range' : 'required';
@@ -86,21 +89,20 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
     >
       <div className="grid gap-3 sm:grid-cols-5">
         <FormField label={t('clinical.obstetrics.lmp')} error={errorText(errors.lmp)}>
-          <Input
-            type="date"
+          <DateInput
             value={lmp}
-            max={hospitalDate()}
-            onChange={(e) => {
-              setLmp(e.target.value);
-              if (e.target.value) setEdd(eddFromLmp(e.target.value));
+            onChange={(v) => {
+              setLmp(v);
+              if (isIsoDate(v)) setEdd(eddFromLmp(v));
             }}
           />
         </FormField>
         <FormField
           label={t('clinical.obstetrics.edd')}
           hint={lmp ? t('clinical.obstetrics.eddFromLmp') : undefined}
+          error={errorText(errors.edd)}
         >
-          <Input type="date" value={edd} onChange={(e) => setEdd(e.target.value)} />
+          <DateInput value={edd} onChange={setEdd} />
         </FormField>
         <FormField
           label={t('clinical.obstetrics.gravida')}

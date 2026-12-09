@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, ageInYears, formatDate, formatTime, hospitalDate } from './format';
+import {
+  addDays,
+  ageInYears,
+  dmyToIso,
+  formatDate,
+  formatTime,
+  hospitalDate,
+  isoToDmy,
+} from './format';
 
 describe('date utilities (Africa/Cairo)', () => {
   it('computes the hospital calendar date across the UTC boundary', () => {
@@ -13,7 +21,24 @@ describe('date utilities (Africa/Cairo)', () => {
   });
 
   it('formats date-only values without shifting the day', () => {
-    expect(formatDate('1995-04-12', 'en')).toBe('12 Apr 1995');
+    expect(formatDate('1995-04-12', 'en')).toBe('12/04/1995');
+    expect(formatDate('1995-04-12', 'ar')).toBe('12/04/1995');
+  });
+
+  it('shows timestamps as the Cairo calendar day, DD/MM/YYYY (CL-01)', () => {
+    expect(formatDate('2026-12-07T22:30:00Z', 'ar')).toBe('08/12/2026');
+  });
+
+  it('converts between DD/MM/YYYY and ISO, rejecting impossible dates', () => {
+    expect(isoToDmy('2026-12-07')).toBe('07/12/2026');
+    expect(dmyToIso('07/12/2026')).toBe('2026-12-07');
+    expect(dmyToIso('7/2/2026')).toBe('2026-02-07');
+    expect(dmyToIso('07-12-2026')).toBe('2026-12-07');
+    expect(dmyToIso('31/02/2026')).toBeNull();
+    expect(dmyToIso('29/02/2024')).toBe('2024-02-29');
+    expect(dmyToIso('12/2026')).toBeNull();
+    expect(dmyToIso('2026-12-07')).toBeNull();
+    expect(dmyToIso('01/01/1800')).toBeNull();
   });
 
   it('adds days across month ends', () => {

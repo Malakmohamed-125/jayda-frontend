@@ -2,6 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { RotateCw, Save } from 'lucide-react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { useFormReadiness } from '@/components/forms/use-form-readiness';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
@@ -47,6 +49,7 @@ export function PatientEditForm({
     mode: 'onTouched',
   });
   const update = useUpdatePatient(patient.id);
+  const readiness = useFormReadiness(schema, form.control);
   const identityVerified = useWatch({ control: form.control, name: 'identityVerified' });
   const error = update.isError ? toApiError(update.error) : null;
   const conflict = error?.code === 'VERSION_CONFLICT';
@@ -121,15 +124,17 @@ export function PatientEditForm({
       ) : null}
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:-mx-6 lg:px-6">
-        <Button
-          type="submit"
+        <SubmitButton
           size="lg"
+          ready={readiness.ready}
+          missing={readiness.missing}
           disabled={update.isPending || conflict}
-          aria-busy={update.isPending}
+          pending={update.isPending}
+          pendingLabel={t('common.states.saving')}
+          icon={<Save aria-hidden="true" />}
         >
-          <Save aria-hidden="true" />
-          {update.isPending ? t('common.states.saving') : t('patients.edit.submit')}
-        </Button>
+          {t('patients.edit.submit')}
+        </SubmitButton>
       </div>
       {unsavedDialog}
     </form>

@@ -38,6 +38,16 @@ async function fillMinimum(
 const submit = (user: User) => user.click(screen.getByRole('button', { name: 'حفظ في الفهرس' }));
 
 describe('patient registration (integration)', () => {
+  it('keeps Save grey with a hint until the required fields are complete (CL-16)', async () => {
+    const { user } = await renderPage();
+    const save = await screen.findByRole('button', { name: 'حفظ في الفهرس' });
+    expect(save).toHaveAttribute('data-ready', 'false');
+    expect(save).toHaveAccessibleDescription(/أكمل الحقول المطلوبة/);
+    await fillMinimum(user);
+    await waitFor(() => expect(save).toHaveAttribute('data-ready', 'true'));
+    expect(screen.queryByTestId('submit-hint')).not.toBeInTheDocument();
+  });
+
   it('registers, caches the new patient and invalidates patient lists', async () => {
     const { user, queryClient } = await renderPage();
     const listKey = patientKeys.list({ q: 'x' });

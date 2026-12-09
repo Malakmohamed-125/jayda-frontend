@@ -130,8 +130,8 @@ describe('pregnancy', () => {
     const form = await screen.findByTestId('pregnancy-form');
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الحمل' }));
     expect(await within(form).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
-    await ui.user.type(within(form).getByLabelText(/^أول يوم لآخر دورة/), '2026-06-01');
-    expect(within(form).getByLabelText(/^الموعد المتوقع للولادة/)).toHaveValue('2027-03-08');
+    await ui.user.type(within(form).getByLabelText(/^أول يوم لآخر دورة/), '01/06/2026');
+    expect(within(form).getByLabelText(/^الموعد المتوقع للولادة/)).toHaveValue('08/03/2027');
     await ui.user.type(within(form).getByLabelText(/^عدد مرات الحمل/), '2');
     await ui.user.type(within(form).getByLabelText(/^عدد الولادات/), '2');
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الحمل' }));

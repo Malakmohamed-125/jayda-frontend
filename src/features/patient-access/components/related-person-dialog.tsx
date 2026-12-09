@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { useFormReadiness } from '@/components/forms/use-form-readiness';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -81,6 +83,7 @@ export function RelatedPersonDialog({
   const err = (code: string | undefined) => validationMessage(t, code);
   const { errors } = form.formState;
   const pending = add.isPending || update.isPending;
+  const readiness = useFormReadiness(schema, form.control);
 
   const onSubmit = form.handleSubmit(async (values) => {
     const body = toInput(values);
@@ -178,9 +181,15 @@ export function RelatedPersonDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
               {t('common.actions.cancel')}
             </Button>
-            <Button type="submit" disabled={pending || add.isBlocked} aria-busy={pending}>
-              {pending ? t('common.states.saving') : t('common.actions.save')}
-            </Button>
+            <SubmitButton
+              ready={readiness.ready}
+              missing={readiness.missing}
+              disabled={pending || add.isBlocked}
+              pending={pending}
+              pendingLabel={t('common.states.saving')}
+            >
+              {t('common.actions.save')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/forms/date-input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { addDays, formatDate, formatTime, hospitalDate } from '@/lib/dates/format';
@@ -35,14 +35,12 @@ export function DateNavigator({
           <ChevronRight className="ltr:hidden rtl:inline" aria-hidden="true" />
           <ChevronLeft className="ltr:inline rtl:hidden" aria-hidden="true" />
         </Button>
-        <Input
+        <DateInput
           id={id}
-          type="date"
-          dir="ltr"
           className="w-40"
           value={date}
-          onChange={(e) => {
-            if (e.target.value) onChange(e.target.value);
+          onChange={(v) => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) onChange(v);
           }}
         />
         <Button
