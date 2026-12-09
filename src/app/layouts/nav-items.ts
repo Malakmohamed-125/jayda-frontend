@@ -10,7 +10,6 @@ import {
   Home,
   ListOrdered,
   Stethoscope,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -21,7 +20,6 @@ export interface NavItem {
   labelKey:
     | 'common.nav.home'
     | 'common.nav.patients'
-    | 'common.nav.registerPatient'
     | 'common.nav.admissions'
     | 'common.nav.beds'
     | 'common.nav.integrationEvents'
@@ -38,14 +36,25 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  labelKey: 'common.nav.patientAccess' | 'common.nav.outpatient' | 'common.nav.clinical' | null;
+  labelKey:
+    | 'common.nav.groups.patients'
+    | 'common.nav.groups.frontDesk'
+    | 'common.nav.groups.inpatients'
+    | 'common.nav.groups.clinical'
+    | 'common.nav.groups.administration'
+    | null;
   items: NavItem[];
 }
 
+/**
+ * Sidebar grouped by work area in patient-journey order (UX-04), not by backend service.
+ * Registration is reached from "Find patient" and the Today page so that staff search first.
+ * Each group shows only the items the user may open; an empty group is hidden.
+ */
 export const NAV_GROUPS: NavGroup[] = [
   { labelKey: null, items: [{ to: '/', labelKey: 'common.nav.home', icon: Home, end: true }] },
   {
-    labelKey: 'common.nav.patientAccess',
+    labelKey: 'common.nav.groups.patients',
     items: [
       {
         to: '/patients',
@@ -54,35 +63,10 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: PERMISSIONS.patientRead,
         end: true,
       },
-      {
-        to: '/patients/new',
-        labelKey: 'common.nav.registerPatient',
-        icon: UserPlus,
-        permission: PERMISSIONS.patientRegister,
-      },
-      {
-        to: '/admissions',
-        labelKey: 'common.nav.admissions',
-        icon: ClipboardList,
-        permission: PERMISSIONS.admissionRead,
-        end: true,
-      },
-      {
-        to: '/admissions/beds',
-        labelKey: 'common.nav.beds',
-        icon: LayoutGrid,
-        permission: PERMISSIONS.admissionRead,
-      },
-      {
-        to: '/integration/events',
-        labelKey: 'common.nav.integrationEvents',
-        icon: Network,
-        permission: PERMISSIONS.integrationEventsRead,
-      },
     ],
   },
   {
-    labelKey: 'common.nav.outpatient',
+    labelKey: 'common.nav.groups.frontDesk',
     items: [
       {
         to: '/outpatient/appointments',
@@ -102,17 +86,35 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ListOrdered,
         permission: PERMISSIONS.queueRead,
       },
+    ],
+  },
+  {
+    labelKey: 'common.nav.groups.inpatients',
+    items: [
+      {
+        to: '/admissions',
+        labelKey: 'common.nav.admissions',
+        icon: ClipboardList,
+        permission: PERMISSIONS.admissionRead,
+        end: true,
+      },
+      {
+        to: '/admissions/beds',
+        labelKey: 'common.nav.beds',
+        icon: LayoutGrid,
+        permission: PERMISSIONS.admissionRead,
+      },
+    ],
+  },
+  {
+    labelKey: 'common.nav.groups.clinical',
+    items: [
       {
         to: '/outpatient/my-day',
         labelKey: 'common.nav.myDay',
         icon: Stethoscope,
         permission: PERMISSIONS.doctorDayRead,
       },
-    ],
-  },
-  {
-    labelKey: 'common.nav.clinical',
-    items: [
       {
         to: '/clinical/ward',
         labelKey: 'common.nav.ward',
@@ -130,6 +132,17 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'common.nav.orBoard',
         icon: HeartPulse,
         permission: PERMISSIONS.clinicalRead,
+      },
+    ],
+  },
+  {
+    labelKey: 'common.nav.groups.administration',
+    items: [
+      {
+        to: '/integration/events',
+        labelKey: 'common.nav.integrationEvents',
+        icon: Network,
+        permission: PERMISSIONS.integrationEventsRead,
       },
     ],
   },

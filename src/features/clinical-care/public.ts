@@ -3,3 +3,4 @@
  * Other features import from here only, never from internal folders.
  */
 export { OpenConsultationButton } from './components/open-consultation-button';
+export { ClinicalToday } from './components/today-section';

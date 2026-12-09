@@ -83,7 +83,7 @@ test.describe('Admissions and beds @tablet', () => {
   test('reception links a couple from the patient profile', async ({ page }) => {
     await signIn(page, 'reception1');
     await navLink(page, 'بحث المرضى').click();
-    await page.getByLabel('بحث عن مريض').fill('J-100002');
+    await page.getByLabel('بحث عن مريض', { exact: true }).fill('J-100002');
     await page
       .getByRole('link', { name: /سارة محمد حسين/ })
       .first()

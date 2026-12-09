@@ -13,13 +13,13 @@ test.describe('Patient records @tablet', () => {
   }) => {
     await signIn(page, 'reception1', '/patients');
     await expect(page.getByTestId('patient-results')).toBeVisible();
-    await page.getByLabel('بحث عن مريض').fill('J-100001');
+    await page.getByLabel('بحث عن مريض', { exact: true }).fill('J-100001');
     await expect(page).toHaveURL(/q=J-100001/);
     await expect(page.getByTestId('patient-results').getByRole('row')).toHaveCount(2);
     await page.getByTestId('patient-results').getByRole('link').first().click();
     await expect(page.getByTestId('patient-identity-banner')).toContainText('J-100001');
     await page.goBack();
-    await expect(page.getByLabel('بحث عن مريض')).toHaveValue('J-100001');
+    await expect(page.getByLabel('بحث عن مريض', { exact: true })).toHaveValue('J-100001');
   });
 
   test('edits details and shows them on the profile', async ({ page }) => {

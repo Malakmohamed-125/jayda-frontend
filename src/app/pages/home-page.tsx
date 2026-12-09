@@ -1,43 +1,48 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { PageHeader } from '@/components/feedback/page-header';
-import { Card } from '@/components/ui/card';
+import { BillingToday, InpatientToday } from '@/features/admissions/public';
+import { ClinicalToday } from '@/features/clinical-care/public';
+import { DoctorToday, FrontDeskToday } from '@/features/outpatient/public';
+import { PatientFrontDoor } from '@/features/patient-access/public';
 import { useSession } from '@/lib/auth/auth-store';
-import { hasPermission } from '@/lib/auth/permissions';
-import { NAV_GROUPS } from '../layouts/nav-items';
+import { hasPermission, PERMISSIONS } from '@/lib/auth/permissions';
 
-/** Role-based home (FAP B7 UI plan): shortcuts to the tasks this role may perform. */
+/**
+ * Today page (UX-01): the start page for every role. It shows the user's live work lists in
+ * patient-journey order (find patient → front desk → doctor → in-patients → clinical → billing)
+ * and at most a few primary actions per area. Sections are chosen by permission; hiding a
+ * section is presentation only, the server authorizes every request.
+ */
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const session = useSession();
   if (!session) return null;
   const name = i18n.language === 'ar' ? session.user.displayNameAr : session.user.displayNameEn;
-  const items = NAV_GROUPS.flatMap((g) => g.items).filter(
-    (item) => item.to !== '/' && (!item.permission || hasPermission(session, item.permission)),
-  );
+  const can = (p: (typeof PERMISSIONS)[keyof typeof PERMISSIONS]) => hasPermission(session, p);
   return (
     <>
       <PageHeader
         title={t('common.home.title', { name })}
         description={t('common.home.description')}
       />
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {items.map((item) => (
-          <li key={item.to}>
-            <Card className="hover:border-primary-border h-full">
-              <Link
-                to={item.to}
-                className="flex min-h-20 items-center gap-3 p-4 font-semibold text-slate-800"
-              >
-                <span className="bg-primary-soft text-primary flex size-10 items-center justify-center rounded-lg">
-                  <item.icon className="size-5" aria-hidden="true" />
-                </span>
-                {t(item.labelKey)}
-              </Link>
-            </Card>
-          </li>
-        ))}
-      </ul>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {can(PERMISSIONS.patientRead) ? (
+          <div className="xl:col-span-2">
+            <PatientFrontDoor />
+          </div>
+        ) : null}
+        {can(PERMISSIONS.appointmentRead) &&
+        can(PERMISSIONS.queueRead) &&
+        (can(PERMISSIONS.appointmentBook) || can(PERMISSIONS.queueCheckIn)) ? (
+          <FrontDeskToday />
+        ) : null}
+        {can(PERMISSIONS.doctorDayRead) ? <DoctorToday /> : null}
+        {can(PERMISSIONS.admissionRead) ? <InpatientToday /> : null}
+        {can(PERMISSIONS.clinicalRead) ? <ClinicalToday /> : null}
+        {can(PERMISSIONS.financialClearanceSimulate) && can(PERMISSIONS.admissionRead) ? (
+          <BillingToday />
+        ) : null}
+      </div>
     </>
   );
 }
