@@ -4,7 +4,19 @@ import { addDays, hospitalDate } from '@/lib/dates/format';
 import { mockClock } from '../clock';
 import { publish } from '../atd-db';
 import { bookIntoSlot, clinicById, db, doctorById, reference, releaseSlot } from '../db';
+import { checkClinicEligibility } from '@/features/outpatient/utils/clinic-eligibility';
 import { authorize, json, paginate, problem, route, withIdempotency } from './http-helpers';
+
+/** CL-07: 422 CLINIC_NOT_ELIGIBLE when the clinic does not accept this patient. */
+function eligibilityProblem(clinicId: string, patient: Schemas['Patient']): Response | null {
+  const clinic = clinicById(clinicId);
+  if (!clinic) return null;
+  const result = checkClinicEligibility(clinic.eligibility, patient, mockClock.today());
+  if (result.ok) return null;
+  return problem(422, 'CLINIC_NOT_ELIGIBLE', {
+    errors: [{ field: result.reason, code: 'out_of_range' }],
+  });
+}
 
 type Appointment = Schemas['Appointment'];
 type QueueEntry = Schemas['QueueEntry'];
@@ -203,6 +215,8 @@ export const outpatientHandlers = [
       }
       const slot = db.slots.find((s) => s.id === body.slotId);
       if (!slot) return problem(404, 'NOT_FOUND');
+      const notEligible = eligibilityProblem(slot.clinicId, patient);
+      if (notEligible) return notEligible;
       if (slot.startsAt < mockClock.now().toISOString()) return problem(409, 'SLOT_UNAVAILABLE');
       let overbook = false;
       if (slot.bookedCount >= slot.capacity) {
@@ -255,6 +269,8 @@ export const outpatientHandlers = [
         const slot = db.slots.find((s) => s.id === body.newSlotId);
         const patient = db.patients.find((p) => p.id === old.patientId);
         if (!slot || !patient) return problem(404, 'NOT_FOUND');
+        const notEligible = eligibilityProblem(slot.clinicId, patient);
+        if (notEligible) return notEligible;
         if (slot.id === old.slotId || slot.startsAt < mockClock.now().toISOString())
           return problem(409, 'SLOT_UNAVAILABLE');
         let overbook = false;
@@ -424,6 +440,8 @@ export const outpatientHandlers = [
       }
       if (patient.status !== 'active') return problem(422, 'PATIENT_NOT_ACTIVE');
       if (patient.verificationStatus !== 'verified') return problem(422, 'IDENTITY_NOT_VERIFIED');
+      const notEligible = eligibilityProblem(body.clinicId, patient);
+      if (notEligible) return notEligible;
       const { visit, entry } = openVisitAndQueue({
         patient,
         clinicId: body.clinicId,

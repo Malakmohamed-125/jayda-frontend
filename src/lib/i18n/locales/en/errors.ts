@@ -65,6 +65,7 @@ export const errors: LocaleShape<typeof ar> = {
     MERGE_NOT_ALLOWED: 'These records cannot be merged',
     COUPLE_CONFLICT:
       'One of the two already has an active couple record, or the sexes do not match',
+    CLINIC_NOT_ELIGIBLE: 'This clinic does not accept this patient (sex or age)',
     NEWBORN_ALREADY_REGISTERED: 'This newborn is already registered',
   },
   field: {

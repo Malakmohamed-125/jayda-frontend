@@ -16,10 +16,12 @@ import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatDateTime, hospitalDate } from '@/lib/dates/format';
 import { PatientPicker, usePatient } from '@/features/patient-access/public';
 import { BookingConfirmation } from '../components/booking-confirmation';
+import { ClinicEligibilityNotice } from '../components/clinic-eligibility-notice';
 import { SlotPicker, type SlotChoice } from '../components/slot-picker';
 import { useBookAppointment } from '../hooks/use-outpatient-mutations';
 import { useOutpatientReference } from '../hooks/use-outpatient-queries';
 import type { Appointment } from '../types/outpatient.types';
+import { checkClinicEligibility, type EligibilityResult } from '../utils/clinic-eligibility';
 import { doctorName, localName } from '../utils/display';
 
 const SOURCES = ['reception', 'phone', 'walk_in'] as const;
@@ -58,8 +60,22 @@ export function BookAppointmentPage() {
   const book = useBookAppointment(setBooked);
 
   const clinics = ref.clinics.filter((c) => !specialtyId || c.specialtyId === specialtyId);
-  const doctors = ref.doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId));
-  const ready = patientOk && clinicId !== '' && doctorId !== '' && typeId !== '' && choice !== null;
+  const clinic = ref.clinics.find((c) => c.id === clinicId);
+  // CL-07, CL-17: a clinic that does not accept this patient shows no doctors and no slots.
+  const eligibility: EligibilityResult =
+    clinic && patient.data
+      ? checkClinicEligibility(clinic.eligibility, patient.data, today)
+      : { ok: true };
+  const doctors = eligibility.ok
+    ? ref.doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId))
+    : [];
+  const ready =
+    patientOk &&
+    eligibility.ok &&
+    clinicId !== '' &&
+    doctorId !== '' &&
+    typeId !== '' &&
+    choice !== null;
 
   const setPatient = (id: string | null) => {
     setParams(
@@ -198,7 +214,7 @@ export function BookAppointmentPage() {
               id={ids.doctor}
               className="mt-1"
               required
-              disabled={clinicId === ''}
+              disabled={clinicId === '' || !eligibility.ok}
               aria-invalid={missing(doctorId !== '') || undefined}
               value={doctorId}
               onChange={(e) => {
@@ -243,7 +259,8 @@ export function BookAppointmentPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {slotTaken ? <InlineAlert tone="warning" title={t('outpatient.book.slotTaken')} /> : null}
-          {clinicId && doctorId ? (
+          <ClinicEligibilityNotice result={eligibility} />
+          {clinicId && doctorId && eligibility.ok ? (
             <SlotPicker
               clinicId={clinicId}
               doctorId={doctorId}

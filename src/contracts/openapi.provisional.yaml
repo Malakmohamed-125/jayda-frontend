@@ -512,6 +512,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
 
   /v1/outpatient/appointments/{appointmentId}/cancel:
     parameters:
@@ -3348,6 +3349,7 @@ components:
         - CLEARANCE_REQUIRED
         - MERGE_NOT_ALLOWED
         - COUPLE_CONFLICT
+        - CLINIC_NOT_ELIGIBLE
         - NEWBORN_ALREADY_REGISTERED
     FieldError:
       type: object
@@ -3660,7 +3662,7 @@ components:
         nameEn: { type: string }
     Clinic:
       type: object
-      required: [id, specialtyId, nameAr, nameEn, defaultSlotMinutes]
+      required: [id, specialtyId, nameAr, nameEn, defaultSlotMinutes, eligibility]
       properties:
         id: { type: string }
         specialtyId: { type: string }
@@ -3668,6 +3670,22 @@ components:
         nameEn: { type: string }
         location: { type: [string, 'null'] }
         defaultSlotMinutes: { type: integer }
+        eligibility:
+          $ref: '#/components/schemas/ClinicEligibility'
+    ClinicEligibility:
+      type: object
+      description: >-
+        PROVISIONAL (change log 6 Dec, CL-07): who a clinic accepts. Andrology male only,
+        Gynecology female only, Pediatrics up to and including 15 years (age on the hospital's
+        current date). null means no restriction. Booking, rescheduling and walk-ins for a patient
+        outside these rules return 422 CLINIC_NOT_ELIGIBLE with errors[0].field "sex" or "age".
+      required: [sex, maxAgeYears]
+      properties:
+        sex:
+          oneOf:
+            - $ref: '#/components/schemas/Sex'
+            - type: 'null'
+        maxAgeYears: { type: [integer, 'null'], minimum: 0 }
     Doctor:
       type: object
       required: [id, displayNameAr, displayNameEn, clinicIds]

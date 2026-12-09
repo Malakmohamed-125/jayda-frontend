@@ -1,8 +1,9 @@
 import type { Schemas } from '@/lib/api/schema';
 
 /**
- * Clinics from FAP Module 8 ("Pediatrics and Neonatology, Gynecology, Andrology"). Doctors,
- * locations and schedules are SYNTHETIC. Schedules are PROVISIONAL (A-12).
+ * Clinics from FAP Module 8 ("Pediatrics and Neonatology, Gynecology, Andrology"). Doctor names
+ * follow the AI Studio prototype (change log CL-06); locations and schedules are SYNTHETIC and
+ * PROVISIONAL (A-12). Clinic eligibility follows CL-07.
  */
 export const specialties: Schemas['Specialty'][] = [
   {
@@ -23,6 +24,7 @@ export const clinics: Schemas['Clinic'][] = [
     nameEn: 'Pediatrics clinic',
     location: 'الدور الأرضي - عيادة 1',
     defaultSlotMinutes: 15,
+    eligibility: { sex: null, maxAgeYears: 15 },
   },
   {
     id: 'cl-gyn',
@@ -31,6 +33,7 @@ export const clinics: Schemas['Clinic'][] = [
     nameEn: 'Gynecology clinic',
     location: 'الدور الأرضي - عيادة 2',
     defaultSlotMinutes: 20,
+    eligibility: { sex: 'female', maxAgeYears: null },
   },
   {
     id: 'cl-andro',
@@ -39,6 +42,7 @@ export const clinics: Schemas['Clinic'][] = [
     nameEn: 'Andrology clinic',
     location: 'الدور الأول - عيادة 5',
     defaultSlotMinutes: 20,
+    eligibility: { sex: 'male', maxAgeYears: null },
   },
 ];
 
@@ -52,23 +56,30 @@ export const doctors: Schemas['Doctor'][] = [
   },
   {
     id: 'doc-2',
-    displayNameAr: 'د. ريهام منصور',
-    displayNameEn: 'Dr. Reham Mansour',
+    displayNameAr: 'د. هبة النجار',
+    displayNameEn: 'Dr. Heba El-Naggar',
     title: 'أخصائي',
     clinicIds: ['cl-gyn'],
   },
   {
     id: 'doc-3',
-    displayNameAr: 'د. كريم عبد الله',
-    displayNameEn: 'Dr. Karim Abdallah',
+    displayNameAr: 'د. محمد صلاح',
+    displayNameEn: 'Dr. Mohamed Salah',
     title: 'استشاري',
     clinicIds: ['cl-peds'],
   },
   {
     id: 'doc-4',
-    displayNameAr: 'د. طارق النجار',
-    displayNameEn: 'Dr. Tarek El-Naggar',
+    displayNameAr: 'د. مظهر عطية',
+    displayNameEn: 'Dr. Mazhar Attia',
     title: 'استشاري',
+    clinicIds: ['cl-andro'],
+  },
+  {
+    id: 'doc-5',
+    displayNameAr: 'د. كريم فؤاد',
+    displayNameEn: 'Dr. Karim Fouad',
+    title: 'أخصائي',
     clinicIds: ['cl-andro'],
   },
 ];
@@ -140,6 +151,15 @@ export const scheduleTemplates: ScheduleTemplate[] = [
     doctorId: 'doc-4',
     clinicId: 'cl-andro',
     weekdays: [1, 3, 6],
+    start: '17:00',
+    end: '20:00',
+    slotMinutes: 20,
+    maxOverbook: 1,
+  },
+  {
+    doctorId: 'doc-5',
+    clinicId: 'cl-andro',
+    weekdays: [0, 2, 4],
     start: '17:00',
     end: '20:00',
     slotMinutes: 20,

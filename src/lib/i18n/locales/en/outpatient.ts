@@ -164,4 +164,10 @@ export const outpatient: LocaleShape<typeof ar> = {
     noCurrent: 'No patient in consultation',
     openRecord: 'Open patient record',
   },
+  eligibility: {
+    sex_female: 'This clinic accepts female patients only.',
+    sex_male: 'This clinic accepts male patients only.',
+    age: 'This clinic accepts patients up to {{max}} years old; this patient is {{age}}.',
+    chooseAnother: 'Choose another clinic for this patient.',
+  },
 };
