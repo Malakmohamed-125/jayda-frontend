@@ -24,7 +24,7 @@ The brief calls Module 2 "clinical care" in its list and "Outpatient" in section
 - FAP **Module 2 is Clinical Care**. FAP **Module 8 is Outpatient Clinics**. FAP phase P1 contains patient-access, outpatient **and** clinical.
 - The repository already treats the brief's Module 2 as **Outpatient (FAP Module 8)** (RTM v0.2), and later added Clinical Care (PR 7) as a provisional extra.
 
-**Working reading:** Module 2 = Outpatient (FAP Module 8), as in section 7 of the brief. Clinical Care stays in the build as provisional work, and the outpatient "encounter context" links into it. This reading needs Malak's confirmation; nothing is removed in the meantime.
+**Decision (Malak, 2026-12-09): Module 2 = Clinical Care (FAP Module 2).** Outpatient stays in the build as the front door to clinical care. Scope and acceptance gaps: [04-module2-clinical-care-scope.md](04-module2-clinical-care-scope.md).
 
 ## 3. What the repository has today
 
@@ -103,7 +103,7 @@ The full matrix is `docs/phase1/01-requirements-traceability-matrix.md`. These r
 
 Items that affect patient safety, security, clinical workflow or architecture are marked **(approval)**. Nothing in this list is implemented beyond what the change log already approved.
 
-1. **Module 2 meaning** (section 2). Working reading: Outpatient.
+1. ~~Module 2 meaning~~: decided, Clinical Care (section 2).
 2. **Missing master checklist** (CHK). Upload again or confirm the old structure still applies.
 3. **National ID, English name and e-mail required (CL-04, CL-09) vs newborns and foreigners** (CL open question) **(approval)**. Newborns registered from the delivery record and foreign patients cannot always meet these rules. Proposal: keep them required for ordinary registration and allow a documented exception path for newborns (registered from the obstetrics record) and for non-Egyptian nationality (passport identifier instead of national ID). Until approved, newborn registration keeps its current behaviour.
 4. **Soft delete of a patient file (CL-10)** **(approval of the rule details)**. The change log approves it. Still open: who may delete (proposal: `patient.delete` for registration supervisors and admin), who may restore ("director", proposal: admin), and that merged files and files with any clinical record are also blocked. FAP B6 says clinical rows are never deleted; a soft-deleted identity keeps all history.
