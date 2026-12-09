@@ -2,14 +2,16 @@ import {
   CalendarClock,
   CalendarPlus,
   ClipboardList,
-  FileCheck2,
+  FlaskConical,
+  HeartPulse,
+  Stethoscope,
+  BedDouble,
   Home,
   LayoutGrid,
   ListOrdered,
   LogOut,
   Network,
   Printer,
-  Baby,
   UserPlus,
   Users,
   type LucideIcon,
@@ -75,17 +77,14 @@ export interface NavModule {
 }
 
 const P = PERMISSIONS;
-const chart = (tab: string) => `/clinical/ward?tab=${tab}`;
 
 /**
  * Sidebar by module, in the order of the patient's journey (UX-04, layout agreed 9 Dec).
- * Module 2 lists only obstetrics and consent forms (Malak, 9 Dec). They open the in-patient
- * list with that part preselected: choosing the patient lands directly on it. Everything else
- * in Module 2 opens from the overview page (in-patient wards, results, surgical cases, my clinic
- * day) and from the patient's chart tabs. Obstetrics,
- * consents and clinical discharge stay here and open the patient list with that part
- * preselected: choosing the patient lands directly on it. Items, groups and modules the user may not open
- * are hidden (presentation only; the server checks every request).
+ * Module 2 lists the clinical overview, My clinic day, results and surgical cases (Malak,
+ * 9 Dec). Every part of a patient's chart (history, notes, vitals, medications, orders,
+ * obstetrics, consent forms, clinical discharge) opens from the clinical overview: choose the
+ * patient, then the tab. Items, groups and modules the user may not open are hidden
+ * (presentation only; the server checks every request).
  */
 export const NAV_MODULES: NavModule[] = [
   {
@@ -166,18 +165,40 @@ export const NAV_MODULES: NavModule[] = [
     labelKey: 'common.nav.modules.clinical',
     groups: [
       {
-        labelKey: null,
+        labelKey: 'common.nav.sections.workspace',
         items: [
           {
-            to: chart('obstetrics'),
-            labelKey: 'common.nav.items.obstetrics',
-            icon: Baby,
+            to: '/clinical/ward',
+            labelKey: 'common.nav.items.clinicalOverview',
+            icon: BedDouble,
             permission: P.clinicalRead,
           },
           {
-            to: chart('forms'),
-            labelKey: 'common.nav.items.consents',
-            icon: FileCheck2,
+            to: '/outpatient/my-day',
+            labelKey: 'common.nav.items.myDay',
+            icon: Stethoscope,
+            permission: P.doctorDayRead,
+          },
+        ],
+      },
+      {
+        labelKey: 'common.nav.sections.treatment',
+        items: [
+          {
+            to: '/clinical/results',
+            labelKey: 'common.nav.items.results',
+            icon: FlaskConical,
+            permission: P.clinicalRead,
+          },
+        ],
+      },
+      {
+        labelKey: 'common.nav.sections.specialized',
+        items: [
+          {
+            to: '/clinical/or',
+            labelKey: 'common.nav.items.surgery',
+            icon: HeartPulse,
             permission: P.clinicalRead,
           },
         ],

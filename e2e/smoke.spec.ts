@@ -10,7 +10,9 @@ test.describe('Application shell @tablet', () => {
     await expect(page.getByText('تم تسجيل الخروج ومسح البيانات المؤقتة')).toBeVisible();
   });
 
-  test('one demo account opens every module; a chart item lands on that part', async ({ page }) => {
+  test('one demo account opens every module; consent forms open from the clinical overview', async ({
+    page,
+  }) => {
     await page.goto('/sign-in');
     await page.waitForFunction(() => window.__jaydaMock !== undefined);
     await page.evaluate(() => window.__jaydaMock?.reset('demo'));
@@ -24,15 +26,17 @@ test.describe('Application shell @tablet', () => {
     ]) {
       await expect(nav.getByRole('region', { name: module })).toBeVisible();
     }
-    await expect(nav.getByRole('link', { name: 'العلامات الحيوية', exact: true })).toHaveCount(0);
-    await nav.getByRole('link', { name: 'نماذج الإقرار والموافقة', exact: true }).click();
-    await expect(page.getByTestId('pick-patient-notice')).toBeVisible();
+    for (const removed of ['العلامات الحيوية', 'التوليد', 'نماذج الإقرار والموافقة']) {
+      await expect(nav.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
+    }
+    await nav.getByRole('link', { name: 'نظرة طبية عامة', exact: true }).click();
     // The browser demo starts from the prototype's own inpatients (none added).
     await expect(page.getByTestId('ward-table')).toContainText(
       'آلاء عبد الغني عبد الجواد الصوفاني',
     );
     await expect(page.getByTestId('ward-table').getByRole('row')).toHaveCount(8);
     await page.getByTestId('ward-table').getByRole('link').first().click();
+    await page.getByRole('tab', { name: 'الإقرارات والنماذج' }).click();
     await expect(page.getByTestId('new-form')).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
