@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { useFormReadiness } from '@/components/forms/use-form-readiness';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { useUnsavedChangesGuard } from '@/components/forms/use-unsaved-changes-guard';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { applyFieldErrors } from '@/lib/api/apply-field-errors';
 import { hospitalDate } from '@/lib/dates/format';
@@ -88,6 +89,7 @@ export function PatientRegistrationForm({
     }
   });
 
+  const readiness = useFormReadiness(schema, form.control);
   const submitDisabled = registration.isPending || registration.isBlocked || hasBlocking;
 
   return (
@@ -140,21 +142,17 @@ export function PatientRegistrationForm({
       />
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:-mx-6 lg:px-6">
-        <Button
-          type="submit"
+        <SubmitButton
           size="lg"
+          ready={readiness.ready}
+          missing={readiness.missing}
           disabled={submitDisabled}
-          aria-busy={registration.isPending}
+          pending={registration.isPending}
+          pendingLabel={t('patients.registration.submitting')}
+          icon={<Save aria-hidden="true" />}
         >
-          {registration.isPending ? (
-            <Loader2 className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Save aria-hidden="true" />
-          )}
-          {registration.isPending
-            ? t('patients.registration.submitting')
-            : t('patients.registration.submit')}
-        </Button>
+          {t('patients.registration.submit')}
+        </SubmitButton>
       </div>
       {unsavedDialog}
     </form>

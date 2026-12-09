@@ -9,6 +9,7 @@ import { FormField } from '@/components/forms/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -353,12 +354,13 @@ export function MedicationsTab({ encounter }: { encounter: Schemas['Encounter'] 
           <CardTitle>{t('clinical.meds.chart')}</CardTitle>
           <div className="flex items-center gap-2">
             <ProvisionalNote assumption="C-31" />
-            <Input
-              type="date"
+            <DateInput
               className="w-40"
               aria-label={t('clinical.meds.chartDate')}
               value={date}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
+              onChange={(v) => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setDate(v);
+              }}
             />
           </div>
         </CardHeader>

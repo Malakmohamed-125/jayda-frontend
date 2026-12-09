@@ -8,12 +8,13 @@ import { PageHeader } from '@/components/feedback/page-header';
 import { FormField } from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { PatientPicker, usePatient } from '@/features/patient-access/public';
 import type { Schemas } from '@/lib/api/schema';
-import { addDays, ageInYears, hospitalDate } from '@/lib/dates/format';
+import { addDays, ageInYears, hospitalDate, isIsoDate } from '@/lib/dates/format';
 import { createAdmission } from '../api/admissions.api';
 import { BedPicker } from '../components/bed-picker';
 import { useAdmissionCommand } from '../hooks/use-admission-command';
@@ -81,6 +82,7 @@ export function NewAdmissionPage() {
     if (!doctorId) next.attendingDoctorId = 'required';
     if (reason.trim().length < 3) next.reason = reason.trim() ? 'too_short' : 'required';
     if (!expected) next.expectedDischargeDate = 'required';
+    else if (!isIsoDate(expected)) next.expectedDischargeDate = 'invalid_format';
     else if (expected < today) next.expectedDischargeDate = 'out_of_range';
     else if (admissionType === 'day_case' && expected !== today)
       next.expectedDischargeDate = 'out_of_range';
@@ -212,12 +214,7 @@ export function NewAdmissionPage() {
                 hint={admissionType === 'day_case' ? t('admissions.form.dayCaseHint') : undefined}
                 error={errorText(errors.expectedDischargeDate)}
               >
-                <Input
-                  type="date"
-                  min={today}
-                  value={expected}
-                  onChange={(e) => setExpected(e.target.value)}
-                />
+                <DateInput value={expected} onChange={setExpected} />
               </FormField>
               {patient.data?.sex === 'female' ? (
                 <FormField label={t('admissions.form.episode')} error={errorText(errors.episode)}>

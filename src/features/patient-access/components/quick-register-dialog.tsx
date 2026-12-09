@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { useFormReadiness } from '@/components/forms/use-form-readiness';
 import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
@@ -8,6 +10,7 @@ import { FormField } from '@/components/forms/form-field';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { FormDateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { applyFieldErrors } from '@/lib/api/apply-field-errors';
@@ -51,6 +54,7 @@ export function QuickRegisterDialog({
       phone: looksLikePhone ? initialText.trim() : '',
     },
   });
+  const readiness = useFormReadiness(schema, form.control);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
   const registration = useRegisterPatient((patient) => {
     onRegistered(patient.id);
@@ -117,7 +121,7 @@ export function QuickRegisterDialog({
               error={err(errors.birthDate?.message)}
               required
             >
-              <Input type="date" max={hospitalDate()} {...form.register('birthDate')} />
+              <FormDateInput control={form.control} name="birthDate" />
             </FormField>
             <FormField label={t('patients.fields.sex')} error={err(errors.sex?.message)} required>
               <NativeSelect {...form.register('sex')}>
@@ -184,13 +188,15 @@ export function QuickRegisterDialog({
             >
               {t('common.actions.cancel')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={readiness.ready}
+              missing={readiness.missing}
               disabled={registration.isPending || registration.isBlocked || duplicates.length > 0}
-              aria-busy={registration.isPending}
+              pending={registration.isPending}
+              pendingLabel={t('common.states.saving')}
             >
-              {registration.isPending ? t('common.states.saving') : t('patients.quick.submit')}
-            </Button>
+              {t('patients.quick.submit')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

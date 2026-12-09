@@ -46,7 +46,7 @@ describe('PatientRegistrationForm', () => {
   it('derives birth date, sex and governorate from a valid national ID', async () => {
     const { user } = await setup();
     await user.type(screen.getByLabelText(/الرقم القومي/), NID);
-    await waitFor(() => expect(screen.getByLabelText(/تاريخ الميلاد/)).toHaveValue('1995-04-12'));
+    await waitFor(() => expect(screen.getByLabelText(/تاريخ الميلاد/)).toHaveValue('12/04/1995'));
     expect(screen.getByLabelText(/^النوع/)).toHaveValue('female');
     expect(screen.getByLabelText(/المحافظة/)).toHaveValue('01');
     expect(screen.getByText(/تم الاستخراج من الرقم القومي/)).toBeInTheDocument();

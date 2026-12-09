@@ -184,6 +184,8 @@ export const common = {
   yes: 'نعم',
   no: 'لا',
   notProvided: '—',
+  dateFormatHint: 'يوم/شهر/سنة، مثل 07/12/2026',
+  submitHint: 'أكمل الحقول المطلوبة ليتفعّل الحفظ (متبقٍ: {{count}})',
   requiredHint: 'الحقول المميزة بـ * مطلوبة',
   provisional: 'قاعدة مؤقتة بانتظار الاعتماد',
 } as const;

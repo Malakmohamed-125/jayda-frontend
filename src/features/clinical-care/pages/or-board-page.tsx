@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/feedback/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/forms/date-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
@@ -31,12 +31,13 @@ export function OrBoardPage() {
         title={t('clinical.surgery.boardTitle')}
         description={t('clinical.surgery.boardDescription')}
         actions={
-          <Input
-            type="date"
+          <DateInput
             className="w-44"
             aria-label={t('clinical.surgery.date')}
             value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
+            onChange={(v) => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setDate(v);
+            }}
           />
         }
       />

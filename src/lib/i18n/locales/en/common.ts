@@ -192,6 +192,8 @@ export const common: LocaleShape<typeof ar> = {
   yes: 'Yes',
   no: 'No',
   notProvided: '—',
+  dateFormatHint: 'DD/MM/YYYY, e.g. 07/12/2026',
+  submitHint: 'Complete the required fields to save ({{count}} left)',
   requiredHint: 'Fields marked * are required',
   provisional: 'Provisional rule pending approval',
 };

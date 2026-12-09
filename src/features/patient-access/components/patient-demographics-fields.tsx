@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { FormDateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { ageInYears, formatDate, hospitalDate } from '@/lib/dates/format';
@@ -99,18 +100,10 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
             <FormField
               label={t('patients.fields.birthDate')}
               error={err(errors.birthDate?.message)}
-              // The native picker follows the browser locale (may show MM/DD); always echo the
-              // date with the month name so day and month cannot be confused.
-              hint={
-                /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? (
-                  <span data-testid="birth-date-readable">
-                    {formatDate(birthDate, i18n.language)}
-                  </span>
-                ) : undefined
-              }
+              hint={t('common.dateFormatHint')}
               required
             >
-              <Input type="date" max={today} {...register('birthDate')} />
+              <FormDateInput control={control} name="birthDate" />
             </FormField>
             <FormField label={t('patients.fields.age')}>
               <Input

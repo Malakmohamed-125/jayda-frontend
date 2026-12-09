@@ -19,7 +19,7 @@ test.describe('Patient registration @tablet', () => {
     await expect(page.getByRole('heading', { name: 'تسجيل مريض جديد' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await fillMinimum(page);
-    await expect(page.getByLabel(/تاريخ الميلاد/)).toHaveValue('1995-04-12');
+    await expect(page.getByLabel(/تاريخ الميلاد/)).toHaveValue('12/04/1995');
     await expect(page.getByLabel(/^النوع/)).toHaveValue('female');
     await page.getByLabel(/تحققت من هوية المريض/).check();
     await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();

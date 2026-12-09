@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { isoToDmy } from '@/lib/dates/format';
 import { db } from '@/mocks/db';
 import { scenarios } from '@/mocks/scenarios/scenarios';
 import { renderWithApp, signInAs } from '@/test/render';
@@ -126,7 +127,7 @@ describe('booking', () => {
     await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));
     expect(within(dialog).getByLabelText(/رقم الموبايل/)).toHaveAttribute('aria-invalid', 'true');
     await ui.user.type(within(dialog).getByLabelText(/رقم الموبايل/), '01155556666');
-    await ui.user.type(within(dialog).getByLabelText(/تاريخ الميلاد/), '1992-03-04');
+    await ui.user.type(within(dialog).getByLabelText(/تاريخ الميلاد/), '04/03/1992');
     await ui.user.selectOptions(within(dialog).getByLabelText(/^النوع/), 'female');
     await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));
     expect(await screen.findByTestId('selected-patient')).toHaveTextContent('ريم سامي فؤاد');
@@ -146,7 +147,10 @@ describe('booking', () => {
     await ui.user.type(within(dialog).getByLabelText(/الاسم بالعربية/), 'اسم مختلف تماما');
     await ui.user.type(within(dialog).getByLabelText(/رقم الموبايل/), '01155556666');
     await ui.user.type(within(dialog).getByLabelText(/الرقم القومي/), existing.nationalId!);
-    await ui.user.type(within(dialog).getByLabelText(/تاريخ الميلاد/), existing.birthDate);
+    await ui.user.type(
+      within(dialog).getByLabelText(/تاريخ الميلاد/),
+      isoToDmy(existing.birthDate),
+    );
     await ui.user.selectOptions(within(dialog).getByLabelText(/^النوع/), existing.sex);
     const before = db.patients.length;
     await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل واختيار المريض' }));

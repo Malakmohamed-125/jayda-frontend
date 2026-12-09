@@ -8,6 +8,7 @@ import { FormField } from '@/components/forms/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,7 +16,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import type { Schemas } from '@/lib/api/schema';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
-import { formatDate, hospitalDate } from '@/lib/dates/format';
+import { formatDate, hospitalDate, isIsoDate } from '@/lib/dates/format';
 import {
   changeAllergyStatus,
   changeProblemStatus,
@@ -246,7 +247,8 @@ function ProblemForm({ patientId }: { patientId: string }) {
         const next: Record<string, string> = {};
         if (!code) next.icd10Code = 'required';
         if (description.trim().length < 2) next.description = 'required';
-        if (onset && onset > hospitalDate()) next.onset = 'out_of_range';
+        if (onset && !isIsoDate(onset)) next.onset = 'invalid_format';
+        else if (onset && onset > hospitalDate()) next.onset = 'out_of_range';
         setErrors(next);
         if (Object.keys(next).length || !code) return;
         void command
@@ -325,12 +327,7 @@ function ProblemForm({ patientId }: { patientId: string }) {
           />
         </FormField>
         <FormField label={t('clinical.problems.onset')} error={errorText(errors.onset)}>
-          <Input
-            type="date"
-            value={onset}
-            max={hospitalDate()}
-            onChange={(e) => setOnset(e.target.value)}
-          />
+          <DateInput value={onset} onChange={setOnset} />
         </FormField>
       </div>
       <MutationOutcomeAlert

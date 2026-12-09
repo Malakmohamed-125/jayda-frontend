@@ -9,14 +9,43 @@ function locale(language: string): string {
   return language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
 }
 
-export function formatDate(iso: string, language: string): string {
-  const date = iso.length === 10 ? new Date(`${iso}T00:00:00Z`) : new Date(iso);
-  return new Intl.DateTimeFormat(locale(language), {
-    timeZone: iso.length === 10 ? 'UTC' : HOSPITAL_TIME_ZONE,
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+/**
+ * Dates are shown DD/MM/YYYY in both languages (CL-01), always left-to-right with Latin digits
+ * so a date reads the same on every screen and on paper.
+ */
+export function formatDate(iso: string, _language?: string): string {
+  const day = iso.length === 10 ? iso : hospitalDate(new Date(iso));
+  return isoToDmy(day);
+}
+
+/** True for a complete calendar date in API form (YYYY-MM-DD), as DateInput emits it. */
+export function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** "2026-12-07" → "07/12/2026". Returns the input unchanged if it is not a calendar date. */
+export function isoToDmy(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : isoDate;
+}
+
+/**
+ * "07/12/2026" → "2026-12-07". Returns null unless the text is a complete, real calendar date
+ * (rejects 31/02/2026). Accepts 1-digit day or month and "-" or "." as separators.
+ */
+export function dmyToIso(text: string): string | null {
+  const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day ||
+    year < 1900
+  )
+    return null;
+  return date.toISOString().slice(0, 10);
 }
 
 export function formatTime(iso: string, language: string): string {
