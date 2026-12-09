@@ -263,6 +263,8 @@ export const clinical: LocaleShape<typeof ar> = {
     record: 'Record',
   },
   obstetrics: {
+    footprintCaptured: 'Footprint taken',
+    indicationNotes: 'Diagnosis and notes',
     pregnancy: 'Pregnancy',
     newPregnancy: 'Record pregnancy',
     savePregnancy: 'Save pregnancy',
@@ -414,6 +416,17 @@ export const clinical: LocaleShape<typeof ar> = {
       'Financial clearance was requested from billing. The patient exit is recorded on the Admissions screen after financial clearance.',
   },
   surgery: {
+    sterilityLot: 'Sterility indicator lot',
+    handover: {
+      title: 'Handover from OR to recovery',
+      consciousness: 'Consciousness',
+      hasPacking: 'Packing in place',
+      hasDrain: 'Drain in place',
+      labsHanded: 'Lab results handed over',
+      imagingHanded: 'Imaging handed over',
+      orNurse: 'OR nurse',
+      notes: 'Notes',
+    },
     boardTitle: 'Operating rooms',
     boardDescription: 'Manually registered cases per room',
     date: 'Day',
@@ -511,6 +524,7 @@ export const clinical: LocaleShape<typeof ar> = {
     signedOffBy: 'Counted by {{counted}}, checked by {{verified}} at {{at}}',
   },
   pacu: {
+    painIntervention: 'Pain action',
     items: {
       activity: 'Activity',
       respiration: 'Respiration',

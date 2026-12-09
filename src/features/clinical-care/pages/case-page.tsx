@@ -170,7 +170,46 @@ export function CasePage() {
                     </ul>
                   </dd>
                 </div>
+                {c.sterilityIndicatorLot ? (
+                  <div>
+                    <dt className="text-slate-500">{t('clinical.surgery.sterilityLot')}</dt>
+                    <dd dir="ltr" className="text-start">
+                      {c.sterilityIndicatorLot}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
+              {c.pacuHandover ? (
+                <div className="rounded-lg border border-slate-200 p-3" data-testid="pacu-handover">
+                  <h3 className="font-semibold">{t('clinical.surgery.handover.title')}</h3>
+                  <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-slate-500">
+                        {t('clinical.surgery.handover.consciousness')}
+                      </dt>
+                      <dd>{c.pacuHandover.consciousness}</dd>
+                    </div>
+                    {(['hasPacking', 'hasDrain', 'labsHanded', 'imagingHanded'] as const).map(
+                      (k) => (
+                        <div key={k}>
+                          <dt className="text-slate-500">{t(`clinical.surgery.handover.${k}`)}</dt>
+                          <dd>{c.pacuHandover?.[k] ? t('common.yes') : t('common.no')}</dd>
+                        </div>
+                      ),
+                    )}
+                    <div>
+                      <dt className="text-slate-500">{t('clinical.surgery.handover.orNurse')}</dt>
+                      <dd>{c.pacuHandover.orNurseNameAr}</dd>
+                    </div>
+                    {c.pacuHandover.notes ? (
+                      <div className="sm:col-span-3">
+                        <dt className="text-slate-500">{t('clinical.surgery.handover.notes')}</dt>
+                        <dd>{c.pacuHandover.notes}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </TabsContent>

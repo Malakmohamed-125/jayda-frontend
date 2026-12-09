@@ -509,7 +509,7 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
 }
 
 // v4: the browser demo starts from Malak's prototype data (older saved state is ignored).
-const STORAGE_KEY = 'jayda.mock.db.v4';
+const STORAGE_KEY = 'jayda.mock.db.v5';
 let persist = false;
 
 export let db: MockDb = seed();

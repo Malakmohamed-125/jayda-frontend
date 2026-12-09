@@ -5582,6 +5582,36 @@ components:
         - cancelReason
         - rowVersion
       properties:
+        sterilityIndicatorLot:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec, Malak's prototype): lot number of the steam sterility indicator
+            used for the case. Read-only in Phase 1; how it is captured is an open decision.
+        pacuHandover:
+          description: >-
+            PROVISIONAL (10 Dec, Malak's prototype): OR nurse's handover to recovery. Read-only in
+            Phase 1; the capture screen is an open decision.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required:
+                [
+                  consciousness,
+                  hasPacking,
+                  hasDrain,
+                  labsHanded,
+                  imagingHanded,
+                  notes,
+                  orNurseNameAr,
+                ]
+              properties:
+                consciousness: { type: string, maxLength: 120 }
+                hasPacking: { type: boolean }
+                hasDrain: { type: boolean }
+                labsHanded: { type: boolean }
+                imagingHanded: { type: boolean }
+                notes: { type: [string, 'null'], maxLength: 500 }
+                orNurseNameAr: { type: string }
         id:
           type: string
         patientId:
@@ -5999,6 +6029,10 @@ components:
         - rr
         - painScore
       properties:
+        painIntervention:
+          type: [string, 'null']
+          maxLength: 300
+          description: PROVISIONAL (Malak's prototype) action taken for pain at this assessment. Read-only in Phase 1.
         activity:
           type: integer
           minimum: 0
@@ -6384,6 +6418,10 @@ components:
         - recordedByNameEn
         - recordedAt
       properties:
+        indicationNotes:
+          type: [string, 'null']
+          maxLength: 500
+          description: PROVISIONAL (Malak's prototype) diagnosis or indication notes for the delivery. Read-only in Phase 1.
         deliveredAt:
           type: string
           format: date-time

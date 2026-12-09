@@ -36,6 +36,7 @@ type DeliveryMode = Schemas['DeliveryCreate']['mode'];
 type Presentation = Schemas['DeliveryCreate']['presentation'];
 type LaborOnset = Schemas['DeliveryCreate']['laborOnset'];
 
+const RESUS = ['tactile', 'ambu', 'intubation'] as const;
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : NaN);
 
 function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
@@ -556,6 +557,17 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                       {t('clinical.obstetrics.robsonGroup', { group: d.robsonGroup })}
                     </Badge>
                   </p>
+                  <p className="text-sm text-slate-600">
+                    {t('clinical.obstetrics.presentation')}:{' '}
+                    {t(`clinical.obstetrics.presentations.${d.presentation}`)} ·{' '}
+                    {t('clinical.obstetrics.laborOnset')}:{' '}
+                    {t(`clinical.obstetrics.onsets.${d.laborOnset}`)} · {d.recordedByNameAr}
+                  </p>
+                  {d.indicationNotes ? (
+                    <p className="text-sm" data-testid="delivery-indication">
+                      {t('clinical.obstetrics.indicationNotes')}: {d.indicationNotes}
+                    </p>
+                  ) : null}
                   <ul className="mt-2 space-y-1">
                     {d.newborns.map((n, i) => (
                       <li key={n.id} className="flex flex-wrap items-center gap-x-2">
@@ -567,7 +579,22 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                             {n.apgar1}/{n.apgar5}
                             {n.apgar10 !== null ? `/${n.apgar10}` : ''}
                           </span>
-                          {n.anomalies ? ` · ${n.anomalies}` : ''}
+                          {n.anomalies
+                            ? ` · ${t('clinical.obstetrics.anomalies')}: ${n.anomalies}`
+                            : ''}
+                          {RESUS.some((k) => n.resuscitation[k])
+                            ? ` · ${t('clinical.obstetrics.resuscitation')}: ${RESUS.filter(
+                                (k) => n.resuscitation[k],
+                              )
+                                .map((k) => t(`clinical.obstetrics.resus.${k}`))
+                                .join('، ')}`
+                            : ''}
+                          {n.pediatricianNameAr
+                            ? ` · ${t('clinical.obstetrics.pediatrician')}: ${n.pediatricianNameAr}`
+                            : ''}
+                          {n.footprintFileName
+                            ? ` · ${t('clinical.obstetrics.footprintCaptured')}`
+                            : ''}
                         </span>
                         <RegisterNewbornButton
                           deliveryId={d.id}

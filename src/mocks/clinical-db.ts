@@ -3,6 +3,7 @@ import { robsonGroup } from '@/lib/clinical/robson';
 import { addDays } from '@/lib/dates/format';
 import { admit, encounterForAdmission, type AtdDb } from './atd-db';
 import { cairoLocalToUtcIso, mockClock } from './clock';
+import { seedPrototypeClinical } from './demo-clinical-seed';
 
 type S = Schemas;
 
@@ -157,11 +158,13 @@ export function seedClinical(input: {
         reaction: 'طفح جلدي',
         severity: 'severe',
         status: 'active',
-        recordedAt: alaa.startedAt,
-        recordedByNameAr: NURSE.nameAr,
-        recordedByNameEn: NURSE.nameEn,
+        // Recorded with the structured history at 07:05 (INITIAL_HISTORIES).
+        recordedAt: cairoLocalToUtcIso(today, '07:05'),
+        recordedByNameAr: 'م/ إيمان محمود',
+        recordedByNameEn: 'Nurse Eman',
         rowVersion: 1,
       });
+    seedPrototypeClinical(clinical, (prefix) => nextId(clinical, prefix));
     return clinical;
   }
   const [enc1, enc2] = clinical.encounters;

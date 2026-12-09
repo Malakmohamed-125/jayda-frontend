@@ -263,6 +263,8 @@ export const clinical = {
     record: 'تسجيل',
   },
   obstetrics: {
+    footprintCaptured: 'تم أخذ بصمة القدم',
+    indicationNotes: 'التشخيص والملاحظات',
     pregnancy: 'الحمل',
     newPregnancy: 'تسجيل حمل',
     savePregnancy: 'حفظ الحمل',
@@ -406,6 +408,17 @@ export const clinical = {
       'أُرسل طلب الإخلاء المالي للحسابات. خروج المريض يُسجَّل من شاشة الدخول بعد الإخلاء المالي.',
   },
   surgery: {
+    sterilityLot: 'رقم دفعة مؤشر التعقيم',
+    handover: {
+      title: 'التسليم من العمليات إلى الإفاقة',
+      consciousness: 'الوعي',
+      hasPacking: 'يوجد حشو (Packing)',
+      hasDrain: 'يوجد درنقة',
+      labsHanded: 'تم تسليم التحاليل',
+      imagingHanded: 'تم تسليم الأشعة',
+      orNurse: 'ممرضة العمليات',
+      notes: 'ملاحظات',
+    },
     boardTitle: 'غرف العمليات',
     boardDescription: 'العمليات المسجلة يدوياً لكل غرفة',
     date: 'اليوم',
@@ -502,6 +515,7 @@ export const clinical = {
     signedOffBy: 'عدّته {{counted}} وراجعته {{verified}} في {{at}}',
   },
   pacu: {
+    painIntervention: 'إجراء الألم',
     items: {
       activity: 'النشاط',
       respiration: 'التنفس',

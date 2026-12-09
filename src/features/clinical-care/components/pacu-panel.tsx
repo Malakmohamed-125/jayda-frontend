@@ -143,6 +143,9 @@ export function PacuPanel({
               <Th>{t('clinical.pacu.bp')}</Th>
               <Th>{t('clinical.vitals.measures.spo2')}</Th>
               <Th>{t('clinical.pacu.pain')}</Th>
+              {rows.some((r) => r.painIntervention) ? (
+                <Th>{t('clinical.pacu.painIntervention')}</Th>
+              ) : null}
             </Tr>
           </THead>
           <TBody>
@@ -157,6 +160,7 @@ export function PacuPanel({
                 <Td dir="ltr">{r.bpSys !== null ? `${r.bpSys}/${r.bpDia ?? '—'}` : '—'}</Td>
                 <Td>{r.spo2 ?? '—'}</Td>
                 <Td>{r.painScore ?? '—'}</Td>
+                {rows.some((x) => x.painIntervention) ? <Td>{r.painIntervention ?? '—'}</Td> : null}
               </Tr>
             ))}
           </TBody>

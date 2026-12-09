@@ -2582,6 +2582,18 @@ export interface components {
       outOrAt: string | null;
     };
     SurgicalCase: {
+      /** @description PROVISIONAL (10 Dec, Malak's prototype): lot number of the steam sterility indicator used for the case. Read-only in Phase 1; how it is captured is an open decision. */
+      sterilityIndicatorLot?: string | null;
+      /** @description PROVISIONAL (10 Dec, Malak's prototype): OR nurse's handover to recovery. Read-only in Phase 1; the capture screen is an open decision. */
+      pacuHandover?: null | {
+        consciousness: string;
+        hasPacking: boolean;
+        hasDrain: boolean;
+        labsHanded: boolean;
+        imagingHanded: boolean;
+        notes: string | null;
+        orNurseNameAr: string;
+      };
       id: string;
       patientId: string;
       patientNameAr: string;
@@ -2695,6 +2707,8 @@ export interface components {
       assessedAt: string;
     };
     PacuAssessment: {
+      /** @description PROVISIONAL (Malak's prototype) action taken for pain at this assessment. Read-only in Phase 1. */
+      painIntervention?: string | null;
       activity: number;
       respiration: number;
       circulation: number;
@@ -2798,6 +2812,8 @@ export interface components {
       newborns: components['schemas']['NewbornInput'][];
     };
     Delivery: {
+      /** @description PROVISIONAL (Malak's prototype) diagnosis or indication notes for the delivery. Read-only in Phase 1. */
+      indicationNotes?: string | null;
       /** Format: date-time */
       deliveredAt: string;
       /** @enum {string} */
