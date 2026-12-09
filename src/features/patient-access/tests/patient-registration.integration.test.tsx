@@ -30,6 +30,9 @@ async function fillMinimum(
   await user.type(await screen.findByLabelText(/الاسم بالعربية/), name);
   if (nid) await user.type(screen.getByLabelText(/الرقم القومي/), nid);
   await user.type(screen.getByLabelText(/رقم الموبايل/), phone);
+  // Required since the 6 Dec change (CL-04).
+  await user.type(screen.getByLabelText(/الاسم بالإنجليزية/), 'Salma Adel Hassan');
+  await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'salma@example.test');
 }
 
 const submit = (user: User) => user.click(screen.getByRole('button', { name: 'حفظ في الفهرس' }));
@@ -64,12 +67,12 @@ describe('patient registration (integration)', () => {
   });
 
   it('requires an explicit "different person" confirmation for warning duplicates and records the override', async () => {
-    const existing =
-      db.patients.find((p) => p.status === 'active' && p.nationalId === null) ?? db.patients[1]!;
+    // Same name and phone as an existing patient, but a different national ID: a warning, not a block.
+    const existing = db.patients.find(
+      (p) => p.status === 'active' && p.sex === 'female' && p.nationalId !== NID,
+    )!;
     const { user } = await renderPage();
-    await fillMinimum(user, { name: existing.fullNameAr, nid: '', phone: existing.phone });
-    await user.type(screen.getByLabelText(/تاريخ الميلاد/), '1990-01-01');
-    await user.selectOptions(screen.getByLabelText(/^النوع/), 'female');
+    await fillMinimum(user, { name: existing.fullNameAr, phone: existing.phone });
 
     expect(await screen.findByTestId('duplicate-candidates')).toHaveTextContent(existing.mrn);
     await submit(user);

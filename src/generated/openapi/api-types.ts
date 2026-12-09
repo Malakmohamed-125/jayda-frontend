@@ -1700,6 +1700,9 @@ export interface components {
         | 'too_long'
         | 'out_of_range'
         | 'not_unique'
+        | 'arabic_only'
+        | 'latin_only'
+        | 'same_as_patient'
         | 'mismatch'
         | 'invalid';
       message?: string;
@@ -1780,6 +1783,7 @@ export interface components {
       referralSource?: string | null;
       identifiers?: components['schemas']['PatientIdentifier'][];
     };
+    /** @description PROVISIONAL (change log 6-7 Dec, CL-03, CL-04, CL-09): fullNameEn, nationalId and email are required on create and must not be cleared on update (the fields stay nullable in Patient for migrated legacy records). fullNameAr accepts Arabic letters only and fullNameEn Latin letters only. Violations return 400 VALIDATION_FAILED with field codes required, arabic_only or latin_only. */
     PatientCreate: components['schemas']['PatientFields'] & {
       verificationStatus: components['schemas']['VerificationStatus'];
       /** @description Present when the user confirmed a WARN-level candidate is a different person (audited). */

@@ -5,7 +5,11 @@ import { EGYPT_MOBILE } from './patient.schema';
 /** Related person (spouse, guarantor, guardian, relative). PROVISIONAL rules (A-01, A-11). */
 export const RELATIONS = ['spouse', 'guarantor', 'guardian', 'relative'] as const;
 
-export function createRelatedPersonSchema(today: string) {
+/**
+ * @param patientNationalId the patient's own national ID: a relative or guarantor may not reuse
+ * it (change log 7 Dec, CL-12).
+ */
+export function createRelatedPersonSchema(today: string, patientNationalId?: string | null) {
   return z
     .object({
       relation: z.union([z.enum(RELATIONS), z.literal('')]).refine((v) => v !== '', 'required'),
@@ -20,6 +24,11 @@ export function createRelatedPersonSchema(today: string) {
         const parsed = parseNationalId(values.nationalId, today);
         if (!parsed.ok) {
           ctx.addIssue({ code: 'custom', path: ['nationalId'], message: `nid_${parsed.error}` });
+        } else if (
+          patientNationalId &&
+          normalizeDigits(values.nationalId) === normalizeDigits(patientNationalId)
+        ) {
+          ctx.addIssue({ code: 'custom', path: ['nationalId'], message: 'same_as_patient' });
         }
       }
       if (values.phone !== '' && !EGYPT_MOBILE.test(normalizeDigits(values.phone))) {

@@ -58,6 +58,8 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
         nationality: 'EG',
         phone: '01011112222',
         nationalId: '29504120102248',
+        fullNameEn: 'Salma Adel Hassan',
+        email: 'salma@example.test',
         verificationStatus: 'verified',
         identifiers: [{ system: 'PAPER_FILE', value: 'PF-77' }],
       },
@@ -72,6 +74,8 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
         nationality: 'EG',
         phone: '01011112223',
         nationalId: '29504120102248',
+        fullNameEn: 'Salma Adel Hassan',
+        email: 'salma@example.test',
         verificationStatus: 'verified',
       },
     }); // 409 duplicate
@@ -84,9 +88,23 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
         nationality: 'EG',
         phone: '010',
         nationalId: '29504120102248',
+        fullNameEn: 'Salma Adel Hassan',
+        email: 'salma@example.test',
         verificationStatus: 'verified',
       },
     }); // 400 mismatch
+    await apiClient.POST('/v1/patients', {
+      params: { header: header() },
+      body: {
+        fullNameAr: 'Salma Adel',
+        fullNameEn: 'سلمى',
+        birthDate: '1995-04-12',
+        sex: 'female',
+        nationality: 'EG',
+        phone: '01011112224',
+        verificationStatus: 'verified',
+      },
+    }); // 400 arabic_only, latin_only, required national ID and e-mail (CL-03, CL-04, CL-09)
     const patientId = created.data!.id;
     const got = await apiClient.GET('/v1/patients/{patientId}', {
       params: { path: { patientId } },

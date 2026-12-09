@@ -9,6 +9,8 @@ const KEYS = new Set<string>([
   'out_of_range',
   'name_two_parts',
   'latin_only',
+  'arabic_only',
+  'same_as_patient',
   'invalid_email',
   'invalid_phone',
   'future_date',

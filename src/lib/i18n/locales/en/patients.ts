@@ -15,7 +15,8 @@ export const patients: LocaleShape<typeof ar> = {
       identifiers: 'Legacy / additional identifiers',
     },
     derived: 'From national ID: {{birthDate}} · {{age}} yrs · {{sex}} · {{governorate}}',
-    noNidHint: 'No national ID? Add a passport or other identifier in the identifiers section.',
+    noNidHint:
+      'Enter the 14-digit national ID: birth date, sex and governorate are filled in from it.',
     addIdentifier: 'Add identifier',
     removeIdentifier: 'Remove identifier {{index}}',
     confirmed: {
@@ -266,6 +267,8 @@ export const patients: LocaleShape<typeof ar> = {
     status: 'Status',
   },
   validation: {
+    arabic_only: 'Use Arabic letters only',
+    same_as_patient: "This is the patient's own national ID; enter the relative's",
     required: 'This field is required',
     too_long: 'Value is too long',
     invalid_format: 'Invalid format',

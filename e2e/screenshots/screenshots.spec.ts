@@ -8,6 +8,8 @@ test.describe('documentation screenshots', () => {
     await page.getByLabel(/الاسم بالعربية/).fill('سلمى عادل حسن');
     await page.getByLabel(/الرقم القومي/).fill('29504120102248');
     await page.getByLabel(/رقم الموبايل/).fill('01011112222');
+    await page.getByLabel(/الاسم بالإنجليزية/).fill('Hend Mostafa Kamel');
+    await page.getByLabel(/البريد الإلكتروني/).fill('hend@example.test');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
       path: 'docs/screenshots/patient-registration-ar.png',

@@ -3365,6 +3365,9 @@ components:
               too_long,
               out_of_range,
               not_unique,
+              arabic_only,
+              latin_only,
+              same_as_patient,
               mismatch,
               invalid,
             ]
@@ -3488,6 +3491,12 @@ components:
           maxItems: 10
           items: { $ref: '#/components/schemas/PatientIdentifier' }
     PatientCreate:
+      description: >-
+        PROVISIONAL (change log 6-7 Dec, CL-03, CL-04, CL-09): fullNameEn, nationalId and email
+        are required on create and must not be cleared on update (the fields stay nullable in
+        Patient for migrated legacy records). fullNameAr accepts Arabic letters only and
+        fullNameEn Latin letters only. Violations return 400 VALIDATION_FAILED with field codes
+        required, arabic_only or latin_only.
       allOf:
         - $ref: '#/components/schemas/PatientFields'
         - type: object

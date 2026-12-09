@@ -99,7 +99,6 @@ export function buildPatientFixtures(count = 60): Schemas['Patient'][] {
     const year = random.int(1975, 2004);
     const birthDate = `${String(year)}-${String(random.int(1, 12)).padStart(2, '0')}-${String(random.int(1, 28)).padStart(2, '0')}`;
     const gov = random.pick(governorates);
-    const hasNid = i % 10 !== 9; // some records without NID (e.g. foreigners)
     const nameAr = `${sex === 'female' ? femaleFirst[idx] : maleFirst[idx]} ${maleFirst[f2]} ${family[f1]}`;
     const nameEn = `${sex === 'female' ? femaleFirstEn[idx] : maleFirstEn[idx]} ${maleFirstEn[f2]} ${familyEn[f1]}`;
     const phone = `01${String(random.pick([0, 1, 2, 5]))}${String(random.int(10000000, 99999999))}`;
@@ -109,18 +108,19 @@ export function buildPatientFixtures(count = 60): Schemas['Patient'][] {
       mrn: `J-${String(100001 + i)}`,
       fullNameAr: nameAr,
       fullNameEn: nameEn,
-      nationalId: hasNid ? nationalId(birthDate, sex, gov, 100 + i, random.int(0, 9)) : null,
+      // Every synthetic patient has a national ID and e-mail (CL-09, CL-04).
+      nationalId: nationalId(birthDate, sex, gov, 100 + i, random.int(0, 9)),
       birthDate,
       sex,
-      nationality: hasNid ? 'EG' : 'SD',
+      nationality: 'EG',
       religion: null,
       maritalStatus: sex === 'female' ? 'married' : random.pick(['single', 'married'] as const),
       bloodGroup: random.pick(['O+', 'A+', 'B+', 'AB+', 'O-', 'A-'] as const),
       phone,
       whatsapp: i % 2 === 0 ? phone : null,
-      email: null,
+      email: `patient${String(i + 1)}@example.test`,
       address: null,
-      governorate: hasNid ? gov : null,
+      governorate: gov,
       occupation: null,
       referralSource: null,
       identifiers: i % 3 === 0 ? [{ system: 'BLUESOFT_CARD', value: String(49000 + i) }] : [],
