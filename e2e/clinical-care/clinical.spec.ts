@@ -21,7 +21,7 @@ function navLink(page: Page, name: string) {
 }
 
 async function openFirstStay(page: Page) {
-  await navLink(page, 'الأقسام الداخلية').click();
+  await navLink(page, 'نظرة طبية عامة').click();
   // The seeded stay in room 201 has the Penicillin allergy, notes and medication orders.
   await page
     .getByTestId('ward-table')
@@ -112,7 +112,7 @@ test.describe('Clinical care @tablet', () => {
 
   test('pre-operative checklist is signed on the canvas and locked', async ({ page }) => {
     await signIn(page, 'nurse1');
-    await navLink(page, 'غرف العمليات').click();
+    await navLink(page, 'العمليات الجراحية').click();
     await page.getByTestId('or-room-1').getByTestId('case-card').first().click();
     await expectNoAxeViolations(page);
     await page.getByRole('tab', { name: 'الإقرارات والتخدير' }).click();
@@ -150,7 +150,7 @@ test.describe('Clinical care @tablet', () => {
 
   test('results worklist: a doctor acknowledges a critical result', async ({ page }) => {
     await signIn(page, 'doctor1');
-    await navLink(page, 'التحاليل والنتائج').click();
+    await navLink(page, 'النتائج').click();
     await page.getByLabel('العرض').selectOption('critical');
     await expectNoAxeViolations(page);
     await page.getByTestId('acknowledge-critical').first().click();

@@ -63,18 +63,61 @@ describe('Today page', () => {
   });
 });
 
-describe('work-area navigation', () => {
-  it('groups pages in journey order and hides groups the user cannot use', async () => {
+describe('sidebar by module (agreed 9 Dec)', () => {
+  it('shows Module 1 then Module 2 then Documents, and hides what the user cannot use', async () => {
     await renderTodayAs('reception1');
     const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
-    const text = nav.textContent;
-    const order = ['اليوم', 'المرضى', 'مكتب الاستقبال والعيادات'].map((label) =>
-      text.indexOf(label),
+    expect(
+      within(nav).getByRole('region', { name: 'الوحدة 1 · الاستقبال والإدارة' }),
+    ).toBeVisible();
+    // Reception has no clinical access: Module 2 is hidden, not shown empty.
+    expect(within(nav).queryByRole('region', { name: 'الوحدة 2 · الرعاية الطبية' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'تسجيل مريض' })).toHaveAttribute(
+      'href',
+      '/patients/new',
     );
+    expect(nav).not.toHaveTextContent('أحداث التكامل');
+  });
+
+  it('the all-access demo account sees every module in journey order', async () => {
+    await renderTodayAs('demo');
+    const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
+    const text = nav.textContent;
+    const order = [
+      'الوحدة 1 · الاستقبال والإدارة',
+      'الوحدة 2 · الرعاية الطبية',
+      'المستندات',
+      'أحداث التكامل',
+    ].map((label) => text.indexOf(label));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // Registration is reached by searching first, not from the menu.
-    expect(within(nav).queryByRole('link', { name: 'تسجيل مريض جديد' })).not.toBeInTheDocument();
-    expect(nav).not.toHaveTextContent('الإدارة');
+    for (const name of [
+      'العلامات الحيوية',
+      'إعطاء الأدوية',
+      'العمليات الجراحية',
+      'ملف الدخول (للطباعة)',
+    ]) {
+      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('a chart item opens the patient list, then the chosen patient on that part', async () => {
+    const { user, router } = await renderTodayAs('demo');
+    const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
+    await user.click(within(nav).getByRole('link', { name: 'العلامات الحيوية' }));
+    expect(await screen.findByTestId('pick-patient-notice')).toHaveTextContent(
+      'اختر المريض لفتح: العلامات الحيوية',
+    );
+    expect(within(nav).getByRole('link', { name: 'العلامات الحيوية' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'نظرة طبية عامة' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    const table = await screen.findByTestId('ward-table');
+    await user.click(within(table).getAllByRole('link')[0]!);
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=vitals'));
+    expect(await screen.findByTestId('vitals-form')).toBeInTheDocument();
   });
 });

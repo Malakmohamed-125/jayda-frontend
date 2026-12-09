@@ -30,7 +30,7 @@ test.describe('Admissions and beds @tablet', () => {
 
   test('admit into a bed, print the packet, move bed and clean the old one', async ({ page }) => {
     await signIn(page, 'admission1');
-    await navLink(page, 'الدخول').click();
+    await navLink(page, 'الدخول والتحويل').click();
     await expect(page.getByTestId('admissions-table')).toContainText('غرفة 201');
     await expectNoAxeViolations(page);
 
@@ -61,7 +61,7 @@ test.describe('Admissions and beds @tablet', () => {
     await dialog.getByTestId('confirm-transfer').click();
     await expect(page.getByTestId('bed-history').getByRole('row')).toHaveCount(3);
 
-    await navLink(page, 'لوحة الأسرّة').click();
+    await navLink(page, 'الغرف ولوحة الأسرّة').click();
     const oldBed = page.getByTestId('bed-401-A');
     await expect(oldBed).toContainText('تنظيف');
     await expect(page.getByTestId('bed-401-B')).toContainText('مشغول');
@@ -82,7 +82,7 @@ test.describe('Admissions and beds @tablet', () => {
 
   test('reception links a couple from the patient profile', async ({ page }) => {
     await signIn(page, 'reception1');
-    await navLink(page, 'بحث المرضى').click();
+    await navLink(page, 'فهرس المرضى').click();
     await page.getByLabel('بحث عن مريض', { exact: true }).fill('J-100002');
     await page
       .getByRole('link', { name: /سارة محمد حسين/ })

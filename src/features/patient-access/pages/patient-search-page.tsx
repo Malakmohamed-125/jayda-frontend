@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Can } from '@/lib/auth/can';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
+import { InlineAlert } from '@/components/feedback/inline-alert';
 import { PageHeader } from '@/components/feedback/page-header';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Button } from '@/components/ui/button';
@@ -54,9 +55,20 @@ function useSearchState() {
   return [state, update] as const;
 }
 
+/** Profile tabs the sidebar can preselect (?tab=…), with the sidebar label that names them. */
+const PROFILE_SECTIONS = {
+  related: 'common.nav.items.related',
+  visits: 'common.nav.items.visits',
+} as const;
+type ProfileSection = keyof typeof PROFILE_SECTIONS;
+
 export function PatientSearchPage() {
   const { t, i18n } = useTranslation();
   const [state, update] = useSearchState();
+  const [urlParams] = useSearchParams();
+  const requestedTab = urlParams.get('tab');
+  const section: ProfileSection | null =
+    requestedTab && requestedTab in PROFILE_SECTIONS ? (requestedTab as ProfileSection) : null;
   const [text, setText] = useState(state.q ?? '');
   const ids = { q: useId(), status: useId(), sex: useId(), sort: useId() };
   const typingTimer = useRef<number | undefined>(undefined);
@@ -92,6 +104,14 @@ export function PatientSearchPage() {
           </Can>
         }
       />
+      {section ? (
+        <div className="mb-4" data-testid="pick-patient-notice">
+          <InlineAlert
+            tone="info"
+            title={t('common.nav.pickPatient', { section: t(PROFILE_SECTIONS[section]) })}
+          />
+        </div>
+      ) : null}
       <Card className="mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
           <Label htmlFor={ids.q}>{t('patients.search.label')}</Label>
@@ -215,7 +235,7 @@ export function PatientSearchPage() {
                     </Td>
                     <Td>
                       <Link
-                        to={`/patients/${p.id}`}
+                        to={`/patients/${p.id}${section ? `?tab=${section}` : ''}`}
                         className="font-semibold text-teal-800 hover:underline"
                       >
                         {patientDisplayName(p, i18n.language)}

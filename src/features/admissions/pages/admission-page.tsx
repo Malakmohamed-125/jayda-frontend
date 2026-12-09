@@ -1,7 +1,7 @@
 import { ArrowLeftRight, BedDouble, LogOut, Printer, Stethoscope, UserPlus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
@@ -43,6 +43,13 @@ export function AdmissionPage() {
     run: (v: { id: string; rowVersion: number }, key) =>
       endCompanion(admissionId, v.id, v.rowVersion, key),
   });
+  const { hash } = useLocation();
+  const loaded = query.isSuccess;
+  // Opened from Documents › Admission packet: bring the packet card into view.
+  useEffect(() => {
+    if (loaded && hash === '#packet')
+      document.getElementById('packet')?.scrollIntoView({ block: 'start' });
+  }, [loaded, hash]);
   if (query.isPending) return <Skeleton className="h-64" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const a = query.data;
@@ -315,7 +322,7 @@ export function AdmissionPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="packet">
           <CardHeader>
             <CardTitle>{t('admissions.detail.packet')}</CardTitle>
           </CardHeader>

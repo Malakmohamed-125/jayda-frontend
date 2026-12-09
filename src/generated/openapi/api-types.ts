@@ -1723,7 +1723,8 @@ export interface components {
       | 'anesthetist'
       | 'lab_tech'
       | 'admission_clerk'
-      | 'billing';
+      | 'billing'
+      | 'demo_all';
     Session: {
       user: {
         id: string;

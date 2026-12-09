@@ -2,7 +2,7 @@ import { LogOut, Menu, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { OfflineIndicator } from '@/components/layout/offline-indicator';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
@@ -15,7 +15,7 @@ import { useOfflineDrafts, useOfflineSync } from '@/lib/offline/offline-store';
 import { cn } from '@/lib/utils/cn';
 import { registerClinicalDraftSenders } from '@/features/clinical-care/public';
 import { RouteErrorBoundary } from '../error-boundaries/route-error-boundary';
-import { NAV_GROUPS } from './nav-items';
+import { isNavItemActive, NAV_MODULES } from './nav-items';
 
 registerClinicalDraftSenders();
 
@@ -41,12 +41,17 @@ export function AppShell() {
 
   const displayName =
     i18n.language === 'ar' ? session.user.displayNameAr : session.user.displayNameEn;
-  const groups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter(
-      (item) => !item.permission || hasPermission(session, item.permission),
-    ),
-  })).filter((group) => group.items.length > 0);
+  const modules = NAV_MODULES.map((module) => ({
+    ...module,
+    groups: module.groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => !item.permission || hasPermission(session, item.permission),
+        ),
+      }))
+      .filter((group) => group.items.length > 0),
+  })).filter((module) => module.groups.length > 0);
 
   return (
     <div className="flex min-h-[calc(100vh-2rem)]">
@@ -91,34 +96,42 @@ export function AppShell() {
           </Button>
         </div>
         <nav aria-label={t('common.nav.main')} className="flex-1 overflow-y-auto p-3">
-          {groups.map((group, index) => (
-            <div key={group.labelKey ?? index} className="mb-4">
-              {group.labelKey ? (
-                <p className="mb-1 px-2 text-[11px] font-semibold text-slate-500">
-                  {t(group.labelKey)}
-                </p>
-              ) : null}
-              <ul className="space-y-1">
-                {group.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      end={item.end ?? false}
-                      onClick={() => setMenuOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'min-h-touch flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100',
-                          isActive && 'bg-primary-soft font-semibold text-teal-800',
-                        )
-                      }
-                    >
-                      <item.icon className="size-4.5 shrink-0" aria-hidden="true" />
-                      {t(item.labelKey)}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {modules.map((module) => (
+            <section key={module.labelKey} className="mb-5" aria-label={t(module.labelKey)}>
+              <h2 className="mb-2 border-b border-slate-200 px-2 pb-1 text-xs font-bold text-teal-800">
+                {t(module.labelKey)}
+              </h2>
+              {module.groups.map((group, index) => (
+                <div key={group.labelKey ?? index} className="mb-3">
+                  {group.labelKey ? (
+                    <p className="mb-1 px-2 text-[11px] font-semibold text-slate-500">
+                      {t(group.labelKey)}
+                    </p>
+                  ) : null}
+                  <ul className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const active = isNavItemActive(item, location.pathname, location.search);
+                      return (
+                        <li key={item.to}>
+                          <Link
+                            to={item.to}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => setMenuOpen(false)}
+                            className={cn(
+                              'min-h-touch flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100',
+                              active && 'bg-primary-soft font-semibold text-teal-800',
+                            )}
+                          >
+                            <item.icon className="size-4.5 shrink-0" aria-hidden="true" />
+                            {t(item.labelKey)}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </section>
           ))}
         </nav>
         <div className="border-t border-slate-200 p-3 text-xs text-slate-500">

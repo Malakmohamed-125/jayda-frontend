@@ -58,7 +58,7 @@ test.describe('Patient journey @tablet', () => {
 
     // Doctor: call, start, see context, finish.
     await page.locator('input[autocomplete="username"]').fill('doctor1');
-    await page.getByRole('button', { name: 'دخول' }).click();
+    await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(page.getByTestId('sign-out')).toBeVisible();
     await page.getByRole('link', { name: 'قائمتي اليوم' }).click();
     const mine = page
