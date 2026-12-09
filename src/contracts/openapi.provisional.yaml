@@ -7376,6 +7376,9 @@ components:
         contractClientId: { type: string }
         contractClientNameAr: { type: string }
         contractClientNameEn: { type: string }
+        payerName:
+          type: [string, 'null']
+          description: Insurance or contract company name typed at admission (null for self-pay).
         priceTierId: { type: string }
         priceTierNameAr: { type: string }
         priceTierNameEn: { type: string }
@@ -7434,6 +7437,13 @@ components:
         expectedDischargeDate: { type: string, format: date }
         contractClientId: { type: string }
         priceTierId: { type: string }
+        payerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: >-
+            PROVISIONAL (9 Dec, Malak): name of the insurance or contract company, typed by the
+            admission office. Required when the chosen contract client is not self-pay; the
+            server answers 400 payerName / required otherwise. Ignored for self-pay.
         episode:
           oneOf:
             - $ref: '#/components/schemas/EpisodeRef'

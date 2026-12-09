@@ -3183,6 +3183,8 @@ export interface components {
       contractClientId: string;
       contractClientNameAr: string;
       contractClientNameEn: string;
+      /** @description Insurance or contract company name typed at admission (null for self-pay). */
+      payerName?: string | null;
       priceTierId: string;
       priceTierNameAr: string;
       priceTierNameEn: string;
@@ -3215,6 +3217,8 @@ export interface components {
       expectedDischargeDate: string;
       contractClientId: string;
       priceTierId: string;
+      /** @description PROVISIONAL (9 Dec, Malak): name of the insurance or contract company, typed by the admission office. Required when the chosen contract client is not self-pay; the server answers 400 payerName / required otherwise. Ignored for self-pay. */
+      payerName?: string | null;
       episode: components['schemas']['EpisodeRef'] | null;
       bedId: string;
       companions: components['schemas']['CompanionInput'][];

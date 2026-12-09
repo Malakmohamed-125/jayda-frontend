@@ -29,15 +29,15 @@ export const contractClients: S['ContractClient'][] = [
   {
     id: 'cc-ins-a',
     code: 'INS-A',
-    nameAr: 'شركة تأمين أ (تجريبي)',
-    nameEn: 'Insurer A (demo)',
+    nameAr: 'شركة تأمين',
+    nameEn: 'Insurance company',
     kind: 'insurer',
   },
   {
     id: 'cc-co-b',
     code: 'CO-B',
-    nameAr: 'شركة تعاقد ب (تجريبي)',
-    nameEn: 'Contract company B (demo)',
+    nameAr: 'شركة تعاقد',
+    nameEn: 'Contract company',
     kind: 'company',
   },
 ];
@@ -273,6 +273,8 @@ export function admit(input: {
   expectedDischargeDate: string;
   contractClientId: string;
   priceTierId: string;
+  /** Insurance or contract company name, typed at admission (null for self-pay). */
+  payerName?: string | null;
   episode: S['EpisodeRef'] | null;
   companions: S['CompanionInput'][];
   guardianOverrideReason: string | null;
@@ -332,6 +334,7 @@ export function admit(input: {
     contractClientId: client.id,
     contractClientNameAr: client.nameAr,
     contractClientNameEn: client.nameEn,
+    payerName: client.kind === 'self_pay' ? null : (input.payerName ?? null),
     priceTierId: tier.id,
     priceTierNameAr: tier.nameAr,
     priceTierNameEn: tier.nameEn,
@@ -380,6 +383,7 @@ export function admit(input: {
       bedId: bed.id,
       admissionType: input.admissionType,
       contractClientId: client.id,
+      payerName: client.kind === 'self_pay' ? null : (input.payerName ?? null),
       priceTierId: tier.id,
     },
   });

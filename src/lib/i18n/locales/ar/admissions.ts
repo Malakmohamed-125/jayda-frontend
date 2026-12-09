@@ -41,6 +41,7 @@ export const admissions = {
     expectedDischarge: 'تاريخ الخروج المتوقع',
     dayCaseHint: 'دخول اليوم الواحد يخرج في نفس اليوم.',
     contractClient: 'جهة التعاقد',
+    payerName: 'اسم الشركة',
     priceTier: 'فئة الأسعار',
     billingHint: 'القوائم مملوكة للحسابات وتعرض هنا للقراءة فقط.',
     episode: 'ربط بحمل',

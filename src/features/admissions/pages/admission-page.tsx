@@ -159,6 +159,7 @@ export function AdmissionPage() {
               </Row>
               <Row label={t('admissions.form.contractClient')}>
                 {bi(a.contractClientNameAr, a.contractClientNameEn, lang)}
+                {a.payerName ? ` · ${a.payerName}` : ''}
               </Row>
               <Row label={t('admissions.form.priceTier')}>
                 {bi(a.priceTierNameAr, a.priceTierNameEn, lang)}

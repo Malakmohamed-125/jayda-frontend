@@ -1,29 +1,21 @@
 import {
   BedDouble,
-  BookUser,
   CalendarClock,
   CalendarPlus,
   ClipboardList,
-  ClipboardPen,
   FileCheck2,
-  FileText,
   FlaskConical,
   HeartPulse,
-  History,
   Home,
   LayoutGrid,
   ListOrdered,
   LogOut,
   Network,
-  NotebookPen,
-  Pill,
   Printer,
-  Activity,
   Baby,
   Stethoscope,
   UserPlus,
   Users,
-  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { PERMISSIONS, type Permission } from '@/lib/auth/permissions';
@@ -91,8 +83,10 @@ const chart = (tab: string) => `/clinical/ward?tab=${tab}`;
 
 /**
  * Sidebar by module, in the order of the patient's journey (UX-04, layout agreed 9 Dec).
- * Items for one part of a patient's chart open the patient list with that part preselected:
- * choosing the patient lands directly on it. Items, groups and modules the user may not open
+ * The chart's everyday parts (summary, history, notes, vitals, medications, orders) are opened
+ * from the clinical overview's patient list, not the sidebar (Malak, 9 Dec). Obstetrics,
+ * consents and clinical discharge stay here and open the patient list with that part
+ * preselected: choosing the patient lands directly on it. Items, groups and modules the user may not open
  * are hidden (presentation only; the server checks every request).
  */
 export const NAV_MODULES: NavModule[] = [
@@ -118,12 +112,6 @@ export const NAV_MODULES: NavModule[] = [
             labelKey: 'common.nav.items.register',
             icon: UserPlus,
             permission: P.patientRegister,
-          },
-          {
-            to: '/patients?tab=related',
-            labelKey: 'common.nav.items.related',
-            icon: UsersRound,
-            permission: P.patientRead,
           },
         ],
       },
@@ -153,12 +141,6 @@ export const NAV_MODULES: NavModule[] = [
       {
         labelKey: 'common.nav.sections.patientJourney',
         items: [
-          {
-            to: '/patients?tab=visits',
-            labelKey: 'common.nav.items.visits',
-            icon: History,
-            permission: P.patientRead,
-          },
           {
             to: '/admissions',
             labelKey: 'common.nav.items.admissions',
@@ -203,49 +185,8 @@ export const NAV_MODULES: NavModule[] = [
         ],
       },
       {
-        labelKey: 'common.nav.sections.patientChart',
-        items: [
-          {
-            to: chart('summary'),
-            labelKey: 'common.nav.items.chart',
-            icon: BookUser,
-            permission: P.clinicalRead,
-          },
-          {
-            to: chart('history'),
-            labelKey: 'common.nav.items.history',
-            icon: ClipboardPen,
-            permission: P.clinicalRead,
-          },
-          {
-            to: chart('notes'),
-            labelKey: 'common.nav.items.notes',
-            icon: NotebookPen,
-            permission: P.clinicalRead,
-          },
-          {
-            to: chart('vitals'),
-            labelKey: 'common.nav.items.vitals',
-            icon: Activity,
-            permission: P.clinicalRead,
-          },
-        ],
-      },
-      {
         labelKey: 'common.nav.sections.treatment',
         items: [
-          {
-            to: chart('medications'),
-            labelKey: 'common.nav.items.medications',
-            icon: Pill,
-            permission: P.clinicalRead,
-          },
-          {
-            to: chart('orders'),
-            labelKey: 'common.nav.items.orders',
-            icon: FileText,
-            permission: P.clinicalRead,
-          },
           {
             to: '/clinical/results',
             labelKey: 'common.nav.items.results',

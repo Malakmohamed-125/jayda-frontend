@@ -51,6 +51,7 @@ export function NewAdmissionPage() {
   const [expected, setExpected] = useState(addDays(today, 2));
   const [clientId, setClient] = useState<string | null>(null);
   const [tierId, setTier] = useState<string | null>(null);
+  const [payerName, setPayerName] = useState('');
   const [episodeId, setEpisode] = useState('');
   const [bedId, setBed] = useState('');
   const [companions, setCompanions] = useState<Companion[]>([]);
@@ -75,6 +76,9 @@ export function NewAdmissionPage() {
   const ref = reference.data;
   const client = clientId ?? ref?.defaultContractClientId ?? '';
   const tier = tierId ?? ref?.defaultPriceTierId ?? '';
+  // Insurance and contract companies are typed by name (9 Dec); self-pay needs no name.
+  const needsPayerName =
+    (ref?.contractClients.find((c) => c.id === client)?.kind ?? 'self_pay') !== 'self_pay';
 
   const submit = () => {
     const next: Record<string, string> = {};
@@ -87,6 +91,7 @@ export function NewAdmissionPage() {
     else if (admissionType === 'day_case' && expected !== today)
       next.expectedDischargeDate = 'out_of_range';
     if (!bedId) next.bedId = 'required';
+    if (needsPayerName && !payerName.trim()) next.payerName = 'required';
     companions.forEach((c, i) => {
       if (c.fullNameAr.trim().length < 2) next[`companions.${String(i)}.fullNameAr`] = 'required';
       if (!PHONE.test(c.phone)) next[`companions.${String(i)}.phone`] = 'invalid_format';
@@ -108,6 +113,7 @@ export function NewAdmissionPage() {
         expectedDischargeDate: expected,
         contractClientId: client,
         priceTierId: tier,
+        payerName: needsPayerName ? payerName.trim() : null,
         episode,
         bedId,
         companions: companions.map((c) => ({
@@ -243,6 +249,21 @@ export function NewAdmissionPage() {
                   ))}
                 </NativeSelect>
               </FormField>
+              {needsPayerName ? (
+                <FormField
+                  label={t('admissions.form.payerName')}
+                  required
+                  error={errorText(errors.payerName)}
+                >
+                  <Input
+                    value={payerName}
+                    maxLength={120}
+                    autoComplete="off"
+                    data-testid="payer-name"
+                    onChange={(e) => setPayerName(e.target.value)}
+                  />
+                </FormField>
+              ) : null}
               <FormField label={t('admissions.form.priceTier')} required>
                 <NativeSelect value={tier} onChange={(e) => setTier(e.target.value)}>
                   {(ref?.priceTiers ?? []).map((p) => (

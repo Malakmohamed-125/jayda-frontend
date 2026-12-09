@@ -114,6 +114,12 @@ export const admissionHandlers = [
         errors.push({ field: 'attendingDoctorId', code: 'invalid' });
       if (body.contractClientId && !ref.contractClients.some((c) => c.id === body.contractClientId))
         errors.push({ field: 'contractClientId', code: 'invalid' });
+      const chosenClient = ref.contractClients.find((c) => c.id === body.contractClientId);
+      const payerName = typeof body.payerName === 'string' ? body.payerName.trim() : '';
+      if (chosenClient && chosenClient.kind !== 'self_pay') {
+        if (!payerName) errors.push({ field: 'payerName', code: 'required' });
+        else if (payerName.length > 120) errors.push({ field: 'payerName', code: 'too_long' });
+      }
       if (body.priceTierId && !ref.priceTiers.some((t) => t.id === body.priceTierId))
         errors.push({ field: 'priceTierId', code: 'invalid' });
       const today = mockClock.today();
@@ -179,6 +185,7 @@ export const admissionHandlers = [
         expectedDischargeDate: body.expectedDischargeDate,
         contractClientId: body.contractClientId,
         priceTierId: body.priceTierId,
+        payerName: payerName || null,
         episode: body.episode
           ? { type: 'pregnancy', id: body.episode.id, label: body.episode.label ?? null }
           : null,

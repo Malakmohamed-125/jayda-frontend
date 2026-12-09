@@ -44,6 +44,7 @@ export const admissions: LocaleShape<typeof ar> = {
     expectedDischarge: 'Expected discharge date',
     dayCaseHint: 'A day case leaves on the same day.',
     contractClient: 'Contract client',
+    payerName: 'Company name',
     priceTier: 'Price tier',
     billingHint: 'These lists belong to billing and are read-only here.',
     episode: 'Link to a pregnancy',

@@ -92,23 +92,38 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const name of [
-      'العلامات الحيوية',
-      'إعطاء الأدوية',
+      'نظرة طبية عامة',
       'العمليات الجراحية',
+      'التوليد',
+      'نماذج الإقرار والموافقة',
+      'الخروج الطبي',
       'ملف الدخول (للطباعة)',
     ]) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
+    }
+    // Opened from the clinical overview's patient list instead of the sidebar (9 Dec).
+    for (const name of [
+      'المرافقون والأزواج',
+      'الزيارات والحلقات العلاجية',
+      'الملف الطبي للمريض',
+      'التاريخ المرضي',
+      'ملاحظات الطبيب والتمريض',
+      'العلامات الحيوية',
+      'إعطاء الأدوية',
+      'طلبات الفحوصات',
+    ]) {
+      expect(within(nav).queryByRole('link', { name })).toBeNull();
     }
   });
 
   it('a chart item opens the patient list, then the chosen patient on that part', async () => {
     const { user, router } = await renderTodayAs('demo');
     const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
-    await user.click(within(nav).getByRole('link', { name: 'العلامات الحيوية' }));
+    await user.click(within(nav).getByRole('link', { name: 'الخروج الطبي' }));
     expect(await screen.findByTestId('pick-patient-notice')).toHaveTextContent(
-      'اختر المريض لفتح: العلامات الحيوية',
+      'اختر المريض لفتح: الخروج الطبي',
     );
-    expect(within(nav).getByRole('link', { name: 'العلامات الحيوية' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'الخروج الطبي' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -117,7 +132,7 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     );
     const table = await screen.findByTestId('ward-table');
     await user.click(within(table).getAllByRole('link')[0]!);
-    await waitFor(() => expect(router.state.location.search).toBe('?tab=vitals'));
-    expect(await screen.findByTestId('vitals-form')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=discharge'));
+    expect(await screen.findByTestId('discharge-summary-form')).toBeInTheDocument();
   });
 });

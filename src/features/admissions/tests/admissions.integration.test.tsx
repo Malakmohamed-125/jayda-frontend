@@ -68,6 +68,39 @@ describe('admission', () => {
     );
   });
 
+  it('asks for the company name when an insurance or contract company pays', async () => {
+    const patient = freePatient('female');
+    const ui = await act(() => renderAt(`/admissions/new?patientId=${patient.id}`, 'admission1'));
+    const form = await screen.findByTestId('admission-form');
+    const client = within(form).getByLabelText(/^جهة التعاقد/);
+    const options = await within(client).findAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual([
+      'نقدي (على حساب المريض)',
+      'شركة تأمين',
+      'شركة تعاقد',
+    ]);
+    // Self-pay needs no name.
+    expect(within(form).queryByLabelText(/^اسم الشركة/)).toBeNull();
+    await ui.user.selectOptions(client, 'cc-ins-a');
+    await ui.user.selectOptions(within(form).getByLabelText(/^الطبيب المعالج/), 'doc-1');
+    await ui.user.type(within(form).getByLabelText(/^سبب الدخول/), 'متابعة حمل');
+    const picker = within(form).getByTestId('bed-picker');
+    await ui.user.click(within(picker).getByRole('radio', { name: /عنبر 203 · 203-A/ }));
+    await ui.user.click(within(form).getByTestId('submit-admission'));
+    const name = within(form).getByLabelText(/^اسم الشركة/);
+    await waitFor(() => expect(name).toHaveAccessibleDescription(/مطلوب/));
+    expect(db.atd.admissions.some((a) => a.patientId === patient.id)).toBe(false);
+
+    await ui.user.type(name, 'مصر للتأمين');
+    await ui.user.click(within(form).getByTestId('submit-admission'));
+    expect(await screen.findByTestId('admission-status')).toHaveTextContent('مقيم');
+    expect(screen.getByText(/شركة تأمين · مصر للتأمين/)).toBeInTheDocument();
+    expect(db.atd.admissions.find((a) => a.patientId === patient.id)).toMatchObject({
+      contractClientId: 'cc-ins-a',
+      payerName: 'مصر للتأمين',
+    });
+  });
+
   it('moves the patient to another bed without rewriting the bed history', async () => {
     const admission = db.atd.admissions[0]!;
     const ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
