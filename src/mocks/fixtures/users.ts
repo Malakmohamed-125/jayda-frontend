@@ -60,6 +60,21 @@ export interface MockUser {
 
 export const mockUsers: MockUser[] = [
   {
+    // One account that can open every screen of Modules 1 and 2, so the whole system can be
+    // walked through without switching users (requested 9 Dec). MOCK ONLY: production keeps
+    // role-based accounts, and this user does not exist outside the mock API.
+    username: 'demo',
+    user: {
+      id: 'u-demo-1',
+      displayNameAr: 'حساب العرض الشامل (تجريبي)',
+      displayNameEn: 'All-access demo (demo)',
+      role: 'demo_all',
+      // Acts as Dr. Osama El-Kady for "My day" and consultations.
+      doctorId: 'doc-1',
+    },
+    permissions: Object.values(P),
+  },
+  {
     username: 'reception1',
     user: {
       id: 'u-rec-1',

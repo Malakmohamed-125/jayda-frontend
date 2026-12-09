@@ -1,6 +1,7 @@
 import { BedDouble } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { InlineAlert } from '@/components/feedback/inline-alert';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { PageHeader } from '@/components/feedback/page-header';
@@ -12,14 +13,44 @@ import { formatDateTime } from '@/lib/dates/format';
 import { useEncounterList } from '../hooks/use-clinical-queries';
 import { patientName } from '../utils/display';
 
-/** Open in-patient and day-case stays (admission itself is DEP; stays are seeded in the mock). */
+/** Chart parts the sidebar can preselect (?tab=…), with the sidebar label that names them. */
+const SECTIONS = {
+  summary: 'common.nav.items.chart',
+  history: 'common.nav.items.history',
+  notes: 'common.nav.items.notes',
+  vitals: 'common.nav.items.vitals',
+  medications: 'common.nav.items.medications',
+  orders: 'common.nav.items.orders',
+  obstetrics: 'common.nav.items.obstetrics',
+  forms: 'common.nav.items.consents',
+  discharge: 'common.nav.items.clinicalDischarge',
+} as const;
+type Section = keyof typeof SECTIONS;
+
+/**
+ * Open in-patient and day-case stays (admission itself is DEP; stays are seeded in the mock).
+ * With ?tab=…, choosing a patient opens that part of their chart directly.
+ */
 export function WardPage() {
   const { t, i18n } = useTranslation();
+  const [params] = useSearchParams();
+  const requested = params.get('tab');
+  const section: Section | null =
+    requested && requested in SECTIONS ? (requested as Section) : null;
+  const target = (id: string) => `/clinical/encounters/${id}${section ? `?tab=${section}` : ''}`;
   const encounters = useEncounterList({ status: 'open' });
   const stays = (encounters.data ?? []).filter((e) => e.encounterType !== 'outpatient');
   return (
     <div className="space-y-4">
       <PageHeader title={t('clinical.ward.title')} description={t('clinical.ward.description')} />
+      {section ? (
+        <div data-testid="pick-patient-notice">
+          <InlineAlert
+            tone="info"
+            title={t('common.nav.pickPatient', { section: t(SECTIONS[section]) })}
+          />
+        </div>
+      ) : null}
       <Card>
         <CardContent className="pt-6">
           {encounters.isPending ? (
@@ -51,7 +82,7 @@ export function WardPage() {
                     <Td>
                       <Link
                         className="font-semibold text-sky-800 underline-offset-2 hover:underline"
-                        to={`/clinical/encounters/${e.id}`}
+                        to={target(e.id)}
                       >
                         {patientName(e, i18n.language)}
                       </Link>{' '}

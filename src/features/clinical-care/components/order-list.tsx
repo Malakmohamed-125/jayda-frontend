@@ -240,7 +240,7 @@ export function OrderList({
                     {patientName(o, i18n.language)} · <span dir="ltr">{o.patientMrn}</span>
                   </span>
                 ) : null}
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-600">
                   {formatDateTime(o.requestedAt, i18n.language)}
                 </span>
                 <span className="ms-auto flex flex-wrap gap-1">

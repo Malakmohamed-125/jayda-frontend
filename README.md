@@ -16,10 +16,11 @@ npm ci
 npm run dev:mock        # http://localhost:5173 with the mock REST API
 ```
 
-Sign in with one of the synthetic demo users below. There is no password.
+Sign in with one of the synthetic demo users below. There is no password. To see every screen of Modules 1 and 2 with one account, use **`demo`** (or the "all-access demo account" button on the sign-in page). It exists only in the mock API; production keeps role-based accounts.
 
 | Username     | Role           | Can do                                                                           |
 | ------------ | -------------- | -------------------------------------------------------------------------------- |
+| `demo`       | All access     | Every screen and action in Modules 1 and 2; acts as Dr. Osama El-Kady for My day |
 | `reception1` | Reception      | Search, register and edit patients; book, reschedule and cancel; check-in; queue |
 | `manager1`   | Clinic manager | Everything reception can do, plus **overbook**                                   |
 | `doctor1`    | Doctor (doc-1) | Read patients; queue moves; **My day**                                           |

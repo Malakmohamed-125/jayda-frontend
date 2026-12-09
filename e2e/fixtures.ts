@@ -21,7 +21,7 @@ export async function signIn(page: Page, username: DemoUser, path = '/') {
   await page.reload();
   await page.getByTestId('mock-mode-banner').waitFor();
   await page.locator('input[autocomplete="username"]').fill(username);
-  await page.getByRole('button', { name: /دخول|Sign in/ }).click();
+  await page.getByRole('button', { name: /^(دخول|Sign in)$/ }).click();
   await expect(page.getByTestId('sign-out')).toBeVisible();
   if (path !== '/') await page.goto(path);
 }

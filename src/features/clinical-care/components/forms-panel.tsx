@@ -151,7 +151,7 @@ export function FormsPanel({ scope, writable }: { scope: Scope; writable: boolea
                       <FileText aria-hidden="true" className="size-4 text-slate-400" />
                       {i18n.language === 'en' ? f.titleEn : f.titleAr}
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="flex items-center gap-2 text-xs text-slate-600">
                       <Badge tone={FORM_TONE[f.status]}>
                         {t(`clinical.forms.status.${f.status}`)}
                       </Badge>

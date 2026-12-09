@@ -3399,6 +3399,7 @@ components:
           lab_tech,
           admission_clerk,
           billing,
+          demo_all,
         ]
     Session:
       type: object

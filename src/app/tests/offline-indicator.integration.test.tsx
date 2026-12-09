@@ -22,7 +22,7 @@ describe('offline indicator', () => {
   it('is hidden when online with nothing unsent', async () => {
     await signInAs('nurse1');
     renderWithApp(null, { path: '/', routes });
-    expect(await screen.findByRole('link', { name: 'اليوم' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'نظرة عامة (اليوم)' })).toBeInTheDocument();
     expect(screen.queryByTestId('offline-indicator')).not.toBeInTheDocument();
   });
 

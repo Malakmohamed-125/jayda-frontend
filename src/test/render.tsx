@@ -10,6 +10,7 @@ import { createQueryClient } from '@/lib/query/query-client';
 import { db } from '@/mocks/db';
 
 export type MockUsername =
+  | 'demo'
   | 'reception1'
   | 'doctor1'
   | 'nurse1'

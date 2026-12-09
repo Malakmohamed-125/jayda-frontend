@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { InlineAlert } from '@/components/feedback/inline-alert';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { PageHeader } from '@/components/feedback/page-header';
@@ -26,7 +27,13 @@ const STATUSES: Schemas['AdmissionStatus'][] = ['admitted', 'discharge_pending',
 export function AdmissionsPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const [status, setStatus] = useState<Schemas['AdmissionStatus'] | ''>('');
+  const [params] = useSearchParams();
+  // The sidebar can preselect a status (?status=discharge_pending) or a document (?open=packet).
+  const [status, setStatus] = useState<Schemas['AdmissionStatus'] | ''>(() => {
+    const requested = params.get('status');
+    return STATUSES.find((s) => s === requested) ?? '';
+  });
+  const openPacket = params.get('open') === 'packet';
   const [q, setQ] = useState('');
   const debounced = useDebouncedValue(q.trim(), 300);
   const list = useAdmissionList({
@@ -49,6 +56,16 @@ export function AdmissionsPage() {
           </Can>
         }
       />
+      {openPacket ? (
+        <div data-testid="pick-admission-notice">
+          <InlineAlert
+            tone="info"
+            title={t('common.nav.pickAdmission', {
+              section: t('common.nav.items.admissionPacket'),
+            })}
+          />
+        </div>
+      ) : null}
       <Card>
         <CardContent className="space-y-3 pt-6">
           <div className="flex flex-wrap gap-2">
@@ -101,7 +118,7 @@ export function AdmissionsPage() {
                     <Td>
                       <Link
                         className="font-semibold text-sky-800 underline-offset-2 hover:underline"
-                        to={`/admissions/${a.id}`}
+                        to={`/admissions/${a.id}${openPacket ? '#packet' : ''}`}
                       >
                         <Ltr>{a.admissionNo}</Ltr>
                       </Link>

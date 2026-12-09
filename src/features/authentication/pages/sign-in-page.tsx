@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { env } from '@/lib/env';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -34,7 +35,7 @@ export function SignInPage() {
 
   if (status === 'authenticated') return <Navigate to={returnTo} replace />;
 
-  const onSubmit = form.handleSubmit(async ({ username }) => {
+  const signIn = async (username: string) => {
     setFailed(false);
     try {
       await authActions.signIn(username);
@@ -42,7 +43,8 @@ export function SignInPage() {
     } catch {
       setFailed(true);
     }
-  });
+  };
+  const onSubmit = form.handleSubmit(({ username }) => signIn(username));
 
   const usernameError = form.formState.errors.username?.message;
 
@@ -86,6 +88,17 @@ export function SignInPage() {
               {t('auth.signIn.submit')}
             </Button>
           </form>
+          {env.mocksEnabled ? (
+            <Button
+              type="button"
+              variant="soft"
+              className="w-full"
+              data-testid="sign-in-demo"
+              onClick={() => void signIn('demo')}
+            >
+              {t('auth.signIn.demoButton')}
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
     </div>

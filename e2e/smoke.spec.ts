@@ -10,6 +10,30 @@ test.describe('Application shell @tablet', () => {
     await expect(page.getByText('تم تسجيل الخروج ومسح البيانات المؤقتة')).toBeVisible();
   });
 
+  test('one demo account opens every module; a chart item lands on that part', async ({ page }) => {
+    await page.goto('/sign-in');
+    await page.evaluate(() => window.__jaydaMock?.reset());
+    await page.reload();
+    await page.getByTestId('sign-in-demo').click();
+    const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+    for (const module of [
+      'الوحدة 1 · الاستقبال والإدارة',
+      'الوحدة 2 · الرعاية الطبية',
+      'المستندات',
+    ]) {
+      await expect(nav.getByRole('region', { name: module })).toBeVisible();
+    }
+    await nav.getByRole('link', { name: 'العلامات الحيوية', exact: true }).click();
+    await expect(page.getByTestId('pick-patient-notice')).toBeVisible();
+    await page.getByTestId('ward-table').getByRole('link').first().click();
+    await expect(page.getByTestId('vitals-form')).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .exclude('#jayda-mock-toolbar')
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${String(v.nodes.length)}`)).toEqual([]);
+  });
+
   test('switches to English (LTR)', async ({ page }) => {
     await signIn(page, 'reception1');
     await page.getByTestId('language-switcher').click();
