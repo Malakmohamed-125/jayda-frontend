@@ -19,6 +19,7 @@ export const patients: LocaleShape<typeof ar> = {
       'Enter the 14-digit national ID: birth date, sex and governorate are filled in from it.',
     addIdentifier: 'Add identifier',
     removeIdentifier: 'Remove identifier {{index}}',
+    passportHint: 'Exactly {{count}} letters or digits',
     confirmed: {
       title: 'Patient registered (confirmed by the demo server)',
       description: 'New medical record number:',
@@ -79,6 +80,19 @@ export const patients: LocaleShape<typeof ar> = {
   },
   sex: { female: 'Female', male: 'Male' },
   maritalStatus: { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed' },
+  identifierPhoto: {
+    take: 'Take photo',
+    choose: 'Choose from photos',
+    remove: 'Remove photo',
+    processing: 'Preparing the photo…',
+    alt: 'Photo of the document for identifier {{index}}',
+    altFor: 'Photo of the {{system}} document',
+    errors: {
+      not_an_image: 'The chosen file is not a picture',
+      too_large: 'The picture is too large (15 MB at most)',
+      unreadable: 'The picture could not be read. Try a JPEG or PNG photo',
+    },
+  },
   identifierSystems: {
     BLUESOFT_CARD: 'Patient card (BlueSoft)',
     PAPER_FILE: 'Paper file number',
@@ -279,6 +293,7 @@ export const patients: LocaleShape<typeof ar> = {
     invalid_phone: 'Invalid mobile number (e.g. 01012345678)',
     future_date: 'Date cannot be in the future',
     duplicate_identifier: 'This identifier is duplicated',
+    passport_length: 'A passport number is exactly 9 letters or digits (no spaces)',
     nid_invalid_length: 'National ID must be 14 digits',
     nid_invalid_characters: 'National ID must contain digits only',
     nid_invalid_century: 'National ID must start with 2 or 3',

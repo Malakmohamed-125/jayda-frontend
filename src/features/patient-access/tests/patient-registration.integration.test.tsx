@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
@@ -93,6 +93,57 @@ describe('patient registration (integration)', () => {
     await submit(user);
     await screen.findByTestId('registered-mrn');
     expect(db.duplicateOverrides.at(-1)?.candidateIds).toContain(existing.id);
+  });
+
+  it('requires a passport number of exactly 9 characters and saves the document photo (CL-05)', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    await user.click(screen.getByLabelText(/تحققت من هوية المريض/));
+    await user.click(screen.getByRole('button', { name: 'إضافة رقم' }));
+    await user.selectOptions(screen.getByLabelText('نوع الرقم'), 'PASSPORT');
+    const value = screen.getByLabelText('الرقم');
+    expect(value).toHaveAttribute('maxLength', '9');
+    expect(value).toHaveAccessibleDescription(/9 حروف أو أرقام بالضبط/);
+
+    await user.type(value, 'A1234567');
+    await submit(user);
+    await waitFor(() =>
+      expect(value).toHaveAccessibleDescription(/رقم جواز السفر 9 حروف أو أرقام بالضبط/),
+    );
+    expect(screen.queryByTestId('registered-mrn')).not.toBeInTheDocument();
+
+    // Both ways in: the camera button and the photo library button open their own file input.
+    expect(screen.getByTestId('identifier-photo-camera-0')).toHaveAttribute(
+      'capture',
+      'environment',
+    );
+    expect(screen.getByRole('button', { name: 'التقاط صورة' })).toBeInTheDocument();
+    const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'passport.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByTestId('identifier-photo-library-0'), photo);
+    expect(await screen.findByAltText('صورة مستند الرقم 1')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^data:image\/png;base64,/),
+    );
+
+    await user.type(value, '8');
+    await submit(user);
+    await screen.findByTestId('registered-mrn');
+    const [saved] = db.patients.at(-1)?.identifiers ?? [];
+    expect(saved).toMatchObject({ system: 'PASSPORT', value: 'A12345678' });
+    expect(saved?.documentImage).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('rejects a file that is not a picture (a picker that ignores accept="image/*")', async () => {
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('button', { name: 'إضافة رقم' }));
+    const text = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByTestId('identifier-photo-library-0'), {
+      target: { files: [text] },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('الملف المختار ليس صورة');
+    expect(screen.queryByAltText('صورة مستند الرقم 1')).not.toBeInTheDocument();
   });
 
   it('maps server validation errors onto the fields and keeps the entered values', async () => {

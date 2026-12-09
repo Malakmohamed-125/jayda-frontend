@@ -30,6 +30,41 @@ test.describe('Patient registration @tablet', () => {
     await expect(page).toHaveURL(/\/patients\/pat-\d+/);
   });
 
+  test('takes a 9-character passport number and a photo of the passport (CL-05, CL-18)', async ({
+    page,
+  }) => {
+    await signIn(page, 'reception1', '/patients/new');
+    await fillMinimum(page);
+    await page.getByLabel(/تحققت من هوية المريض/).check();
+    await page.getByRole('button', { name: 'إضافة رقم' }).click();
+    await page.getByLabel('نوع الرقم').selectOption('PASSPORT');
+    const passport = page.getByLabel('الرقم', { exact: true });
+    // The field stops at 9 characters; fewer is refused on save.
+    await passport.fill('A123456789');
+    await expect(passport).toHaveValue('A12345678');
+    await passport.fill('A1234567');
+    await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();
+    await expect(
+      page.getByText('رقم جواز السفر 9 حروف أو أرقام بالضبط (بدون مسافات)'),
+    ).toBeVisible();
+
+    await expect(page.getByRole('button', { name: 'التقاط صورة' })).toBeVisible();
+    await page.getByTestId('identifier-photo-library-0').setInputFiles({
+      name: 'passport.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(page.getByAltText('صورة مستند الرقم 1')).toBeVisible();
+    await passport.fill('A12345678');
+    await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();
+    await expect(page.getByTestId('registered-mrn')).toBeVisible();
+    await page.getByRole('link', { name: 'فتح ملف المريض' }).click();
+    await expect(page.getByAltText('صورة مستند جواز السفر')).toBeVisible();
+  });
+
   test('shows field errors and prevents submission of invalid data', async ({ page }) => {
     await signIn(page, 'reception1', '/patients/new');
     await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();

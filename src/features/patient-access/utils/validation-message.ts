@@ -15,6 +15,7 @@ const KEYS = new Set<string>([
   'invalid_phone',
   'future_date',
   'duplicate_identifier',
+  'passport_length',
   'nid_invalid_length',
   'nid_invalid_characters',
   'nid_invalid_century',

@@ -97,6 +97,14 @@ function validatePatientFields(
   }
   if (body.birthDate && body.birthDate > mockClock.today())
     errors.push({ field: 'birthDate', code: 'out_of_range' });
+  // CL-05 (provisional): a passport number is exactly 9 letters or digits.
+  (body.identifiers ?? []).forEach((identifier, index) => {
+    if (identifier.system === 'PASSPORT' && !/^[A-Za-z0-9]{9}$/.test(identifier.value.trim()))
+      errors.push({ field: `identifiers.${index}.value`, code: 'invalid_format' });
+    const image = identifier.documentImage;
+    if (image && (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 1_500_000))
+      errors.push({ field: `identifiers.${index}.documentImage`, code: 'invalid' });
+  });
   return errors;
 }
 

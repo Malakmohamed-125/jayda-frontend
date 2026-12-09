@@ -104,7 +104,7 @@ test.describe('Patient journey @tablet', () => {
     await expect(page.getByTestId('clinic-not-eligible')).toContainText('حتى سن 15');
     await page.getByLabel(/^العيادة/).selectOption('cl-andro');
     await expect(page.getByTestId('clinic-not-eligible')).toHaveCount(0);
-    await page.getByLabel(/^الطبيب/).selectOption({ label: 'د. كريم فؤاد' });
+    await page.getByLabel(/^الطبيب/).selectOption({ label: 'د/ كريم فؤاد' });
     await expect(page.getByTestId('slot-picker')).toBeVisible();
   });
 

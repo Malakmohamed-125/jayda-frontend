@@ -22,35 +22,42 @@ export const formTemplates = [
   preopChecklist,
 ] as unknown as Schemas['FormTemplate'][];
 
+/** Staff of Malak's prototype (INITIAL_STAFF). The lab account has no named person there. */
 export const clinicalStaff: Schemas['StaffMember'][] = [
   {
     id: 'u-doc-1',
-    nameAr: 'د. أسامة القاضي',
+    nameAr: 'د/ أسامه القاضي',
     nameEn: 'Dr. Osama El-Kady',
     roles: ['doctor', 'surgeon'],
   },
   {
     id: 'st-doc-2',
-    nameAr: 'د. هبة النجار',
+    nameAr: 'د/ هبة النجار',
     nameEn: 'Dr. Heba El-Naggar',
     roles: ['doctor', 'surgeon'],
   },
   {
-    id: 'u-ane-1',
-    nameAr: 'د. رانيا عبد الله',
-    nameEn: 'Dr. Rania Abdallah',
-    roles: ['anesthetist'],
+    id: 'st-doc-3',
+    nameAr: 'د/ مظهر عطية أحمد عوض',
+    nameEn: 'Dr. Mazhar Attia',
+    roles: ['doctor', 'surgeon'],
   },
+  { id: 'st-doc-12', nameAr: 'د/ كريم فؤاد', nameEn: 'Dr. Karim Fouad', roles: ['doctor'] },
+  { id: 'u-ane-1', nameAr: 'د/ عمرو حلايس', nameEn: 'Dr. Amr Halayes', roles: ['anesthetist'] },
   {
     id: 'st-ped-1',
-    nameAr: 'د. محمد صلاح',
+    nameAr: 'د/ محمد صلاح',
     nameEn: 'Dr. Mohamed Salah',
     roles: ['doctor', 'pediatrician'],
   },
-  { id: 'u-nur-1', nameAr: 'منى سعيد', nameEn: 'Mona Saeed', roles: ['nurse'] },
-  { id: 'st-nur-2', nameAr: 'إيمان مسعود', nameEn: 'Eman Masoud', roles: ['nurse', 'or_nurse'] },
-  { id: 'st-nur-3', nameAr: 'عبير عمار', nameEn: 'Abeer Ammar', roles: ['or_nurse'] },
-  { id: 'u-lab-1', nameAr: 'كريم ناصر', nameEn: 'Karim Nasser', roles: ['lab_tech'] },
+  { id: 'u-nur-1', nameAr: 'م/ إيمان محمود', nameEn: 'Nurse Eman', roles: ['nurse', 'or_nurse'] },
+  {
+    id: 'st-nur-2',
+    nameAr: 'م/ ياسمين محمد',
+    nameEn: 'Nurse Yasmine',
+    roles: ['nurse', 'or_nurse'],
+  },
+  { id: 'u-lab-1', nameAr: 'فني المعمل', nameEn: 'Lab technician', roles: ['lab_tech'] },
 ];
 
 export const clinicalReference: Schemas['ClinicalReference'] = {

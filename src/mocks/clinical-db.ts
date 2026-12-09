@@ -39,10 +39,10 @@ export function nextId(clinical: ClinicalDb, prefix: string): string {
   return `${prefix}-${String(clinical.seq).padStart(5, '0')}`;
 }
 
-const DOC = { nameAr: 'د. أسامة القاضي (تجريبي)', nameEn: 'Dr. Osama El-Kady (demo)' };
-const NURSE = { nameAr: 'منى سعيد (تجريبي)', nameEn: 'Mona Saeed (demo)' };
-const CLERK = { nameAr: 'سامح فاروق (تجريبي)', nameEn: 'Sameh Farouk (demo)' };
-const LAB = { nameAr: 'كريم ناصر (تجريبي)', nameEn: 'Karim Nasser (demo)' };
+const DOC = { nameAr: 'د/ أسامه القاضي', nameEn: 'Dr. Osama El-Kady' };
+const NURSE = { nameAr: 'م/ إيمان محمود (تجريبي)', nameEn: 'Nurse Eman Mahmoud (demo)' };
+const CLERK = { nameAr: 'موظف الدخول (تجريبي)', nameEn: 'Admission clerk (demo)' };
+const LAB = { nameAr: 'فني المعمل (تجريبي)', nameEn: 'Lab technician (demo)' };
 
 /**
  * Seeds SYNTHETIC clinical records on top of three seeded admissions (Module 1), so the ward,
@@ -54,6 +54,17 @@ export function seedClinical(input: {
   visits: S['Visit'][];
   nextVisitNo: () => number;
   atd: AtdDb;
+  /**
+   * The demo dataset's stays (Malak's prototype). When given, only these admissions and the
+   * records the prototype itself has are seeded; the synthetic example records are not.
+   */
+  demoStays?: {
+    patient: S['Patient'];
+    bedId: string;
+    since: string;
+    reason: string;
+    doctorId: string;
+  }[];
 }): ClinicalDb {
   const clinical: ClinicalDb = {
     encounters: [],
@@ -79,7 +90,13 @@ export function seedClinical(input: {
   const yesterday = addDays(today, -1);
   const at = (date: string, time: string) => cairoLocalToUtcIso(date, time);
   const women = input.patients.filter((p) => p.sex === 'female' && p.status === 'active');
-  const stays = [
+  const stays: {
+    patient: S['Patient'] | undefined;
+    bedId: string;
+    since: string;
+    reason: string;
+    doctorId?: string;
+  }[] = input.demoStays ?? [
     {
       patient: women[0],
       bedId: 'bed-201',
@@ -94,7 +111,7 @@ export function seedClinical(input: {
     },
     { patient: women[6], bedId: 'bed-301', since: at(today, '07:15'), reason: 'منظار رحمي' },
   ];
-  stays.forEach(({ patient, bedId, since, reason }) => {
+  stays.forEach(({ patient, bedId, since, reason, doctorId = 'doc-1' }) => {
     const bed = input.atd.beds.find((b) => b.id === bedId);
     if (!patient || !bed) return;
     const admission = admit({
@@ -104,11 +121,11 @@ export function seedClinical(input: {
       patient,
       bed,
       admissionType: 'inpatient',
-      doctorId: 'doc-1',
+      doctorId,
       reason,
       expectedDischargeDate: addDays(today, 2),
       contractClientId: 'cc-self',
-      priceTierId: bedId === 'bed-301' ? 'pt-prem' : 'pt-std',
+      priceTierId: bedId.startsWith('bed-30') ? 'pt-prem' : 'pt-std',
       episode: null,
       companions: [],
       guardianOverrideReason: null,
@@ -119,6 +136,24 @@ export function seedClinical(input: {
     admission.encounterId = encounter.id;
     clinical.encounters.push(encounter);
   });
+  if (input.demoStays) {
+    // The prototype's structured history records a penicillin allergy for PAT-49901.
+    const alaa = clinical.encounters.find((e) => e.patientId === 'pat-49901');
+    if (alaa)
+      clinical.allergies.push({
+        id: nextId(clinical, 'alg'),
+        patientId: alaa.patientId,
+        substance: 'Penicillin',
+        reaction: 'طفح جلدي',
+        severity: 'severe',
+        status: 'active',
+        recordedAt: alaa.startedAt,
+        recordedByNameAr: NURSE.nameAr,
+        recordedByNameEn: NURSE.nameEn,
+        rowVersion: 1,
+      });
+    return clinical;
+  }
   const [enc1, enc2] = clinical.encounters;
   if (!enc1 || !enc2) return clinical;
 
@@ -374,10 +409,10 @@ export function seedClinical(input: {
     {
       staffId: 'u-ane-1',
       role: 'anesthetist',
-      nameAr: 'د. رانيا عبد الله',
-      nameEn: 'Dr. Rania Abdallah',
+      nameAr: 'د/ عمرو حلايس',
+      nameEn: 'Dr. Amr Halayes',
     },
-    { staffId: 'st-nur-2', role: 'scrub_nurse', nameAr: 'إيمان مسعود', nameEn: 'Eman Masoud' },
+    { staffId: 'st-nur-2', role: 'scrub_nurse', nameAr: 'م/ ياسمين محمد', nameEn: 'Nurse Yasmine' },
   ];
   const noTimes = {
     inOrAt: null,
@@ -403,7 +438,7 @@ export function seedClinical(input: {
       complexity: 'major',
       anesthesiaType: 'spinal',
       asaClass: 2,
-      team: caseTeam('u-doc-1', 'د. أسامة القاضي', 'Dr. Osama El-Kady'),
+      team: caseTeam('u-doc-1', 'د/ أسامه القاضي', 'Dr. Osama El-Kady'),
       closureOverrideReason: null,
       cancelReason: null,
       rowVersion: 1,
@@ -430,7 +465,7 @@ export function seedClinical(input: {
       complexity: 'major',
       anesthesiaType: 'spinal',
       asaClass: 2,
-      team: caseTeam('st-doc-2', 'د. هبة النجار', 'Dr. Heba El-Naggar'),
+      team: caseTeam('st-doc-2', 'د/ هبة النجار', 'Dr. Heba El-Naggar'),
       closureOverrideReason: null,
       cancelReason: null,
       rowVersion: 6,
@@ -492,7 +527,7 @@ export function seedClinical(input: {
           resuscitation: { tactile: true, ambu: false, intubation: false },
           anomalies: null,
           footprintFileName: null,
-          pediatricianNameAr: 'د. محمد صلاح',
+          pediatricianNameAr: 'د/ محمد صلاح',
           pediatricianNameEn: 'Dr. Mohamed Salah',
         },
       ],

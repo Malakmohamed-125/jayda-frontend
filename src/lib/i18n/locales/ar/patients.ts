@@ -16,6 +16,7 @@ export const patients = {
     noNidHint: 'أدخل الرقم القومي (14 رقماً): يُملأ منه تاريخ الميلاد والنوع والمحافظة.',
     addIdentifier: 'إضافة رقم',
     removeIdentifier: 'حذف الرقم {{index}}',
+    passportHint: '{{count}} حروف أو أرقام بالضبط',
     confirmed: {
       title: 'تم تسجيل المريض (تأكيد من الخادم التجريبي)',
       description: 'رقم الملف الطبي الجديد:',
@@ -77,6 +78,19 @@ export const patients = {
     married: 'متزوج / متزوجة',
     divorced: 'مطلق / مطلقة',
     widowed: 'أرمل / أرملة',
+  },
+  identifierPhoto: {
+    take: 'التقاط صورة',
+    choose: 'اختيار من الصور',
+    remove: 'حذف الصورة',
+    processing: 'جارٍ تجهيز الصورة…',
+    alt: 'صورة مستند الرقم {{index}}',
+    altFor: 'صورة مستند {{system}}',
+    errors: {
+      not_an_image: 'الملف المختار ليس صورة',
+      too_large: 'الصورة كبيرة جدًا (الحد الأقصى 15 ميجابايت)',
+      unreadable: 'تعذّر قراءة الصورة. جرّب صورة JPEG أو PNG',
+    },
   },
   identifierSystems: {
     BLUESOFT_CARD: 'كارت مريض (BlueSoft)',
@@ -277,6 +291,7 @@ export const patients = {
     invalid_phone: 'رقم الموبايل غير صحيح (مثال: 01012345678)',
     future_date: 'التاريخ لا يمكن أن يكون في المستقبل',
     duplicate_identifier: 'هذا الرقم مكرر',
+    passport_length: 'رقم جواز السفر 9 حروف أو أرقام بالضبط (بدون مسافات)',
     nid_invalid_length: 'الرقم القومي يجب أن يكون 14 رقماً',
     nid_invalid_characters: 'الرقم القومي يحتوي على أرقام فقط',
     nid_invalid_century: 'أول رقم في الرقم القومي يجب أن يكون 2 أو 3',

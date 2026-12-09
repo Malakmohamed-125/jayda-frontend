@@ -25,7 +25,11 @@ export function toPatientFields(
     governorate: values.governorate === '' ? null : values.governorate,
     occupation: orNull(values.occupation),
     referralSource: orNull(values.referralSource),
-    identifiers: values.identifiers.map((i) => ({ system: i.system, value: i.value.trim() })),
+    identifiers: values.identifiers.map((i) => ({
+      system: i.system,
+      value: i.value.trim(),
+      documentImage: i.documentImage ?? null,
+    })),
   };
 }
 
@@ -56,7 +60,9 @@ export function toPatientFormValues(patient: Patient): PatientFormInput {
     referralSource: patient.referralSource ?? '',
     // MERGED_MRN identifiers are server-managed (kept by the server on update) and not editable.
     identifiers: patient.identifiers.flatMap((i) =>
-      i.system === 'MERGED_MRN' ? [] : [{ system: i.system, value: i.value }],
+      i.system === 'MERGED_MRN'
+        ? []
+        : [{ system: i.system, value: i.value, documentImage: i.documentImage ?? null }],
     ),
     identityVerified: patient.verificationStatus === 'verified',
   };

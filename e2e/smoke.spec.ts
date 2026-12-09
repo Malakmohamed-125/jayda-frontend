@@ -12,7 +12,8 @@ test.describe('Application shell @tablet', () => {
 
   test('one demo account opens every module; a chart item lands on that part', async ({ page }) => {
     await page.goto('/sign-in');
-    await page.evaluate(() => window.__jaydaMock?.reset());
+    await page.waitForFunction(() => window.__jaydaMock !== undefined);
+    await page.evaluate(() => window.__jaydaMock?.reset('demo'));
     await page.reload();
     await page.getByTestId('sign-in-demo').click();
     const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
@@ -25,6 +26,11 @@ test.describe('Application shell @tablet', () => {
     }
     await nav.getByRole('link', { name: 'العلامات الحيوية', exact: true }).click();
     await expect(page.getByTestId('pick-patient-notice')).toBeVisible();
+    // The browser demo starts from the prototype's own inpatients (none added).
+    await expect(page.getByTestId('ward-table')).toContainText(
+      'آلاء عبد الغني عبد الجواد الصوفاني',
+    );
+    await expect(page.getByTestId('ward-table').getByRole('row')).toHaveCount(8);
     await page.getByTestId('ward-table').getByRole('link').first().click();
     await expect(page.getByTestId('vitals-form')).toBeVisible();
     const results = await new AxeBuilder({ page })

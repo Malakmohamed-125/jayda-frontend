@@ -598,7 +598,7 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     });
     await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/sign-off', {
       params: { path: { caseId: planned.id }, header: h() },
-      body: { verifiedByStaffId: 'st-nur-3', overrideReason: null },
+      body: { verifiedByStaffId: 'st-nur-2', overrideReason: null },
     }); // 409 COUNT_NOT_RECONCILED
     await apiClient.GET('/v1/clinical/surgical-cases/{caseId}/counts', {
       params: { path: { caseId: planned.id } },

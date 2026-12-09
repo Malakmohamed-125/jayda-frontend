@@ -1760,7 +1760,10 @@ export interface components {
     IdentifierSystem: 'BLUESOFT_CARD' | 'PAPER_FILE' | 'PASSPORT' | 'OTHER' | 'MERGED_MRN';
     PatientIdentifier: {
       system: components['schemas']['IdentifierSystem'];
+      /** @description PROVISIONAL (CL-05, 9 Dec): a PASSPORT value is exactly 9 letters or digits; the server answers 400 VALIDATION_FAILED with identifiers.N.value / invalid_format otherwise. */
       value: string;
+      /** @description PROVISIONAL (CL-05): photo of the identifying document (passport page, BlueSoft card, paper file cover) as a JPEG, PNG or WebP data URL, downscaled by the client. Where the real system stores document images (and for how long) is an open decision. */
+      documentImage?: string | null;
     };
     PatientFields: {
       fullNameAr: string;

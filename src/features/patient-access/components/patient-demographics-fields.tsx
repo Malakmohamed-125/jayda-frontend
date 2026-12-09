@@ -14,10 +14,12 @@ import {
   IDENTIFIER_SYSTEMS,
   MARITAL_STATUSES,
   NATIONALITIES,
+  PASSPORT_LENGTH,
   type PatientFormInput,
   type PatientFormValues,
 } from '../schemas/patient.schema';
 import { countryName, governorateName } from '../utils/display';
+import { IdentifierDocumentPhoto } from './identifier-document-photo';
 import { validationMessage } from '../utils/validation-message';
 
 type PatientForm = UseFormReturn<PatientFormInput, unknown, PatientFormValues>;
@@ -33,6 +35,7 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
   const identifiers = useFieldArray({ control, name: 'identifiers' });
   const today = hospitalDate();
   const [nationalId, birthDate] = useWatch({ control, name: ['nationalId', 'birthDate'] });
+  const identifierValues = useWatch({ control, name: 'identifiers' });
   const parsed = nationalId ? parseNationalId(nationalId, today) : null;
   const err = (code: string | undefined) => validationMessage(t, code);
 
@@ -242,7 +245,9 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => identifiers.append({ system: 'PAPER_FILE', value: '' })}
+            onClick={() =>
+              identifiers.append({ system: 'PAPER_FILE', value: '', documentImage: null })
+            }
             disabled={identifiers.fields.length >= 10}
           >
             <Plus aria-hidden="true" />
@@ -252,40 +257,54 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
         {identifiers.fields.length > 0 ? (
           <CardContent>
             <ul className="space-y-3">
-              {identifiers.fields.map((field, index) => (
-                <li key={field.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
-                  <FormField
-                    label={t('patients.fields.identifierSystem')}
-                    error={err(errors.identifiers?.[index]?.system?.message)}
+              {identifiers.fields.map((field, index) => {
+                const isPassport = identifierValues[index]?.system === 'PASSPORT';
+                return (
+                  <li
+                    key={field.id}
+                    className="grid grid-cols-[1fr_1fr_auto] items-end gap-3 border-b border-slate-200 pb-3 last:border-b-0"
                   >
-                    <NativeSelect {...register(`identifiers.${index}.system`)}>
-                      {IDENTIFIER_SYSTEMS.map((s) => (
-                        <option key={s} value={s}>
-                          {t(`patients.identifierSystems.${s}`)}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </FormField>
-                  <FormField
-                    label={t('patients.fields.identifierValue')}
-                    error={err(errors.identifiers?.[index]?.value?.message)}
-                  >
-                    <Input
-                      dir="ltr"
-                      className="font-mono"
-                      {...register(`identifiers.${index}.value`)}
-                    />
-                  </FormField>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('patients.registration.removeIdentifier', { index: index + 1 })}
-                    onClick={() => identifiers.remove(index)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
+                    <FormField
+                      label={t('patients.fields.identifierSystem')}
+                      error={err(errors.identifiers?.[index]?.system?.message)}
+                    >
+                      <NativeSelect {...register(`identifiers.${index}.system`)}>
+                        {IDENTIFIER_SYSTEMS.map((s) => (
+                          <option key={s} value={s}>
+                            {t(`patients.identifierSystems.${s}`)}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </FormField>
+                    <FormField
+                      label={t('patients.fields.identifierValue')}
+                      error={err(errors.identifiers?.[index]?.value?.message)}
+                      hint={
+                        isPassport
+                          ? t('patients.registration.passportHint', { count: PASSPORT_LENGTH })
+                          : undefined
+                      }
+                    >
+                      <Input
+                        dir="ltr"
+                        className="font-mono"
+                        maxLength={isPassport ? PASSPORT_LENGTH : 40}
+                        autoCapitalize={isPassport ? 'characters' : undefined}
+                        {...register(`identifiers.${index}.value`)}
+                      />
+                    </FormField>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('patients.registration.removeIdentifier', { index: index + 1 })}
+                      onClick={() => identifiers.remove(index)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                    <IdentifierDocumentPhoto form={form} index={index} />
+                  </li>
+                );
+              })}
             </ul>
           </CardContent>
         ) : null}

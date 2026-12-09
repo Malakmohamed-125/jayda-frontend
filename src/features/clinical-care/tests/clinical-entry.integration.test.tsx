@@ -48,7 +48,7 @@ describe('surgical case registration', () => {
     await ui.user.selectOptions(within(form).getByLabelText(/^درجة العملية/), 'major');
     await ui.user.selectOptions(within(form).getByLabelText(/^نوع التخدير/), 'general');
     const staff = within(form).getAllByRole('combobox', { name: 'الاسم' });
-    await within(staff[0]!).findAllByRole('option', { name: /د\./ });
+    await within(staff[0]!).findAllByRole('option', { name: /د[./]/ });
     await ui.user.selectOptions(staff[0]!, within(staff[0]!).getAllByRole('option')[1]!);
     await ui.user.click(within(form).getByRole('button', { name: 'إضافة عضو' }));
     await ui.user.click(within(form).getByRole('button', { name: 'إضافة عضو' }));

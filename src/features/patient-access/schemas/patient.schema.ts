@@ -43,10 +43,26 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalText = (max: number) => z.string().trim().max(max, 'too_long');
 
-export const identifierSchema = z.object({
-  system: z.enum(IDENTIFIER_SYSTEMS, { error: 'required' }),
-  value: z.string().trim().min(1, 'required').max(40, 'too_long'),
-});
+/** PROVISIONAL (CL-05): a passport number is exactly 9 letters or digits, no more, no less. */
+export const PASSPORT_NUMBER = /^[A-Za-z0-9]{9}$/;
+export const PASSPORT_LENGTH = 9;
+
+export const identifierSchema = z
+  .object({
+    system: z.enum(IDENTIFIER_SYSTEMS, { error: 'required' }),
+    value: z.string().trim().min(1, 'required').max(40, 'too_long'),
+    /** Photo of the document (data URL), taken with the camera or chosen from photos (CL-05). */
+    documentImage: z.string().nullable().optional(),
+  })
+  .superRefine((identifier, ctx) => {
+    if (
+      identifier.system === 'PASSPORT' &&
+      identifier.value !== '' &&
+      !PASSPORT_NUMBER.test(identifier.value)
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'passport_length' });
+    }
+  });
 
 /**
  * @param mode "full" for registration and edit (CL-04, CL-09: English name, national ID and

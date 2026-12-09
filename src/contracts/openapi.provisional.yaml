@@ -3457,7 +3457,20 @@ components:
       required: [system, value]
       properties:
         system: { $ref: '#/components/schemas/IdentifierSystem' }
-        value: { type: string, minLength: 1, maxLength: 40 }
+        value:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: >-
+            PROVISIONAL (CL-05, 9 Dec): a PASSPORT value is exactly 9 letters or digits; the server
+            answers 400 VALIDATION_FAILED with identifiers.N.value / invalid_format otherwise.
+        documentImage:
+          type: [string, 'null']
+          maxLength: 1500000
+          description: >-
+            PROVISIONAL (CL-05): photo of the identifying document (passport page, BlueSoft card,
+            paper file cover) as a JPEG, PNG or WebP data URL, downscaled by the client. Where the
+            real system stores document images (and for how long) is an open decision.
     PatientFields:
       type: object
       required: [fullNameAr, birthDate, sex, nationality, phone]
