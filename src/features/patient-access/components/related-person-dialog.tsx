@@ -25,6 +25,7 @@ import {
 } from '../schemas/related-person.schema';
 import type { RelatedPerson, RelatedPersonInput } from '../types/patient.types';
 import { validationMessage } from '../utils/validation-message';
+import { usePatient } from '../hooks/use-patient-queries';
 
 const FIELDS = Object.keys(emptyRelatedPerson);
 
@@ -62,7 +63,12 @@ export function RelatedPersonDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const schema = useMemo(() => createRelatedPersonSchema(hospitalDate()), []);
+  // The patient's own national ID may not be reused by a relative (CL-12); the server checks too.
+  const patientNationalId = usePatient(patientId).data?.nationalId ?? null;
+  const schema = useMemo(
+    () => createRelatedPersonSchema(hospitalDate(), patientNationalId),
+    [patientNationalId],
+  );
   const form = useForm<RelatedPersonFormInput, unknown, RelatedPersonFormValues>({
     resolver: zodResolver(schema),
     defaultValues: person ? toForm(person) : emptyRelatedPerson,

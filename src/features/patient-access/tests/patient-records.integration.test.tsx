@@ -132,6 +132,41 @@ describe('related persons', () => {
     await waitFor(() => expect(screen.queryByText('محمود سامي عبد الله')).not.toBeInTheDocument());
     expect(db.relatedPersons.filter((r) => r.patientId === patient.id)).toHaveLength(before);
   });
+
+  it('refuses the patient’s own national ID for a guarantor, in the form and on the server (CL-12)', async () => {
+    const patient = activePatient();
+    const { user } = await renderAt(`/patients/${patient.id}?tab=related`);
+    const before = db.relatedPersons.length;
+    await user.click(await screen.findByRole('button', { name: 'إضافة قريب / ضامن' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/صلة القرابة/), 'guarantor');
+    await user.type(within(dialog).getByLabelText(/^الاسم/), 'محمود سامي علي');
+    await user.type(within(dialog).getByLabelText(/الرقم القومي/), patient.nationalId!);
+    await user.click(within(dialog).getByRole('button', { name: 'حفظ' }));
+    expect(
+      await within(dialog).findByText('هذا هو الرقم القومي للمريض نفسه؛ أدخل رقم القريب'),
+    ).toBeInTheDocument();
+    expect(db.relatedPersons).toHaveLength(before);
+
+    // The mock server enforces the same rule for any client that bypasses the form.
+    const response = await fetch(`/api/v1/patients/${patient.id}/related-persons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'cl-12-test' },
+      body: JSON.stringify({
+        relation: 'guarantor',
+        fullName: 'محمود سامي علي',
+        nationalId: patient.nationalId,
+        phone: null,
+        isGuarantor: true,
+        isConsentSignatory: false,
+        linkedPatientId: null,
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errors: [{ field: 'nationalId', code: 'same_as_patient' }],
+    });
+  });
 });
 
 describe('patient edit', () => {

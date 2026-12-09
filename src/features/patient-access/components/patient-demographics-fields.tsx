@@ -65,12 +65,14 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
           <FormField
             label={t('patients.fields.fullNameEn')}
             error={err(errors.fullNameEn?.message)}
+            required
           >
             <Input dir="ltr" autoComplete="off" {...register('fullNameEn')} />
           </FormField>
           <FormField
             label={t('patients.fields.nationalId')}
             error={err(errors.nationalId?.message)}
+            required
             hint={
               parsed?.ok
                 ? t('patients.registration.derived', {
@@ -228,7 +230,7 @@ export function PatientDemographicsFields({ form }: { form: PatientForm }) {
               {...register('whatsapp')}
             />
           </FormField>
-          <FormField label={t('patients.fields.email')} error={err(errors.email?.message)}>
+          <FormField label={t('patients.fields.email')} error={err(errors.email?.message)} required>
             <Input dir="ltr" type="email" autoComplete="off" {...register('email')} />
           </FormField>
           <FormField

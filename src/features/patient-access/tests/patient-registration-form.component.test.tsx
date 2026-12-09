@@ -18,10 +18,19 @@ const submitButton = () => screen.getByRole('button', { name: 'حفظ في ال�
 describe('PatientRegistrationForm', () => {
   it('labels every required field and marks it as required', async () => {
     await setup();
-    for (const label of [/الاسم بالعربية/, /تاريخ الميلاد/, /^النوع/, /^الجنسية/, /رقم الموبايل/]) {
+    for (const label of [
+      /الاسم بالعربية/,
+      /الاسم بالإنجليزية/,
+      /الرقم القومي/,
+      /تاريخ الميلاد/,
+      /^النوع/,
+      /^الجنسية/,
+      /رقم الموبايل/,
+      /البريد الإلكتروني/,
+    ]) {
       expect(screen.getByLabelText(label)).toBeRequired();
     }
-    expect(screen.getByLabelText(/الرقم القومي/)).not.toBeRequired();
+    expect(screen.getByLabelText(/^الديانة/)).not.toBeRequired();
   });
 
   it('shows required errors on submit and links them to the inputs', async () => {
@@ -56,6 +65,8 @@ describe('PatientRegistrationForm', () => {
     await user.type(screen.getByLabelText(/الاسم بالعربية/), 'سلمى عادل حسن');
     await user.type(screen.getByLabelText(/الرقم القومي/), NID);
     await user.type(screen.getByLabelText(/رقم الموبايل/), '01011112222');
+    await user.type(screen.getByLabelText(/الاسم بالإنجليزية/), 'Salma Adel Hassan');
+    await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'salma@example.test');
     scenarios.setLatency(150); // make the in-flight state observable
     await user.click(submitButton());
     await waitFor(() => expect(screen.getByRole('button', { name: /جارٍ الحفظ/ })).toBeDisabled());

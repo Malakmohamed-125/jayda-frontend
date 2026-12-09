@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ARABIC_NAME } from '@/lib/validation/arabic-text';
 import {
   GOVERNORATE_CODES,
   normalizeDigits,
@@ -47,7 +48,13 @@ export const identifierSchema = z.object({
   value: z.string().trim().min(1, 'required').max(40, 'too_long'),
 });
 
-export function createPatientFormSchema(today: string) {
+/**
+ * @param mode "full" for registration and edit (CL-04, CL-09: English name, national ID and
+ * e-mail required). "quick" for the booking fallback (FAP B3): saved as unverified with the
+ * minimum and completed at check-in, so those three fields stay optional there.
+ */
+export function createPatientFormSchema(today: string, mode: 'full' | 'quick' = 'full') {
+  const quick = mode === 'quick';
   return z
     .object({
       fullNameAr: z
@@ -55,9 +62,20 @@ export function createPatientFormSchema(today: string) {
         .trim()
         .min(1, 'required')
         .max(120, 'too_long')
+        .refine((v) => v === '' || ARABIC_NAME.test(v), 'arabic_only')
         .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, 'name_two_parts'),
-      fullNameEn: optionalText(120).refine((v) => v === '' || LATIN_NAME.test(v), 'latin_only'),
-      nationalId: z.string().trim(),
+      // Required since 6 Dec (CL-04). Exceptions for foreign patients are an open decision.
+      fullNameEn: z
+        .string()
+        .trim()
+        .min(quick ? 0 : 1, 'required')
+        .max(120, 'too_long')
+        .refine((v) => v === '' || LATIN_NAME.test(v), 'latin_only'),
+      // Required since 7 Dec (CL-09). Newborns use the separate newborn registration.
+      nationalId: z
+        .string()
+        .trim()
+        .min(quick ? 0 : 1, 'required'),
       birthDate: z.string().min(1, 'required').regex(ISO_DATE, 'invalid_format'),
       sex: z
         .enum(['', 'female', 'male'])
@@ -69,10 +87,13 @@ export function createPatientFormSchema(today: string) {
       bloodGroup: z.union([z.enum(BLOOD_GROUPS), z.literal('')]),
       phone: z.string().trim().min(1, 'required'),
       whatsapp: z.string().trim(),
-      email: optionalText(120).refine(
-        (v) => v === '' || z.email().safeParse(v).success,
-        'invalid_email',
-      ),
+      // Required since 6 Dec (CL-04).
+      email: z
+        .string()
+        .trim()
+        .min(quick ? 0 : 1, 'required')
+        .max(120, 'too_long')
+        .refine((v) => v === '' || z.email().safeParse(v).success, 'invalid_email'),
       address: optionalText(250),
       governorate: z.union([
         z.enum(Object.keys(GOVERNORATE_CODES) as [string, ...string[]]),

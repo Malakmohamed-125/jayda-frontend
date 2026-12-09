@@ -13,7 +13,7 @@ export const patients = {
     },
     derived:
       'تم الاستخراج من الرقم القومي: {{birthDate}} · {{age}} سنة · {{sex}} · {{governorate}}',
-    noNidHint: 'لا يوجد رقم قومي؟ أضف رقم جواز السفر أو رقماً آخر في قسم الأرقام الإضافية.',
+    noNidHint: 'أدخل الرقم القومي (14 رقماً): يُملأ منه تاريخ الميلاد والنوع والمحافظة.',
     addIdentifier: 'إضافة رقم',
     removeIdentifier: 'حذف الرقم {{index}}',
     confirmed: {
@@ -265,6 +265,8 @@ export const patients = {
     status: 'الحالة',
   },
   validation: {
+    arabic_only: 'استخدم حروفاً عربية فقط',
+    same_as_patient: 'هذا هو الرقم القومي للمريض نفسه؛ أدخل رقم القريب',
     required: 'هذا الحقل مطلوب',
     too_long: 'القيمة طويلة جداً',
     invalid_format: 'الصيغة غير صحيحة',

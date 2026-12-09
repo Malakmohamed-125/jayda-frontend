@@ -1,6 +1,6 @@
 import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
-import { normalizeArabicName } from '@/lib/validation/arabic-text';
+import { ARABIC_NAME, normalizeArabicName } from '@/lib/validation/arabic-text';
 import { normalizeDigits, parseNationalId } from '@/lib/validation/egyptian-national-id';
 import { mockClock } from '../clock';
 import { db } from '../db';
@@ -69,12 +69,22 @@ function validatePatientFields(
   partial: boolean,
 ): FieldError[] {
   const errors: FieldError[] = [];
-  const required = ['fullNameAr', 'birthDate', 'sex', 'nationality', 'phone'] as const;
-  if (!partial) {
-    for (const field of required) {
-      if (body[field] === undefined || body[field] === '') errors.push({ field, code: 'required' });
-    }
+  // CL-04, CL-09, CL-11: a full registration needs the English name, e-mail, national ID and
+  // nationality. A quick registration from booking (FAP B3 fallback) is saved as "unverified"
+  // with the minimum and is completed at check-in, when the full set becomes required.
+  const minimum = ['fullNameAr', 'birthDate', 'sex', 'nationality', 'phone'] as const;
+  const full = [...minimum, 'fullNameEn', 'nationalId', 'email'] as const;
+  const required = body.verificationStatus === 'unverified' ? minimum : full;
+  for (const field of required) {
+    const value = body[field];
+    const missing = value === undefined ? !partial : value === null || value === '';
+    if (missing) errors.push({ field, code: 'required' });
   }
+  // CL-03: name scripts are checked by the server too.
+  if (body.fullNameAr && !ARABIC_NAME.test(body.fullNameAr))
+    errors.push({ field: 'fullNameAr', code: 'arabic_only' });
+  if (body.fullNameEn && !/^[A-Za-z][A-Za-z .'-]*$/.test(body.fullNameEn))
+    errors.push({ field: 'fullNameEn', code: 'latin_only' });
   if (body.nationalId) {
     const parsed = parseNationalId(body.nationalId, mockClock.today());
     if (!parsed.ok) errors.push({ field: 'nationalId', code: 'invalid_format' });
@@ -284,6 +294,17 @@ export const patientHandlers = [
       if (!db.patients.some((p) => p.id === params.patientId)) return problem(404, 'NOT_FOUND');
       return withIdempotency(request, 'related_person', async () => {
         const body = (await request.json()) as Schemas['RelatedPersonInput'];
+        const owner = db.patients.find((p) => p.id === params.patientId);
+        if (
+          body.nationalId &&
+          owner?.nationalId &&
+          normalizeDigits(body.nationalId) === normalizeDigits(owner.nationalId)
+        ) {
+          // CL-12: a relative or guarantor cannot use the patient's own national ID.
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: 'nationalId', code: 'same_as_patient' }],
+          });
+        }
         if (!body.fullName || body.fullName.trim().length < 2) {
           return problem(400, 'VALIDATION_FAILED', {
             errors: [{ field: 'fullName', code: 'too_short' }],
@@ -316,6 +337,16 @@ export const patientHandlers = [
       if (!person) return problem(404, 'NOT_FOUND');
       const body = (await request.json()) as Schemas['RelatedPersonUpdate'];
       if (body.rowVersion !== person.rowVersion) return problem(409, 'VERSION_CONFLICT');
+      const owner = db.patients.find((p) => p.id === params.patientId);
+      if (
+        body.nationalId &&
+        owner?.nationalId &&
+        normalizeDigits(body.nationalId) === normalizeDigits(owner.nationalId)
+      ) {
+        return problem(400, 'VALIDATION_FAILED', {
+          errors: [{ field: 'nationalId', code: 'same_as_patient' }],
+        });
+      }
       Object.assign(person, body, { rowVersion: person.rowVersion + 1 });
       const { patientId: _p, ...rest } = person;
       return json(rest);

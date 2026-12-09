@@ -41,7 +41,7 @@ export function QuickRegisterDialog({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const schema = useMemo(() => createPatientFormSchema(hospitalDate()), []);
+  const schema = useMemo(() => createPatientFormSchema(hospitalDate(), 'quick'), []);
   const looksLikePhone = /^[\d٠-٩+]{6,}$/.test(initialText.trim());
   const form = useForm<PatientFormInput, unknown, PatientFormValues>({
     resolver: zodResolver(schema),

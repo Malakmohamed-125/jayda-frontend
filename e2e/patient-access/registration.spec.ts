@@ -7,6 +7,8 @@ async function fillMinimum(page: import('@playwright/test').Page, nid = NEW_NID)
   await page.getByLabel(/الاسم بالعربية/).fill('سلمى عادل حسن');
   await page.getByLabel(/الرقم القومي/).fill(nid);
   await page.getByLabel(/رقم الموبايل/).fill('01011112222');
+  await page.getByLabel(/الاسم بالإنجليزية/).fill('Salma Adel Hassan');
+  await page.getByLabel(/البريد الإلكتروني/).fill('salma@example.test');
 }
 
 test.describe('Patient registration @tablet', () => {
@@ -39,6 +41,19 @@ test.describe('Patient registration @tablet', () => {
     await page.getByLabel(/الرقم القومي/).fill('29513120102248');
     await page.getByLabel(/الرقم القومي/).blur();
     await expect(page.getByText('تاريخ الميلاد داخل الرقم القومي غير صحيح')).toBeVisible();
+  });
+
+  test('requires the English name, e-mail and national ID and checks name scripts', async ({
+    page,
+  }) => {
+    await signIn(page, 'reception1', '/patients/new');
+    await page.getByLabel(/الاسم بالعربية/).fill('Salma عادل');
+    await page.getByLabel(/الاسم بالإنجليزية/).fill('سلمى');
+    await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();
+    await expect(page.getByText('استخدم حروفاً عربية فقط')).toBeVisible();
+    await expect(page.getByText('استخدم حروفاً إنجليزية فقط')).toBeVisible();
+    await expect(page.getByLabel(/البريد الإلكتروني/)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel(/الرقم القومي/)).toHaveAttribute('aria-invalid', 'true');
   });
 
   test('blocks a duplicate national ID and links to the existing record', async ({ page }) => {

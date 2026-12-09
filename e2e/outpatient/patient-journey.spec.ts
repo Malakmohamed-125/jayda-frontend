@@ -20,6 +20,8 @@ test.describe('Patient journey @tablet', () => {
     await page.getByLabel(/الاسم بالعربية/).fill('هند مصطفى كامل');
     await page.getByLabel(/الرقم القومي/).fill(NID);
     await page.getByLabel(/رقم الموبايل/).fill('01022223333');
+    await page.getByLabel(/الاسم بالإنجليزية/).fill('Hend Mostafa Kamel');
+    await page.getByLabel(/البريد الإلكتروني/).fill('hend@example.test');
     await page.getByLabel(/تحققت من هوية المريض/).check();
     await page.getByRole('button', { name: 'حفظ في الفهرس' }).click();
     const mrn = (await page.getByTestId('registered-mrn').textContent()) ?? '';
