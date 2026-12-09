@@ -54,6 +54,7 @@ export const errors = {
     CLEARANCE_REQUIRED: 'يلزم إتمام إخلاء الطرف الطبي والمالي أولاً',
     MERGE_NOT_ALLOWED: 'لا يمكن دمج هذين الملفين',
     COUPLE_CONFLICT: 'أحدهما مرتبط بالفعل بسجل زوجين نشط، أو أن الجنس غير مطابق',
+    CLINIC_NOT_ELIGIBLE: 'هذه العيادة لا تستقبل هذا المريض (النوع أو السن)',
     NEWBORN_ALREADY_REGISTERED: 'هذا المولود مسجل بالفعل',
   },
   field: {

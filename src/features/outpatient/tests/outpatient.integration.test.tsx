@@ -61,6 +61,51 @@ describe('booking', () => {
     });
   });
 
+  it('shows only the reason, no doctors and no slots, when the clinic does not accept the patient (CL-07, CL-17)', async () => {
+    const man = db.patients.find(
+      (p) => p.status === 'active' && p.verificationStatus === 'verified' && p.sex === 'male',
+    )!;
+    const ui = await renderAt(`/outpatient/book?patientId=${man.id}`);
+    await screen.findByTestId('selected-patient');
+    await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
+      name: 'عيادة النساء',
+    });
+    await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
+    expect(await screen.findByTestId('clinic-not-eligible')).toHaveTextContent(
+      'هذه العيادة تستقبل الإناث فقط.',
+    );
+    const doctor = screen.getByLabelText(/^الطبيب/);
+    expect(doctor).toBeDisabled();
+    expect(within(doctor).getAllByRole('option')).toHaveLength(1); // only "choose…"
+    expect(screen.queryByTestId('slot-picker')).not.toBeInTheDocument();
+
+    // Andrology is fine for him: the notice goes away and his doctors appear.
+    await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-andro');
+    expect(screen.queryByTestId('clinic-not-eligible')).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^الطبيب/)).getAllByRole('option')).toHaveLength(3);
+  });
+
+  it('the server refuses a booking that bypasses the clinic rules', async () => {
+    const man = db.patients.find((p) => p.status === 'active' && p.sex === 'male')!;
+    await signInAs('reception1');
+    const slot = db.slots.find((s) => s.clinicId === 'cl-gyn' && s.status === 'open')!;
+    const response = await fetch('/api/v1/outpatient/appointments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'cl-07-test' },
+      body: JSON.stringify({
+        patientId: man.id,
+        slotId: slot.id,
+        typeId: 'type-new',
+        source: 'reception',
+      }),
+    });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: 'CLINIC_NOT_ELIGIBLE',
+      errors: [{ field: 'sex' }],
+    });
+  });
+
   it('finds a patient with the search combobox', async () => {
     const patient = verifiedPatient();
     const ui = await renderAt('/outpatient/book');

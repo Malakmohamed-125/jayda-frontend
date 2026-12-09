@@ -7,7 +7,7 @@ import { expect, signIn, test } from '../fixtures';
  * so the run is deterministic on any weekday. Synthetic data only.
  */
 const MONDAY_9AM_CAIRO = new Date('2026-12-07T07:00:00Z');
-const NID = '28807150101234'; // synthetic: 1988-07-15, female, Cairo
+const NID = '28807150101244'; // synthetic: 1988-07-15, female (even 13th digit), Cairo
 
 test.describe('Patient journey @tablet', () => {
   test.beforeEach(async ({ page }) => {
@@ -90,6 +90,22 @@ test.describe('Patient journey @tablet', () => {
         [],
       );
     }
+  });
+
+  test('a clinic that does not accept the patient shows only the reason', async ({ page }) => {
+    // pat-0004 is a synthetic adult man: Gynecology and Pediatrics do not accept him (CL-07).
+    await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0004');
+    await expect(page.getByTestId('selected-patient')).toBeVisible();
+    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
+    await expect(page.getByTestId('clinic-not-eligible')).toContainText('الإناث فقط');
+    await expect(page.getByLabel(/^الطبيب/)).toBeDisabled();
+    await expect(page.getByTestId('slot-picker')).toHaveCount(0);
+    await page.getByLabel(/^العيادة/).selectOption('cl-peds');
+    await expect(page.getByTestId('clinic-not-eligible')).toContainText('حتى سن 15');
+    await page.getByLabel(/^العيادة/).selectOption('cl-andro');
+    await expect(page.getByTestId('clinic-not-eligible')).toHaveCount(0);
+    await page.getByLabel(/^الطبيب/).selectOption({ label: 'د. كريم فؤاد' });
+    await expect(page.getByTestId('slot-picker')).toBeVisible();
   });
 
   test('two receptionists cannot book the same slot', async ({ page }) => {

@@ -159,4 +159,10 @@ export const outpatient = {
     noCurrent: 'لا يوجد مريض في الكشف حالياً',
     openRecord: 'فتح ملف المريض',
   },
+  eligibility: {
+    sex_female: 'هذه العيادة تستقبل الإناث فقط.',
+    sex_male: 'هذه العيادة تستقبل الذكور فقط.',
+    age: 'هذه العيادة تستقبل المرضى حتى سن {{max}} سنة، وسن المريض {{age}} سنة.',
+    chooseAnother: 'اختر عيادة أخرى لهذا المريض.',
+  },
 } as const;

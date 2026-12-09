@@ -10,7 +10,10 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { PatientPicker, usePatient } from '@/features/patient-access/public';
+import { hospitalDate } from '@/lib/dates/format';
 import { useAddWalkIn } from '../hooks/use-outpatient-mutations';
+import { checkClinicEligibility, type EligibilityResult } from '../utils/clinic-eligibility';
+import { ClinicEligibilityNotice } from './clinic-eligibility-notice';
 import type { Clinic, Doctor } from '../types/outpatient.types';
 import { doctorName, localName } from '../utils/display';
 
@@ -38,9 +41,18 @@ export function WalkInDialog({
     toast.success(t('outpatient.queue.walkIn.done', { queueNo: entry.queueNo }));
     onClose();
   });
-  const doctorOptions = doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId));
+  const clinic = clinics.find((c) => c.id === clinicId);
+  // CL-07, CL-17: no doctors for a clinic that does not accept this patient.
+  const eligibility: EligibilityResult =
+    clinic && patient.data
+      ? checkClinicEligibility(clinic.eligibility, patient.data, hospitalDate())
+      : { ok: true };
+  const doctorOptions = eligibility.ok
+    ? doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId))
+    : [];
   const valid =
     patientId !== null &&
+    eligibility.ok &&
     clinicId !== '' &&
     doctorId !== '' &&
     confirmed &&
@@ -112,7 +124,7 @@ export function WalkInDialog({
                 id={ids.doctor}
                 className="mt-1"
                 required
-                disabled={clinicId === ''}
+                disabled={clinicId === '' || !eligibility.ok}
                 aria-invalid={showErrors && doctorId === '' ? true : undefined}
                 value={doctorId}
                 onChange={(e) => {
@@ -128,6 +140,7 @@ export function WalkInDialog({
               </NativeSelect>
             </div>
           </div>
+          <ClinicEligibilityNotice result={eligibility} />
           <label className="flex items-start gap-2 text-sm font-semibold">
             <Checkbox
               checked={confirmed}

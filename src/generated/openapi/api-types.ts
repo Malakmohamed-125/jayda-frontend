@@ -1688,6 +1688,7 @@ export interface components {
       | 'CLEARANCE_REQUIRED'
       | 'MERGE_NOT_ALLOWED'
       | 'COUPLE_CONFLICT'
+      | 'CLINIC_NOT_ELIGIBLE'
       | 'NEWBORN_ALREADY_REGISTERED';
     FieldError: {
       /** @description JSON pointer-like dotted path, e.g. identifiers.0.value */
@@ -1899,6 +1900,12 @@ export interface components {
       nameEn: string;
       location?: string | null;
       defaultSlotMinutes: number;
+      eligibility: components['schemas']['ClinicEligibility'];
+    };
+    /** @description PROVISIONAL (change log 6 Dec, CL-07): who a clinic accepts. Andrology male only, Gynecology female only, Pediatrics up to and including 15 years (age on the hospital's current date). null means no restriction. Booking, rescheduling and walk-ins for a patient outside these rules return 422 CLINIC_NOT_ELIGIBLE with errors[0].field "sex" or "age". */
+    ClinicEligibility: {
+      sex: components['schemas']['Sex'] | null;
+      maxAgeYears: number | null;
     };
     Doctor: {
       id: string;
@@ -3944,6 +3951,7 @@ export interface operations {
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
       409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };

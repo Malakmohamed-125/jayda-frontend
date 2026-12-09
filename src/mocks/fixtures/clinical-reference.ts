@@ -31,8 +31,8 @@ export const clinicalStaff: Schemas['StaffMember'][] = [
   },
   {
     id: 'st-doc-2',
-    nameAr: 'د. ريهام منصور',
-    nameEn: 'Dr. Reham Mansour',
+    nameAr: 'د. هبة النجار',
+    nameEn: 'Dr. Heba El-Naggar',
     roles: ['doctor', 'surgeon'],
   },
   {
@@ -43,8 +43,8 @@ export const clinicalStaff: Schemas['StaffMember'][] = [
   },
   {
     id: 'st-ped-1',
-    nameAr: 'د. كريم عبد الله',
-    nameEn: 'Dr. Karim Abdallah',
+    nameAr: 'د. محمد صلاح',
+    nameEn: 'Dr. Mohamed Salah',
     roles: ['doctor', 'pediatrician'],
   },
   { id: 'u-nur-1', nameAr: 'منى سعيد', nameEn: 'Mona Saeed', roles: ['nurse'] },
