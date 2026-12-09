@@ -81,18 +81,10 @@ export const patients: LocaleShape<typeof ar> = {
   sex: { female: 'Female', male: 'Male' },
   maritalStatus: { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed' },
   identifierPhoto: {
-    take: 'Take photo',
-    choose: 'Choose from photos',
-    remove: 'Remove photo',
-    processing: 'Preparing the photo…',
     alt: 'Photo of the document for identifier {{index}}',
     altFor: 'Photo of the {{system}} document',
-    errors: {
-      not_an_image: 'The chosen file is not a picture',
-      too_large: 'The picture is too large (15 MB at most)',
-      unreadable: 'The picture could not be read. Try a JPEG or PNG photo',
-    },
   },
+
   identifierSystems: {
     BLUESOFT_CARD: 'Patient card (BlueSoft)',
     PAPER_FILE: 'Paper file number',

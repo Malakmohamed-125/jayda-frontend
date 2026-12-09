@@ -96,6 +96,7 @@ describe('sidebar by module (agreed 9 Dec)', () => {
       'قائمتي اليوم (العيادة)',
       'النتائج',
       'العمليات الجراحية',
+      'الخروج الطبي',
       'ملف الدخول (للطباعة)',
     ]) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
@@ -112,7 +113,6 @@ describe('sidebar by module (agreed 9 Dec)', () => {
       'طلبات الفحوصات',
       'التوليد',
       'نماذج الإقرار والموافقة',
-      'الخروج الطبي',
     ]) {
       expect(within(nav).queryByRole('link', { name })).toBeNull();
     }

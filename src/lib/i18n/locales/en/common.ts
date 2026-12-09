@@ -229,6 +229,17 @@ export const common: LocaleShape<typeof ar> = {
       surgery: 'Surgical cases',
     },
   },
+  photo: {
+    take: 'Take photo',
+    choose: 'Choose from photos',
+    remove: 'Remove photo',
+    processing: 'Preparing the photo…',
+    errors: {
+      not_an_image: 'The chosen file is not a picture',
+      too_large: 'The picture is too large (15 MB at most)',
+      unreadable: 'The picture could not be read. Try a JPEG or PNG photo',
+    },
+  },
   pagination: {
     showing: 'Showing {{count}} of {{total}}',
   },

@@ -3805,6 +3805,12 @@ components:
         queueNo: { type: [integer, 'null'] }
         visitId: { type: [string, 'null'] }
         notes: { type: [string, 'null'], maxLength: 500 }
+        attachmentImage:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec, Malak): photo attached when booking (for example a referral
+            letter or a previous report), as a JPEG, PNG or WebP data URL downscaled by the client.
+            Storage and retention are an open decision, as for identifier photos (CL-05).
         bookedAt: { type: string, format: date-time }
         bookedByName: { type: string }
         rowVersion: { type: integer }
@@ -3846,6 +3852,10 @@ components:
         source: { $ref: '#/components/schemas/AppointmentSource' }
         overbook: { type: boolean }
         notes: { type: [string, 'null'], maxLength: 500 }
+        attachmentImage:
+          type: [string, 'null']
+          maxLength: 1500000
+          description: PROVISIONAL photo attached when booking (see Appointment.attachmentImage).
     RowVersionRequest:
       type: object
       required: [rowVersion]

@@ -30,7 +30,6 @@ test.describe('Patient journey @tablet', () => {
     // Book straight from the confirmation (patient preselected).
     await page.getByRole('link', { name: 'حجز موعد عيادة' }).click();
     await expect(page.getByTestId('selected-patient')).toContainText(mrn);
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
     await page.getByLabel(/^الطبيب/).selectOption('doc-1');
     await page.getByLabel(/^نوع الموعد/).selectOption('type-new');
     await page.getByTestId('slot-picker').getByRole('button', { name: /متاح/ }).first().click();
@@ -101,21 +100,20 @@ test.describe('Patient journey @tablet', () => {
     // pat-0004 is a synthetic adult man: Gynecology and Pediatrics do not accept him (CL-07).
     await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0004');
     await expect(page.getByTestId('selected-patient')).toBeVisible();
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
+    await page.getByLabel(/^التخصص/).selectOption('spec-gyn');
     await expect(page.getByTestId('clinic-not-eligible')).toContainText('الإناث فقط');
     await expect(page.getByLabel(/^الطبيب/)).toBeDisabled();
     await expect(page.getByTestId('slot-picker')).toHaveCount(0);
-    await page.getByLabel(/^العيادة/).selectOption('cl-peds');
+    await page.getByLabel(/^التخصص/).selectOption('spec-peds');
     await expect(page.getByTestId('clinic-not-eligible')).toContainText('حتى سن 15');
-    await page.getByLabel(/^العيادة/).selectOption('cl-andro');
+    await page.getByLabel(/^التخصص/).selectOption('spec-andro');
     await expect(page.getByTestId('clinic-not-eligible')).toHaveCount(0);
-    await page.getByLabel(/^الطبيب/).selectOption({ label: 'د/ كريم فؤاد' });
+    await page.getByLabel(/^الطبيب/).selectOption('doc-5');
     await expect(page.getByTestId('slot-picker')).toBeVisible();
   });
 
   test('two receptionists cannot book the same slot', async ({ page }) => {
     await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0001');
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
     await page.getByLabel(/^الطبيب/).selectOption('doc-1');
     await page.getByLabel(/^نوع الموعد/).selectOption('type-new');
     const slot = page.getByTestId('slot-picker').getByRole('button', { name: /متاح/ }).first();

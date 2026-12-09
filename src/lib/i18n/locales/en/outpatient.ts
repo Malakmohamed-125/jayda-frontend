@@ -34,8 +34,11 @@ export const outpatient: LocaleShape<typeof ar> = {
   },
   book: {
     title: 'Book clinic appointment',
-    description: 'Choose the patient, clinic and doctor, then pick an available slot.',
-    steps: { patient: 'Patient', clinic: 'Clinic & doctor', slot: 'Slot', confirm: 'Confirm' },
+    attachment: 'Attached photo (optional)',
+    attachmentHint: 'For example a referral letter or a previous report.',
+    attachmentAlt: 'Photo attached to the booking',
+    description: 'Choose the patient and the doctor, then pick an available slot.',
+    steps: { patient: 'Patient', clinic: 'Doctor', slot: 'Slot', confirm: 'Confirm' },
     week: 'Week of {{from}} to {{to}}',
     previousWeek: 'Previous week',
     nextWeek: 'Next week',

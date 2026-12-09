@@ -33,10 +33,11 @@ const verifiedPatient = () =>
 const todaysBooked = () => db.appointments.filter((a) => a.status === 'booked');
 
 async function chooseClinicDoctor(ui: Ui) {
-  await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
-    name: 'عيادة النساء والتوليد',
+  // No clinic list since 10 Dec: the doctor decides the clinic.
+  expect(screen.queryByLabelText(/^العيادة/)).toBeNull();
+  await within(await screen.findByLabelText(/^الطبيب/)).findByRole('option', {
+    name: 'د/ أسامه القاضي · عيادة النساء والتوليد',
   });
-  await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
   await ui.user.selectOptions(screen.getByLabelText(/^الطبيب/), 'doc-1');
   await ui.user.selectOptions(screen.getByLabelText(/^نوع الموعد/), 'type-fu');
 }
@@ -51,8 +52,17 @@ describe('booking', () => {
     const open = await within(picker).findAllByRole('button', { name: /متاح/ });
     await ui.user.click(open[0]!);
     expect(open[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'التقاط صورة' })).toBeInTheDocument();
+    expect(screen.getByTestId('booking-photo-camera')).toHaveAttribute('capture', 'environment');
+    await ui.user.upload(
+      screen.getByTestId('booking-photo-library'),
+      new File([new Uint8Array([137, 80, 78, 71])], 'referral.png', { type: 'image/png' }),
+    );
+    expect(await screen.findByAltText('الصورة المرفقة بالحجز')).toBeInTheDocument();
     const before = db.appointments.length;
-    await ui.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
+    const confirm = screen.getByRole('button', { name: 'تأكيد الحجز' });
+    expect(confirm).toHaveAttribute('data-ready', 'true');
+    await ui.user.click(confirm);
     expect(await screen.findByTestId('booking-confirmed')).toHaveTextContent(patient.mrn);
     expect(db.appointments).toHaveLength(before + 1);
     expect(db.appointments.at(-1)).toMatchObject({
@@ -60,6 +70,7 @@ describe('booking', () => {
       isOverbook: false,
       typeId: 'type-fu',
     });
+    expect(db.appointments.at(-1)?.attachmentImage).toMatch(/^data:image\/png;base64,/);
   });
 
   it('shows only the reason, no doctors and no slots, when the clinic does not accept the patient (CL-07, CL-17)', async () => {
@@ -68,10 +79,16 @@ describe('booking', () => {
     )!;
     const ui = await renderAt(`/outpatient/book?patientId=${man.id}`);
     await screen.findByTestId('selected-patient');
-    await within(await screen.findByLabelText(/^العيادة/)).findByRole('option', {
-      name: 'عيادة النساء والتوليد',
+    await within(await screen.findByLabelText(/^التخصص/)).findByRole('option', {
+      name: 'النساء والتوليد',
     });
-    await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-gyn');
+    // Without a specialty, only doctors whose clinic accepts him are listed.
+    expect(
+      within(screen.getByLabelText(/^الطبيب/))
+        .getAllByRole('option')
+        .map((o) => o.getAttribute('value')),
+    ).toEqual(['', 'doc-4', 'doc-5']);
+    await ui.user.selectOptions(screen.getByLabelText(/^التخصص/), 'spec-gyn');
     expect(await screen.findByTestId('clinic-not-eligible')).toHaveTextContent(
       'هذه العيادة تستقبل الإناث فقط.',
     );
@@ -81,7 +98,7 @@ describe('booking', () => {
     expect(screen.queryByTestId('slot-picker')).not.toBeInTheDocument();
 
     // Andrology is fine for him: the notice goes away and his doctors appear.
-    await ui.user.selectOptions(screen.getByLabelText(/^العيادة/), 'cl-andro');
+    await ui.user.selectOptions(screen.getByLabelText(/^التخصص/), 'spec-andro');
     expect(screen.queryByTestId('clinic-not-eligible')).not.toBeInTheDocument();
     expect(within(screen.getByLabelText(/^الطبيب/)).getAllByRole('option')).toHaveLength(3);
   });
@@ -161,12 +178,15 @@ describe('booking', () => {
     expect(db.patients).toHaveLength(before);
   });
 
-  it('requires patient, clinic, doctor, type and slot', async () => {
+  it('requires patient, doctor, type and slot, and keeps Confirm grey until then', async () => {
     const ui = await renderAt('/outpatient/book');
     await screen.findByRole('combobox', { name: 'المريض' });
     const before = db.appointments.length;
-    await ui.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
-    expect(screen.getByLabelText(/^العيادة/)).toHaveAttribute('aria-invalid', 'true');
+    const confirm = screen.getByRole('button', { name: 'تأكيد الحجز' });
+    expect(confirm).toHaveAttribute('data-ready', 'false');
+    expect(confirm).toHaveAccessibleDescription(/4/);
+    await ui.user.click(confirm);
+    expect(screen.getByLabelText(/^الطبيب/)).toHaveAttribute('aria-invalid', 'true');
     expect(db.appointments).toHaveLength(before);
   });
 

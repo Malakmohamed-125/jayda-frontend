@@ -226,6 +226,14 @@ export const outpatientHandlers = [
         if (slot.overbookRemaining <= 0) return problem(409, 'SLOT_UNAVAILABLE');
         overbook = true;
       }
+      const image = body.attachmentImage ?? null;
+      if (
+        image &&
+        (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 1_500_000)
+      )
+        return problem(400, 'VALIDATION_FAILED', {
+          errors: [{ field: 'attachmentImage', code: 'invalid' }],
+        });
       const appointment = bookIntoSlot(db, {
         patient,
         slot,
@@ -234,6 +242,7 @@ export const outpatientHandlers = [
         byName: auth.user.displayNameAr,
         overbook,
         notes: body.notes ?? null,
+        attachmentImage: image,
       });
       return json(appointment, 201);
     });

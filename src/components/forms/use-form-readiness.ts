@@ -18,3 +18,12 @@ export function useFormReadiness<TValues extends FieldValues>(
     return { ready: false, missing: fields.size };
   }, [schema, values]);
 }
+
+/** Readiness from a form's current validation errors (one entry per field that needs attention). */
+export function formReadiness(errors: Record<string, unknown>): {
+  ready: boolean;
+  missing: number;
+} {
+  const missing = Object.keys(errors).length;
+  return { ready: missing === 0, missing };
+}

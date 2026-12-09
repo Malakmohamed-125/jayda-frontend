@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -50,6 +52,24 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
     invalidate: [clinicalKeys.patient(patientId)],
     onDone: onClose,
   });
+  const g = int(gravida);
+  const p = int(para);
+  const c = int(cs);
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!lmp && !edd) next.lmp = 'required';
+    if (lmp && !isIsoDate(lmp)) next.lmp = 'invalid_format';
+    else if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
+    if (edd && !isIsoDate(edd)) next.edd = 'invalid_format';
+    if (!Number.isInteger(g) || g < 1 || g > 30)
+      next.gravida = gravida ? 'out_of_range' : 'required';
+    if (!Number.isInteger(p) || p < 0 || p > 30) next.para = para ? 'out_of_range' : 'required';
+    else if (Number.isInteger(g) && p >= g) next.para = 'out_of_range';
+    if (!Number.isInteger(c) || c < 0 || c > 10 || (Number.isInteger(p) && c > p))
+      next.previousCsCount = 'out_of_range';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -57,20 +77,7 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
       data-testid="pregnancy-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const g = int(gravida);
-        const p = int(para);
-        const c = int(cs);
-        const next: Record<string, string> = {};
-        if (!lmp && !edd) next.lmp = 'required';
-        if (lmp && !isIsoDate(lmp)) next.lmp = 'invalid_format';
-        else if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
-        if (edd && !isIsoDate(edd)) next.edd = 'invalid_format';
-        if (!Number.isInteger(g) || g < 1 || g > 30)
-          next.gravida = gravida ? 'out_of_range' : 'required';
-        if (!Number.isInteger(p) || p < 0 || p > 30) next.para = para ? 'out_of_range' : 'required';
-        else if (Number.isInteger(g) && p >= g) next.para = 'out_of_range';
-        if (!Number.isInteger(c) || c < 0 || c > 10 || (Number.isInteger(p) && c > p))
-          next.previousCsCount = 'out_of_range';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length) return;
         void command
@@ -141,9 +148,14 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.obstetrics.savePregnancy')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.obstetrics.savePregnancy')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -209,7 +221,7 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
     : null;
   const setBaby = (i: number, patch: Partial<NewbornDraft>) =>
     setNewborns((list) => list.map((n, j) => (i === j ? { ...n, ...patch } : n)));
-  const submit = () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     const at = fromHospitalLocal(deliveredAt);
     if (!at) next.deliveredAt = 'invalid_format';
@@ -229,6 +241,12 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
       if (n.apgar10 && (!Number.isInteger(int(n.apgar10)) || int(n.apgar10) > 10))
         next[`newborns.${i}.apgar10`] = 'out_of_range';
     });
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+  const submit = () => {
+    const next = findErrors();
+    const at = fromHospitalLocal(deliveredAt);
     setErrors(next);
     if (Object.keys(next).length || !at) return;
     void command
@@ -445,9 +463,14 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.obstetrics.saveDelivery')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.obstetrics.saveDelivery')}
+        </SubmitButton>
       </div>
     </form>
   );

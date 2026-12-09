@@ -221,6 +221,17 @@ export const common = {
       surgery: 'العمليات الجراحية',
     },
   },
+  photo: {
+    take: 'التقاط صورة',
+    choose: 'اختيار من الصور',
+    remove: 'حذف الصورة',
+    processing: 'جارٍ تجهيز الصورة…',
+    errors: {
+      not_an_image: 'الملف المختار ليس صورة',
+      too_large: 'الصورة كبيرة جدًا (الحد الأقصى 15 ميجابايت)',
+      unreadable: 'تعذّر قراءة الصورة. جرّب صورة JPEG أو PNG',
+    },
+  },
   pagination: {
     showing: 'عرض {{count}} من {{total}}',
   },

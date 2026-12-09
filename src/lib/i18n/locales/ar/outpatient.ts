@@ -31,8 +31,11 @@ export const outpatient = {
   },
   book: {
     title: 'حجز موعد عيادة',
-    description: 'اختر المريض والعيادة والطبيب ثم اختر موعداً متاحاً.',
-    steps: { patient: 'المريض', clinic: 'العيادة والطبيب', slot: 'الموعد', confirm: 'التأكيد' },
+    attachment: 'صورة مرفقة (اختياري)',
+    attachmentHint: 'مثل خطاب تحويل أو تقرير سابق.',
+    attachmentAlt: 'الصورة المرفقة بالحجز',
+    description: 'اختر المريض والطبيب ثم اختر موعداً متاحاً.',
+    steps: { patient: 'المريض', clinic: 'الطبيب', slot: 'الموعد', confirm: 'التأكيد' },
     week: 'الأسبوع من {{from}} إلى {{to}}',
     previousWeek: 'الأسبوع السابق',
     nextWeek: 'الأسبوع التالي',

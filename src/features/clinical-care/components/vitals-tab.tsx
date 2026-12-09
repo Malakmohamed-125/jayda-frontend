@@ -9,8 +9,9 @@ import {
   OfflineCaptureNotice,
 } from '@/components/feedback/offline-capture-notice';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -79,7 +80,7 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
     setTakenAt(nowHospitalLocal());
   }
 
-  const validate = () => {
+  const findErrors = () => {
     const next: typeof errors = {};
     ENTRY_MEASURES.forEach((m) => {
       const code = vitalEntryError(m, values[m]);
@@ -99,8 +100,13 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
       Number(values.bpDia) >= Number(values.bpSys)
     )
       next.bpDia = 'mismatch';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+  const validate = () => {
+    const next = findErrors();
     setErrors(next);
-    return Object.keys(next).length === 0 ? iso : null;
+    return Object.keys(next).length === 0 ? fromHospitalLocal(takenAt) : null;
   };
 
   const set = (m: EntryMeasure, v: string) => setValues((prev) => ({ ...prev, [m]: v }));
@@ -195,9 +201,14 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
         }
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.vitals.save')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.vitals.save')}
+        </SubmitButton>
       </div>
     </form>
   );

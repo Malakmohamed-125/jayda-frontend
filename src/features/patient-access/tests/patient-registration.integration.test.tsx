@@ -113,7 +113,7 @@ describe('patient registration (integration)', () => {
     expect(screen.queryByTestId('registered-mrn')).not.toBeInTheDocument();
 
     // Both ways in: the camera button and the photo library button open their own file input.
-    expect(screen.getByTestId('identifier-photo-camera-0')).toHaveAttribute(
+    expect(screen.getByTestId('identifier-photo-0-camera')).toHaveAttribute(
       'capture',
       'environment',
     );
@@ -121,7 +121,7 @@ describe('patient registration (integration)', () => {
     const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'passport.png', {
       type: 'image/png',
     });
-    await user.upload(screen.getByTestId('identifier-photo-library-0'), photo);
+    await user.upload(screen.getByTestId('identifier-photo-0-library'), photo);
     expect(await screen.findByAltText('صورة مستند الرقم 1')).toHaveAttribute(
       'src',
       expect.stringMatching(/^data:image\/png;base64,/),
@@ -139,7 +139,7 @@ describe('patient registration (integration)', () => {
     const { user } = await renderPage();
     await user.click(await screen.findByRole('button', { name: 'إضافة رقم' }));
     const text = new File(['hello'], 'notes.txt', { type: 'text/plain' });
-    fireEvent.change(screen.getByTestId('identifier-photo-library-0'), {
+    fireEvent.change(screen.getByTestId('identifier-photo-0-library'), {
       target: { files: [text] },
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('الملف المختار ليس صورة');

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -42,6 +44,14 @@ export function MergeDialog({ survivor, onClose }: { survivor: Patient; onClose:
     </tr>
   );
   const d = duplicate.data;
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!duplicateId) next.duplicatePatientId = 'required';
+    if (reason.trim().length < 10) next.reason = reason.trim() ? 'too_short' : 'required';
+    if (!d || confirm.trim().toUpperCase() !== d.mrn.toUpperCase()) next.confirmMrn = 'mismatch';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent
@@ -55,11 +65,7 @@ export function MergeDialog({ survivor, onClose }: { survivor: Patient; onClose:
           data-testid="merge-form"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            if (!duplicateId) next.duplicatePatientId = 'required';
-            if (reason.trim().length < 10) next.reason = reason.trim() ? 'too_short' : 'required';
-            if (!d || confirm.trim().toUpperCase() !== d.mrn.toUpperCase())
-              next.confirmMrn = 'mismatch';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length || !duplicateId) return;
             void command
@@ -150,14 +156,16 @@ export function MergeDialog({ survivor, onClose }: { survivor: Patient; onClose:
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              {...readiness}
               variant="danger"
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={command.isPending || command.isBlocked}
               data-testid="confirm-merge"
             >
-              {command.isPending ? t('common.states.saving') : t('patients.merge.submit')}
-            </Button>
+              {t('patients.merge.submit')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

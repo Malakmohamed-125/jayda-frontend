@@ -316,7 +316,7 @@ describe('admission details and lists', () => {
     await ui.user.click(within(tile).getByTestId('bed-203-B-out_of_service'));
     const dialog = await screen.findByRole('dialog');
     await ui.user.click(within(dialog).getByTestId('confirm-bed-status'));
-    expect(await within(dialog).findByText(/مطلوب/)).toBeInTheDocument();
+    expect(await within(dialog).findAllByText(/مطلوب/)).not.toHaveLength(0);
     await ui.user.type(within(dialog).getByLabelText(/^سبب الإيقاف/), 'صيانة السرير');
     await ui.user.click(within(dialog).getByTestId('confirm-bed-status'));
     await waitFor(() => expect(screen.getByTestId('bed-203-B')).toHaveTextContent('خارج الخدمة'));
@@ -352,7 +352,7 @@ describe('admission details and lists', () => {
     await ui.user.click(await screen.findByRole('button', { name: 'إنهاء' }));
     const dialog = await screen.findByRole('dialog');
     await ui.user.click(within(dialog).getByRole('button', { name: 'إنهاء' }));
-    expect(await within(dialog).findByText(/مطلوب/)).toBeInTheDocument();
+    expect(await within(dialog).findAllByText(/مطلوب/)).not.toHaveLength(0);
     await ui.user.type(within(dialog).getByLabelText(/^السبب/), 'ربط بالخطأ');
     await ui.user.click(within(dialog).getByRole('button', { name: 'إنهاء' }));
     expect(await screen.findByText('ربط بالخطأ')).toBeInTheDocument();

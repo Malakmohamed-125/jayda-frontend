@@ -443,6 +443,7 @@ export function bookIntoSlot(
     byName: string;
     overbook: boolean;
     notes: string | null;
+    attachmentImage?: string | null;
   },
 ): Appointment {
   const { patient, slot } = input;
@@ -479,6 +480,7 @@ export function bookIntoSlot(
     queueNo: null,
     visitId: null,
     notes: input.notes,
+    attachmentImage: input.attachmentImage ?? null,
     bookedAt: now,
     bookedByName: input.byName,
     rowVersion: 1,

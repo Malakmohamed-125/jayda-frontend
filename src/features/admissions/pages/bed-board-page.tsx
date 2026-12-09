@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { PageHeader } from '@/components/feedback/page-header';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -227,13 +228,16 @@ function BedStatusDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={!needsReason || reason.trim().length >= 3}
+              missing={needsReason && reason.trim().length < 3 ? 1 : 0}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={command.isPending || command.isBlocked}
               data-testid="confirm-bed-status"
             >
-              {command.isPending ? t('common.states.saving') : title}
-            </Button>
+              {title}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

@@ -90,7 +90,7 @@ describe('allergies and problems', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=allergies`, 'doctor1'));
     const allergyForm = await screen.findByTestId('allergy-form');
     await ui.user.click(within(allergyForm).getByRole('button', { name: 'إضافة حساسية' }));
-    expect(await within(allergyForm).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(allergyForm).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.type(within(allergyForm).getByLabelText(/^المادة/), 'Latex');
     await ui.user.type(within(allergyForm).getByLabelText(/^رد الفعل/), 'حكة');
     await ui.user.selectOptions(within(allergyForm).getByLabelText(/^الشدة/), 'moderate');
@@ -136,7 +136,7 @@ describe('orders and summary', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=orders`, 'doctor1'));
     const form = await screen.findByTestId('order-form');
     await ui.user.click(within(form).getByRole('button', { name: 'إرسال الطلب' }));
-    expect(await within(form).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(form).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.selectOptions(within(form).getByLabelText(/^النوع/), 'imaging');
     const test = within(form).getByLabelText(/^الفحص/);
     await ui.user.selectOptions(test, within(test).getAllByRole('option')[1]!);

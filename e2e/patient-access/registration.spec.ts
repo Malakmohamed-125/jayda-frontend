@@ -49,7 +49,7 @@ test.describe('Patient registration @tablet', () => {
     ).toBeVisible();
 
     await expect(page.getByRole('button', { name: 'التقاط صورة' })).toBeVisible();
-    await page.getByTestId('identifier-photo-library-0').setInputFiles({
+    await page.getByTestId('identifier-photo-0-library').setInputFiles({
       name: 'passport.png',
       mimeType: 'image/png',
       buffer: Buffer.from(

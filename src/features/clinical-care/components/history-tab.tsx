@@ -4,6 +4,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,20 +75,26 @@ function HistoryForm({
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
-  const submit = async () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     HISTORY_CONDITIONS.forEach((c) => {
       if (typeof draft.conditions[c] !== 'boolean') next[`conditions.${c}`] = 'required';
     });
     if (draft.answeredByName.trim().length < 2) next.answeredByName = 'required';
-    let intake: string | null = null;
     if (draft.lastOralIntakeAt) {
-      intake = fromHospitalLocal(draft.lastOralIntakeAt);
+      const intake = fromHospitalLocal(draft.lastOralIntakeAt);
       if (!intake) next.lastOralIntakeAt = 'invalid_format';
       else if (isInFuture(intake)) next.lastOralIntakeAt = 'out_of_range';
     }
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+
+  const submit = async () => {
+    const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length) return;
+    const intake = draft.lastOralIntakeAt ? fromHospitalLocal(draft.lastOralIntakeAt) : null;
     const result = await command.submit({
       encounterId: encounter.id,
       conditions: draft.conditions as Conditions,
@@ -220,9 +228,14 @@ function HistoryForm({
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.history.save')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.history.save')}
+        </SubmitButton>
       </div>
     </form>
   );

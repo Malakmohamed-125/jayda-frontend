@@ -1978,6 +1978,8 @@ export interface components {
       queueNo?: number | null;
       visitId?: string | null;
       notes?: string | null;
+      /** @description PROVISIONAL (10 Dec, Malak): photo attached when booking (for example a referral letter or a previous report), as a JPEG, PNG or WebP data URL downscaled by the client. Storage and retention are an open decision, as for identifier photos (CL-05). */
+      attachmentImage?: string | null;
       /** Format: date-time */
       bookedAt: string;
       bookedByName: string;
@@ -2005,6 +2007,8 @@ export interface components {
       source: components['schemas']['AppointmentSource'];
       overbook?: boolean;
       notes?: string | null;
+      /** @description PROVISIONAL photo attached when booking (see Appointment.attachmentImage). */
+      attachmentImage?: string | null;
     };
     RowVersionRequest: {
       rowVersion: number;

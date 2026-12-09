@@ -8,6 +8,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness, useFormReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +63,7 @@ function NewNoteForm({ encounterId }: { encounterId: string }) {
     },
   });
   const noteType = useWatch({ control: form.control, name: 'noteType' });
+  const readiness = useFormReadiness(noteSchema, form.control);
   if (types.length === 0) return null;
   return (
     <form
@@ -98,9 +101,14 @@ function NewNoteForm({ encounterId }: { encounterId: string }) {
       ) : null}
       <MutationOutcomeAlert outcome={command.outcome} onVerify={() => void command.verify()} />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.notes.add')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.notes.add')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -118,6 +126,10 @@ function AmendDialog({ note, onClose }: { note: Note; onClose: () => void }) {
   });
   const bodyError = touched && body.trim().length === 0;
   const reasonError = touched && reason.trim().length < 3;
+  const readiness = formReadiness({
+    ...(body.trim().length === 0 ? { body: 'required' } : {}),
+    ...(reason.trim().length < 3 ? { reason: 'required' } : {}),
+  });
   return (
     <Dialog open onOpenChange={(open) => !open && !command.isPending && onClose()}>
       <DialogContent
@@ -153,9 +165,14 @@ function AmendDialog({ note, onClose }: { note: Note; onClose: () => void }) {
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.actions.close')}
             </Button>
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.notes.saveAmendment')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.notes.saveAmendment')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

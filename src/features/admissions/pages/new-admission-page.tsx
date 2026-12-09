@@ -6,6 +6,8 @@ import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { PageHeader } from '@/components/feedback/page-header';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DateInput } from '@/components/forms/date-input';
@@ -80,7 +82,7 @@ export function NewAdmissionPage() {
   const needsPayerName =
     (ref?.contractClients.find((c) => c.id === client)?.kind ?? 'self_pay') !== 'self_pay';
 
-  const submit = () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     if (!patientId) next.patientId = 'required';
     if (!doctorId) next.attendingDoctorId = 'required';
@@ -101,6 +103,12 @@ export function NewAdmissionPage() {
         next[`companions.${String(i)}.relationship`] = 'required';
     });
     if (isMinor && override.trim().length < 5) next.guardianOverrideReason = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+
+  const submit = () => {
+    const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length || !patientId) return;
     const episode = episodeId ? { type: 'pregnancy' as const, id: episodeId, label: null } : null;
@@ -395,13 +403,15 @@ export function NewAdmissionPage() {
               hideKinds={['validation']}
             />
             <div className="flex justify-end">
-              <Button
-                type="submit"
+              <SubmitButton
+                {...readiness}
+                pending={command.isPending}
+                pendingLabel={t('admissions.form.submitting')}
                 disabled={command.isPending || command.isBlocked || Boolean(activeAdmission)}
                 data-testid="submit-admission"
               >
-                {command.isPending ? t('admissions.form.submitting') : t('admissions.form.submit')}
-              </Button>
+                {t('admissions.form.submit')}
+              </SubmitButton>
             </div>
           </form>
         </CardContent>

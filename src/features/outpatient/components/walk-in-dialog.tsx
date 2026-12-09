@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -163,13 +164,22 @@ export function WalkInDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={walkIn.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={valid}
+              missing={
+                [
+                  patientId !== null && !unverified && !inactive,
+                  clinicId !== '' && eligibility.ok,
+                  doctorId !== '',
+                  confirmed,
+                ].filter((ok) => !ok).length
+              }
+              pending={walkIn.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={walkIn.isPending || walkIn.isBlocked}
-              aria-busy={walkIn.isPending}
             >
-              {walkIn.isPending ? t('common.states.saving') : t('outpatient.queue.walkIn.submit')}
-            </Button>
+              {t('outpatient.queue.walkIn.submit')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

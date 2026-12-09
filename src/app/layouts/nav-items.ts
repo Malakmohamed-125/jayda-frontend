@@ -80,10 +80,10 @@ const P = PERMISSIONS;
 
 /**
  * Sidebar by module, in the order of the patient's journey (UX-04, layout agreed 9 Dec).
- * Module 2 lists the clinical overview, My clinic day, results and surgical cases (Malak,
- * 9 Dec). Every part of a patient's chart (history, notes, vitals, medications, orders,
- * obstetrics, consent forms, clinical discharge) opens from the clinical overview: choose the
- * patient, then the tab. Items, groups and modules the user may not open are hidden
+ * Module 2 lists the clinical overview, My clinic day, results, surgical cases and clinical
+ * discharge (Malak, 10 Dec). Clinical discharge opens the in-patient list with the discharge
+ * part preselected. The other parts of a patient's chart (history, notes, vitals, medications,
+ * orders, obstetrics, consent forms) open from the clinical overview: patient, then tab. Items, groups and modules the user may not open are hidden
  * (presentation only; the server checks every request).
  */
 export const NAV_MODULES: NavModule[] = [
@@ -199,6 +199,17 @@ export const NAV_MODULES: NavModule[] = [
             to: '/clinical/or',
             labelKey: 'common.nav.items.surgery',
             icon: HeartPulse,
+            permission: P.clinicalRead,
+          },
+        ],
+      },
+      {
+        labelKey: 'common.nav.sections.endOfCare',
+        items: [
+          {
+            to: '/clinical/ward?tab=discharge',
+            labelKey: 'common.nav.items.clinicalDischarge',
+            icon: LogOut,
             permission: P.clinicalRead,
           },
         ],
