@@ -24,4 +24,26 @@ test.describe('Application shell @tablet', () => {
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${String(v.nodes.length)}`)).toEqual([]);
   });
+
+  test('Today page: reception sees the front desk and searches before registering', async ({
+    page,
+  }) => {
+    await signIn(page, 'reception1');
+    await expect(page.getByTestId('today-front-desk')).toBeVisible();
+    await page.getByLabel('ابحث عن مريض', { exact: true }).fill('J-100001');
+    await page.getByRole('button', { name: 'بحث', exact: true }).click();
+    await expect(page).toHaveURL(/\/patients\?q=J-100001/);
+    await expect(page.getByTestId('patient-results').getByRole('link').first()).toBeVisible();
+  });
+
+  test('Today page: the admission desk sees beds, not the front desk', async ({ page }) => {
+    await signIn(page, 'admission1');
+    await expect(page.getByTestId('today-inpatients')).toBeVisible();
+    await expect(page.getByTestId('today-front-desk')).toHaveCount(0);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .exclude('#jayda-mock-toolbar')
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${String(v.nodes.length)}`)).toEqual([]);
+  });
 });

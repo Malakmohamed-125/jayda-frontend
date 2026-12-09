@@ -69,13 +69,13 @@ describe('application shell (integration)', () => {
     await signInAs('reception1');
     const { user, router } = renderApp('/patients/new');
     await user.type(await screen.findByLabelText(/الاسم بالعربية/), 'سلمى');
-    await user.click(screen.getAllByRole('link', { name: 'الرئيسية' })[0]!);
+    await user.click(screen.getAllByRole('link', { name: 'اليوم' })[0]!);
     expect(await screen.findByText('تغييرات غير محفوظة')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'متابعة التعديل' }));
     expect(router.state.location.pathname).toBe('/patients/new');
     expect(screen.getByLabelText(/الاسم بالعربية/)).toHaveValue('سلمى');
 
-    await user.click(screen.getAllByRole('link', { name: 'الرئيسية' })[0]!);
+    await user.click(screen.getAllByRole('link', { name: 'اليوم' })[0]!);
     await user.click(await screen.findByRole('button', { name: 'تجاهل التغييرات' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
