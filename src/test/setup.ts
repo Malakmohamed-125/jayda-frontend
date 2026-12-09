@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import '@/lib/i18n/types';
 import { i18n } from '@/lib/i18n/i18n';
@@ -8,6 +8,12 @@ import { mockClock } from '@/mocks/clock';
 import { resetMockDb } from '@/mocks/db';
 import { scenarios } from '@/mocks/scenarios/scenarios';
 import { server } from '@/mocks/server';
+
+// Screens such as the encounter workspace load several queries before they render. On shared CI
+// runners with coverage instrumentation that can take longer than Testing Library's 1 s default,
+// which made findBy* queries flaky. This only changes how long a query waits; no assertion is
+// relaxed.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lacks ResizeObserver (used by Radix for layout measurement). Inert stub, test-only.
 if (!('ResizeObserver' in globalThis)) {
