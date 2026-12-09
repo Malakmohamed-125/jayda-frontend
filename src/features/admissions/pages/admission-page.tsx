@@ -31,7 +31,10 @@ export function AdmissionPage() {
   const lang = i18n.language;
   const { admissionId = '' } = useParams();
   const query = useAdmission(admissionId);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const { hash } = useLocation();
+  // Opened from Discharge administration › Process discharge (#exit): start with the exit dialog.
+  const [dialog, setDialog] = useState<Dialog>(() => (hash === '#exit' ? 'exit' : null));
+  const canManage = usePermission(PERMISSIONS.admissionManage);
   const canSeeClinical = usePermission(PERMISSIONS.clinicalRead);
   const packet = useAdmissionCommand({
     run: (rowVersion: number, key) => requestPacket(admissionId, rowVersion, key),
@@ -43,7 +46,6 @@ export function AdmissionPage() {
     run: (v: { id: string; rowVersion: number }, key) =>
       endCompanion(admissionId, v.id, v.rowVersion, key),
   });
-  const { hash } = useLocation();
   const loaded = query.isSuccess;
   // Opened from Documents › Admission packet: bring the packet card into view.
   useEffect(() => {
@@ -371,7 +373,9 @@ export function AdmissionPage() {
       {dialog === 'companion' ? (
         <CompanionDialog admission={a} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog === 'exit' ? <ExitDialog admission={a} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'exit' && active && canManage ? (
+        <ExitDialog admission={a} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog === 'print' ? <PacketPrint admission={a} onClose={() => setDialog(null)} /> : null}
     </div>
   );

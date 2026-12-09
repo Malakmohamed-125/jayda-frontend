@@ -45,6 +45,38 @@ test.describe('Application shell @tablet', () => {
     expect(results.violations.map((v) => `${v.id}: ${String(v.nodes.length)}`)).toEqual([]);
   });
 
+  test('the sidebar scrolls on its own; Discharge Administration lists only pending discharges', async ({
+    page,
+  }) => {
+    await page.goto('/sign-in');
+    await page.waitForFunction(() => window.__jaydaMock !== undefined);
+    await page.evaluate(() => window.__jaydaMock?.reset('demo'));
+    await page.reload();
+    await page.getByTestId('sign-in-demo').click();
+    const nav = page.getByTestId('sidebar-nav');
+    await expect(nav).toBeVisible();
+    // The menu is taller than the screen: it gets its own scrollbar instead of growing the page.
+    const box = await nav.evaluate((el) => ({
+      overflow: getComputedStyle(el).overflowY,
+      scrollable: el.scrollHeight > el.clientHeight,
+    }));
+    expect(box).toEqual({ overflow: 'auto', scrollable: true });
+    const link = nav.getByRole('link', { name: 'إدارة الخروج', exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page).toHaveURL(/\/admissions\/discharge$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'إدارة الخروج' })).toBeVisible();
+    const table = page.getByTestId('discharge-table');
+    // The prototype has two clinically cleared stays (29198, 29210); the others are not listed.
+    await expect(table.getByRole('row')).toHaveCount(3);
+    await expect(table).toContainText('29198');
+    await expect(table).toContainText('29210');
+    await expect(table).not.toContainText('29220');
+    await table.getByTestId('process-discharge').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog').getByLabel(/^نوع الخروج/)).toBeVisible();
+  });
+
   test('switches to English (LTR)', async ({ page }) => {
     await signIn(page, 'reception1');
     await page.getByTestId('language-switcher').click();

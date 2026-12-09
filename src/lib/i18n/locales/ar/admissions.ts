@@ -22,6 +22,12 @@ export const admissions = {
     discharge_pending: 'في انتظار الخروج',
     discharged: 'خرج',
   },
+  dischargeAdmin: {
+    title: 'إدارة الخروج',
+    description: 'المرضى الذين لديهم طلب خروج معلق (تم الإخلاء الطبي).',
+    process: 'تنفيذ الخروج',
+    empty: 'لا توجد طلبات خروج معلقة',
+  },
   dischargeTypes: {
     routine: 'خروج عادي',
     against_medical_advice: 'خروج على مسؤوليته',

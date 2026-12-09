@@ -152,7 +152,7 @@ export const NAV_MODULES: NavModule[] = [
             permission: P.admissionRead,
           },
           {
-            to: '/admissions?status=discharge_pending',
+            to: '/admissions/discharge',
             labelKey: 'common.nav.items.dischargeAdmin',
             icon: LogOut,
             permission: P.admissionRead,

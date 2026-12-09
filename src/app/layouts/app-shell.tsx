@@ -71,7 +71,7 @@ export function AppShell() {
       <aside
         id="app-sidebar"
         className={cn(
-          'fixed inset-y-0 start-0 z-40 flex w-66 flex-col border-e border-slate-200 bg-white transition-transform lg:static',
+          'fixed inset-y-0 start-0 z-40 flex w-66 flex-col border-e border-slate-200 bg-white transition-transform lg:sticky lg:top-0 lg:h-[calc(100vh-2rem)] lg:self-start',
           menuOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full',
         )}
       >
@@ -95,7 +95,11 @@ export function AppShell() {
             <X aria-hidden="true" />
           </Button>
         </div>
-        <nav aria-label={t('common.nav.main')} className="flex-1 overflow-y-auto p-3">
+        <nav
+          aria-label={t('common.nav.main')}
+          data-testid="sidebar-nav"
+          className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--color-slate-300)_transparent] [scrollbar-gutter:stable] overflow-y-auto p-3"
+        >
           {modules.map((module) => (
             <section key={module.labelKey} className="mb-5" aria-label={t(module.labelKey)}>
               <h2 className="mb-2 border-b border-slate-200 px-2 pb-1 text-xs font-bold text-teal-800">

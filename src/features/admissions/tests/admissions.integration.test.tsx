@@ -297,6 +297,33 @@ describe('admission details and lists', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('discharge administration lists only pending discharge requests and opens the exit dialog', async () => {
+    const pending = db.atd.admissions[1]!;
+    clinicallyClear(pending.encounterId!);
+    const stillIn = db.atd.admissions.find((a) => a.status === 'admitted')!;
+    const ui = await act(() => renderAt('/admissions/discharge', 'admission1'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'إدارة الخروج' })).toBeVisible();
+    const table = await screen.findByTestId('discharge-table');
+    expect(within(table).getByText(pending.admissionNo)).toBeInTheDocument();
+    expect(within(table).queryByText(stillIn.admissionNo)).not.toBeInTheDocument();
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(
+      db.atd.admissions.filter((a) => a.status === 'discharge_pending').length,
+    );
+    const process = within(table).getAllByTestId('process-discharge')[0]!;
+    expect(process).toHaveTextContent('تنفيذ الخروج');
+    await ui.user.click(within(rows[0]!).getByTestId('process-discharge'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/^نوع الخروج/)).toBeInTheDocument();
+  });
+
+  it('discharge administration hides Process discharge from users who cannot manage admissions', async () => {
+    clinicallyClear(db.atd.admissions[1]!.encounterId!);
+    await act(() => renderAt('/admissions/discharge', 'billing1'));
+    await screen.findByTestId('discharge-table');
+    expect(screen.queryByTestId('process-discharge')).not.toBeInTheDocument();
+  });
+
   it('filters the admissions list by status and text', async () => {
     const ui = await act(() => renderAt('/admissions', 'admission1'));
     const table = await screen.findByTestId('admissions-table');

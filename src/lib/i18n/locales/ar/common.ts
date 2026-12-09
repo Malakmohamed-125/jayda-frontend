@@ -92,7 +92,7 @@ export const common = {
       visits: 'الزيارات والحلقات العلاجية',
       admissions: 'الدخول والتحويل',
       beds: 'الغرف ولوحة الأسرّة',
-      dischargeAdmin: 'إجراءات الخروج',
+      dischargeAdmin: 'إدارة الخروج',
       clinicalOverview: 'نظرة طبية عامة',
       myDay: 'قائمتي اليوم (العيادة)',
       chart: 'الملف الطبي للمريض',

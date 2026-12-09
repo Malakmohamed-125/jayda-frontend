@@ -95,7 +95,7 @@ export const common: LocaleShape<typeof ar> = {
       visits: 'Visits & episodes',
       admissions: 'Admissions & transfers',
       beds: 'Rooms & bed board',
-      dischargeAdmin: 'Discharge administration',
+      dischargeAdmin: 'Discharge Administration',
       clinicalOverview: 'Clinical overview',
       myDay: 'My clinic day',
       chart: 'Patient clinical chart',

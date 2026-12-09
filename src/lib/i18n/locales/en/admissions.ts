@@ -25,6 +25,12 @@ export const admissions: LocaleShape<typeof ar> = {
     discharge_pending: 'Discharge pending',
     discharged: 'Discharged',
   },
+  dischargeAdmin: {
+    title: 'Discharge Administration',
+    description: 'Patients with a pending discharge request (clinically cleared).',
+    process: 'Process Discharge',
+    empty: 'No pending discharge requests',
+  },
   dischargeTypes: {
     routine: 'Routine discharge',
     against_medical_advice: 'Left against medical advice',
