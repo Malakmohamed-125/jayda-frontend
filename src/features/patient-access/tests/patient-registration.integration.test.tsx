@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
@@ -74,6 +74,54 @@ describe('patient registration (integration)', () => {
       'href',
       `/outpatient/book?patientId=${created.id}`,
     );
+  });
+
+  it('saves people related to the patient with their relationship and shows them after registration', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    await user.click(screen.getByLabelText(/تحققت من هوية المريض/));
+    const section = await screen.findByTestId('registration-related-persons');
+    await user.click(within(section).getByRole('button', { name: 'إضافة شخص مرتبط' }));
+    const row = within(section).getByTestId('related-person-0');
+    const relation = within(row).getByLabelText(/صلة القرابة/);
+    // The four relationships of the registration screen.
+    expect(
+      within(relation)
+        .getAllByRole('option')
+        .map((o) => o.getAttribute('value')),
+    ).toEqual(['', 'spouse', 'guarantor', 'guardian', 'consent_signatory']);
+    await user.selectOptions(relation, 'consent_signatory');
+    await user.type(within(row).getByLabelText(/^الاسم/), 'عادل حسن محمود');
+    await user.type(within(row).getByLabelText(/الرقم القومي/), NID);
+    await user.type(within(row).getByLabelText(/الموبايل/), '0101111222');
+    await submit(user);
+    // The patient's own national ID and a short phone are refused on the row.
+    expect(
+      await within(row).findByText(/نفس الرقم القومي للمريض|الرقم القومي للمريض/),
+    ).toBeInTheDocument();
+    expect(within(row).getByText(/رقم الموبايل غير صحيح/)).toBeInTheDocument();
+    await user.clear(within(row).getByLabelText(/الرقم القومي/));
+    await user.type(within(row).getByLabelText(/الرقم القومي/), '28001010101015');
+    await user.clear(within(row).getByLabelText(/الموبايل/));
+    await user.type(within(row).getByLabelText(/الموبايل/), '01099998888');
+    const before = db.relatedPersons.length;
+    await submit(user);
+
+    await screen.findByTestId('registered-mrn');
+    const created = db.patients.at(-1)!;
+    expect(db.relatedPersons).toHaveLength(before + 1);
+    expect(db.relatedPersons.at(-1)).toMatchObject({
+      patientId: created.id,
+      relation: 'consent_signatory',
+      fullName: 'عادل حسن محمود',
+      nationalId: '28001010101015',
+      phone: '01099998888',
+      isConsentSignatory: true,
+    });
+    const saved = await screen.findByTestId('registered-related-persons');
+    await within(saved).findByText(/عادل حسن محمود/);
+    expect(saved).toHaveTextContent('مفوض بالتوقيع على الإقرارات');
+    expect(saved).toHaveTextContent('01099998888');
   });
 
   it('requires an explicit "different person" confirmation for warning duplicates and records the override', async () => {

@@ -7,12 +7,22 @@ import {
   listAppointmentTypes,
   listClinics,
   listDoctors,
+  listPayers,
   listQueue,
   listSlots,
   listSpecialties,
 } from '../api/outpatient.api';
 import { outpatientKeys } from '../api/outpatient-query-keys';
 import type { AppointmentFilters, QueueFilters } from '../types/outpatient.types';
+
+/** Contract clients and price tiers for outpatient visits (requirement 3.3). */
+export function usePayers() {
+  return useQuery({
+    queryKey: outpatientKeys.reference('payers'),
+    queryFn: ({ signal }) => listPayers(signal),
+    staleTime: staleTimes.referenceData,
+  });
+}
 
 /** Reference data changes rarely: long stale time, shared by every outpatient screen. */
 export function useOutpatientReference() {

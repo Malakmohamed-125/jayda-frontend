@@ -28,6 +28,13 @@ export const admissions = {
     process: 'تنفيذ الخروج',
     empty: 'لا توجد طلبات خروج معلقة',
   },
+  dischargeConditions: {
+    improved: 'تحسن',
+    stable: 'مستقر',
+    referred: 'محول لجهة أخرى',
+    against_advice: 'خرج على مسؤوليته',
+    deceased: 'متوفى',
+  },
   dischargeTypes: {
     routine: 'خروج عادي',
     against_medical_advice: 'خروج على مسؤوليته',
@@ -150,6 +157,11 @@ export const admissions = {
     exitBlocked: 'الخروج العادي يحتاج الإخلاء الطبي والمالي.',
     amaHint: 'يُتوقع توقيع إقرار رفض العلاج من شاشة النماذج الطبية.',
     discharged: 'خرج {{at}}: {{type}}',
+    condition: 'حالة المريض عند الخروج',
+    conditionFromSummary: 'كما في ملخص الخروج الموقع من الطبيب',
+    conditionHint: 'لا تطلب إذا غادر المريض دون إخطار. الوفاة تسجل في إجراء خاص بها وليس هنا.',
+    actualDischarge: 'تاريخ الخروج الفعلي',
+    notDischarged: 'لم يخرج بعد',
   },
   print: {
     title: 'طباعة مستندات الدخول',

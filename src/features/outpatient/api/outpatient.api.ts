@@ -17,6 +17,10 @@ export const listDoctors = (signal?: AbortSignal) =>
 export const listAppointmentTypes = (signal?: AbortSignal) =>
   unwrap(apiClient.GET('/v1/outpatient/appointment-types', { signal }));
 
+/** Contract clients and price tiers a visit is billed under (billing-owned, read-only here). */
+export const listPayers = (signal?: AbortSignal) =>
+  unwrap(apiClient.GET('/v1/outpatient/payers', { signal }));
+
 export const listSlots = (
   query: { clinicId: string; doctorId?: string | undefined; from: string; to: string },
   signal?: AbortSignal,

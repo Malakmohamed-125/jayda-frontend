@@ -225,6 +225,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/outpatient/payers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Contract clients and price tiers for an outpatient visit (PROVISIONAL, 10 Dec) */
+    get: operations['listOutpatientPayers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/episodes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Episodes a visit can be linked to (PROVISIONAL, 10 Dec)
+     * @description The patient's active pregnancy episodes and IVF cycles, as references only. The IVF module is not built: its cycles are listed here so that a visit can carry the link.
+     */
+    get: operations['listPatientEpisodes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/outpatient/slots': {
     parameters: {
       query?: never;
@@ -1791,6 +1828,8 @@ export interface components {
     /** @description PROVISIONAL (change log 6-7 Dec, CL-03, CL-04, CL-09): fullNameEn, nationalId and email are required on create and must not be cleared on update (the fields stay nullable in Patient for migrated legacy records). fullNameAr accepts Arabic letters only and fullNameEn Latin letters only. Violations return 400 VALIDATION_FAILED with field codes required, arabic_only or latin_only. */
     PatientCreate: components['schemas']['PatientFields'] & {
       verificationStatus: components['schemas']['VerificationStatus'];
+      /** @description PROVISIONAL (10 Dec, Malak): people related to the patient (spouse, guarantor, guardian, consent signatory), recorded during registration. Saved with the patient in the same request and returned by GET /v1/patients/{id}/related-persons. Validation errors use the field path relatedPersons.N.<field>; the same rules as POST related-persons apply (CL-12: not the patient's own national ID). */
+      relatedPersons?: components['schemas']['RelatedPersonInput'][];
       /** @description Present when the user confirmed a WARN-level candidate is a different person (audited). */
       duplicateOverride?: {
         /** @constant */
@@ -1850,8 +1889,11 @@ export interface components {
     DuplicateCheckResponse: {
       candidates: components['schemas']['DuplicateCandidate'][];
     };
-    /** @enum {string} */
-    Relation: 'spouse' | 'guarantor' | 'guardian' | 'relative';
+    /**
+     * @description consent_signatory added 10 Dec (Malak): a person who may sign consent forms for the patient. PROVISIONAL.
+     * @enum {string}
+     */
+    Relation: 'spouse' | 'guarantor' | 'guardian' | 'consent_signatory' | 'relative';
     RelatedPersonInput: {
       relation: components['schemas']['Relation'];
       fullName: string;
@@ -1883,6 +1925,8 @@ export interface components {
       contractClientNameEn?: string | null;
       priceTierNameAr?: string | null;
       priceTierNameEn?: string | null;
+      /** @description PROVISIONAL company name for an insurer or company payer. */
+      payerName?: string | null;
       episode?: components['schemas']['EpisodeRef'] | null;
       /** @enum {string} */
       status: 'open' | 'closed';
@@ -1980,6 +2024,14 @@ export interface components {
       notes?: string | null;
       /** @description PROVISIONAL (10 Dec, Malak): photo attached when booking (for example a referral letter or a previous report), as a JPEG, PNG or WebP data URL downscaled by the client. Storage and retention are an open decision, as for identifier photos (CL-05). */
       attachmentImage?: string | null;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
       /** Format: date-time */
       bookedAt: string;
       bookedByName: string;
@@ -2009,6 +2061,14 @@ export interface components {
       notes?: string | null;
       /** @description PROVISIONAL photo attached when booking (see Appointment.attachmentImage). */
       attachmentImage?: string | null;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
     };
     RowVersionRequest: {
       rowVersion: number;
@@ -2076,6 +2136,14 @@ export interface components {
       doctorId: string;
       /** @constant */
       identityVerified: true;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
     };
     CheckInResult: {
       appointment?: components['schemas']['Appointment'] | null;
@@ -3119,6 +3187,12 @@ export interface components {
     AdmissionStatus: 'admitted' | 'discharge_pending' | 'discharged';
     /** @enum {string} */
     DischargeType: 'routine' | 'against_medical_advice' | 'absconded';
+    PayerReference: {
+      contractClients: components['schemas']['ContractClient'][];
+      priceTiers: components['schemas']['PriceTier'][];
+      defaultContractClientId: string;
+      defaultPriceTierId: string;
+    };
     EpisodeRef: {
       /** @enum {string} */
       type: 'pregnancy' | 'ivf_cycle';
@@ -3225,6 +3299,8 @@ export interface components {
       dischargedAt: string | null;
       dischargeType: components['schemas']['DischargeType'] | null;
       dischargeReason: string | null;
+      /** @description PROVISIONAL (10 Dec). Condition at discharge, set at exit. */
+      dischargeCondition?: components['schemas']['DischargeCondition'] | null;
       guardianOverrideReason: string | null;
       rowVersion: number;
     };
@@ -3252,8 +3328,12 @@ export interface components {
     ExitInput: {
       dischargeType: components['schemas']['DischargeType'];
       reason: string | null;
+      /** @description PROVISIONAL (10 Dec). Patient's condition at discharge. Routine exit: optional, taken from the doctor's signed discharge summary when omitted. Against medical advice: required. Absconded: ignored (stored as null). "deceased" is not accepted here; a death needs its own workflow (open question). */
+      conditionAtDischarge?: components['schemas']['DischargeCondition'] | null;
       rowVersion: number;
     };
+    /** @enum {string} */
+    DischargeCondition: 'improved' | 'stable' | 'referred' | 'against_advice' | 'deceased';
     Couple: {
       id: string;
       wifePatientId: string;
@@ -3829,6 +3909,55 @@ export interface operations {
         };
       };
       401: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listOutpatientPayers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The same lists as the admission reference */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PayerReference'];
+        };
+      };
+      401: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listPatientEpisodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Linkable episodes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['EpisodeRef'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      404: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };

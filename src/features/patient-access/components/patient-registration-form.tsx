@@ -19,9 +19,14 @@ import {
   type PatientFormValues,
 } from '../schemas/patient.schema';
 import type { DuplicateCandidate, Patient } from '../types/patient.types';
-import { toPatientFields, toVerificationStatus } from '../utils/patient-form-mapper';
+import {
+  toPatientFields,
+  toRelatedPersonInputs,
+  toVerificationStatus,
+} from '../utils/patient-form-mapper';
 import { DuplicateCandidatesPanel } from './duplicate-candidates-panel';
 import { PatientDemographicsFields } from './patient-demographics-fields';
+import { RegistrationRelatedPersons } from './registration-related-persons';
 
 const FORM_FIELDS = Object.keys(emptyPatientForm);
 
@@ -79,6 +84,9 @@ export function PatientRegistrationForm({
     const result = await registration.submit({
       ...toPatientFields(values),
       verificationStatus: toVerificationStatus(values),
+      ...(values.relatedPersons.length > 0
+        ? { relatedPersons: toRelatedPersonInputs(values) }
+        : {}),
       ...(warnIds.length > 0
         ? { duplicateOverride: { confirmed: true, candidateIds: warnIds } }
         : {}),
@@ -126,6 +134,7 @@ export function PatientRegistrationForm({
       </div>
       <p className="text-xs text-slate-500">{t('common.requiredHint')}</p>
       <PatientDemographicsFields form={form} />
+      <RegistrationRelatedPersons form={form} />
 
       <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-3">
         <Checkbox

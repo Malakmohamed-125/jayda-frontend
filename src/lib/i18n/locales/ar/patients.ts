@@ -1,11 +1,16 @@
 export const patients = {
   registration: {
+    relatedHint:
+      'الزوج أو الزوجة، الضامن، ولي الأمر، أو المفوض بالتوقيع على الإقرارات. يمكن إضافة المزيد لاحقاً من ملف المريض.',
+    addRelated: 'إضافة شخص مرتبط',
+    removeRelated: 'حذف الشخص المرتبط {{index}}',
     title: 'تسجيل مريض جديد',
     description:
       'تسجيل المريض في الفهرس الموحد. يُستخرج تاريخ الميلاد والنوع والمحافظة تلقائياً من الرقم القومي.',
     submit: 'حفظ في الفهرس',
     submitting: 'جارٍ الحفظ…',
     sections: {
+      relatedPersons: 'الأشخاص المرتبطون بالمريض',
       identity: 'الهوية',
       demographics: 'البيانات الشخصية',
       contact: 'بيانات الاتصال',
@@ -177,6 +182,7 @@ export const patients = {
     isGuarantor: 'ضامن مالي',
     isConsentSignatory: 'مخوّل بالتوقيع على الموافقات',
     relations: {
+      consent_signatory: 'مفوض بالتوقيع على الإقرارات',
       spouse: 'الزوج / الزوجة',
       guarantor: 'ضامن',
       guardian: 'ولي أمر',
@@ -186,6 +192,14 @@ export const patients = {
     dialogEdit: 'تعديل شخص مرتبط',
     saved: 'تم الحفظ',
     removed: 'تم الحذف',
+  },
+  episodes: {
+    label: 'ربط بدورة حقن مجهري أو حمل (اختياري)',
+    none: 'بدون',
+    pregnancy: 'حمل · آخر دورة {{detail}}',
+    ivf_cycle: 'دورة حقن مجهري · {{detail}}',
+    hint: 'ربط فقط. وحدتا الحقن المجهري والحمل ليستا ضمن المرحلة الأولى.',
+    column: 'الحالة المرتبطة',
   },
   couples: {
     title: 'سجل الزوجين',

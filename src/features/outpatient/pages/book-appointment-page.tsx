@@ -19,6 +19,12 @@ import { PatientPicker, usePatient } from '@/features/patient-access/public';
 import { BookingConfirmation } from '../components/booking-confirmation';
 import { ClinicEligibilityNotice } from '../components/clinic-eligibility-notice';
 import { SlotPicker, type SlotChoice } from '../components/slot-picker';
+import { VisitBillingFields } from '../components/visit-billing-fields';
+import {
+  emptyVisitBilling,
+  useVisitBilling,
+  type VisitBillingValue,
+} from '../hooks/use-visit-billing';
 import { useBookAppointment } from '../hooks/use-outpatient-mutations';
 import { useOutpatientReference } from '../hooks/use-outpatient-queries';
 import type { Appointment } from '../types/outpatient.types';
@@ -51,6 +57,7 @@ export function BookAppointmentPage() {
   const [choice, setChoice] = useState<SlotChoice | null>(null);
   const [source, setSource] = useState<(typeof SOURCES)[number]>('reception');
   const [notes, setNotes] = useState('');
+  const [billingValue, setBilling] = useState<VisitBillingValue>(emptyVisitBilling);
   const [booked, setBooked] = useState<Appointment | null>(null);
   const [slotTaken, setSlotTaken] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -85,7 +92,14 @@ export function BookAppointmentPage() {
     : [];
   const doctor = doctors.find((d) => d.id === doctorId);
   const clinicId = doctor ? (clinicOf(doctor)?.id ?? '') : '';
-  const checks = [patientOk, doctorId !== '' && clinicId !== '', typeId !== '', choice !== null];
+  const billing = useVisitBilling(billingValue);
+  const checks = [
+    patientOk,
+    doctorId !== '' && clinicId !== '',
+    typeId !== '',
+    choice !== null,
+    !billing.payerNameMissing,
+  ];
   const ready = eligibility.ok && checks.every(Boolean);
   const missingCount = checks.filter((ok) => !ok).length;
 
@@ -113,6 +127,7 @@ export function BookAppointmentPage() {
       overbook: choice.overbook,
       notes: notes.trim() || null,
       attachmentImage: attachment,
+      ...billing.body,
     });
     if (result.status === 'rejected' && result.error.code === 'SLOT_UNAVAILABLE') {
       setSlotTaken(true);
@@ -319,6 +334,16 @@ export function BookAppointmentPage() {
                 }}
               />
             </div>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-700">{t('outpatient.billing.title')}</p>
+            <p className="mb-2 text-xs text-slate-600">{t('outpatient.billing.hint')}</p>
+            <VisitBillingFields
+              patientId={patientId}
+              value={billingValue}
+              onChange={setBilling}
+              showErrors={showErrors}
+            />
           </div>
           <div>
             <p className="text-sm font-medium text-slate-700">{t('outpatient.book.attachment')}</p>

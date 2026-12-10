@@ -127,6 +127,13 @@ export const outpatient: LocaleShape<typeof ar> = {
     submit: 'Check in',
     done: 'Checked in - queue no. {{queueNo}}',
   },
+  billing: {
+    title: 'Billing and episode',
+    contractClient: 'Contract client',
+    priceTier: 'Price tier',
+    payerName: 'Company name',
+    hint: 'Who pays for this visit. The lists belong to billing and are read-only here.',
+  },
   queue: {
     title: 'Waiting queue',
     description:

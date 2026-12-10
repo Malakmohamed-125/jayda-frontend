@@ -126,6 +126,37 @@ function matchesQuery(p: Patient, q: string): boolean {
   );
 }
 
+const RELATIONS_AT_REGISTRATION = new Set([
+  'spouse',
+  'guarantor',
+  'guardian',
+  'consent_signatory',
+  'relative',
+]);
+
+/** Related persons sent with a new patient (10 Dec): same rules as POST related-persons. */
+function validateRelatedAtRegistration(body: Schemas['PatientCreate']) {
+  const errors: Schemas['FieldError'][] = [];
+  const people = body.relatedPersons ?? [];
+  if (people.length > 5) errors.push({ field: 'relatedPersons', code: 'out_of_range' });
+  people.forEach((person, index) => {
+    const at = (field: string) => `relatedPersons.${String(index)}.${field}`;
+    if (!RELATIONS_AT_REGISTRATION.has(person.relation))
+      errors.push({ field: at('relation'), code: 'required' });
+    if (!person.fullName || person.fullName.trim().length < 2)
+      errors.push({ field: at('fullName'), code: 'too_short' });
+    const nid = person.nationalId ? normalizeDigits(person.nationalId) : null;
+    if (nid && !/^[23]\d{13}$/.test(nid))
+      errors.push({ field: at('nationalId'), code: 'invalid_format' });
+    else if (nid && body.nationalId && nid === normalizeDigits(body.nationalId))
+      errors.push({ field: at('nationalId'), code: 'same_as_patient' });
+    const phone = person.phone ? normalizeDigits(person.phone) : null;
+    if (phone && !/^01[0125]\d{8}$/.test(phone))
+      errors.push({ field: at('phone'), code: 'invalid_format' });
+  });
+  return errors;
+}
+
 export const patientHandlers = [
   route('get', '/v1/patients', ({ request }) => {
     const auth = authorize(PERMISSIONS.patientRead);
@@ -169,7 +200,10 @@ export const patientHandlers = [
     if (auth instanceof Response) return auth;
     return withIdempotency(request, 'patient', async () => {
       const body = (await request.json()) as Schemas['PatientCreate'];
-      const errors = validatePatientFields(body, false);
+      const errors = [
+        ...validatePatientFields(body, false),
+        ...validateRelatedAtRegistration(body),
+      ];
       if (errors.length > 0) return problem(400, 'VALIDATION_FAILED', { errors });
       const duplicates = findDuplicates({
         nationalId: body.nationalId ?? null,
@@ -211,7 +245,22 @@ export const patientHandlers = [
         rowVersion: 1,
       };
       delete (patient as Partial<Schemas['PatientCreate']>).duplicateOverride;
+      delete (patient as Partial<Schemas['PatientCreate']>).relatedPersons;
       db.patients.push(patient);
+      // Related persons recorded during registration (10 Dec), saved with the patient.
+      for (const person of body.relatedPersons ?? []) {
+        db.counters.related += 1;
+        db.relatedPersons.push({
+          ...person,
+          fullName: person.fullName.trim(),
+          nationalId: person.nationalId ? normalizeDigits(person.nationalId) : null,
+          phone: person.phone ? normalizeDigits(person.phone) : null,
+          linkedPatientId: person.linkedPatientId ?? null,
+          id: `rp-${String(db.counters.related).padStart(4, '0')}`,
+          rowVersion: 1,
+          patientId: id,
+        });
+      }
       if (body.duplicateOverride) {
         db.duplicateOverrides.push({
           patientId: id,

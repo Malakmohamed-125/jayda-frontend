@@ -56,6 +56,11 @@ export interface MockDb {
   clinical: ClinicalDb;
   /** Admissions, beds, couples, merges (Module 1) and the simulated event outbox. */
   atd: AtdDb;
+  /**
+   * IVF cycle references only (the IVF module is not built), so that a visit can be linked to a
+   * cycle (10 Dec). Listed by GET /v1/patients/{id}/episodes.
+   */
+  ivfCycles: { id: string; patientId: string; label: string; status: 'active' | 'closed' }[];
 }
 
 export const SLOT_HORIZON_DAYS = 14;
@@ -214,6 +219,15 @@ function seedDemo(): MockDb {
     queue: [],
     operations: {},
     duplicateOverrides: [],
+    // The prototype's IVF cycle IVF-2026-01 (INITIAL_IVF_CYCLES), as a reference only.
+    ivfCycles: [
+      {
+        id: 'IVF-2026-01',
+        patientId: 'pat-49629',
+        label: 'دورة حقن مجهري 1 · Antagonist Protocol',
+        status: 'active',
+      },
+    ],
     counters: {
       patient: patients.length,
       appointment: 0,
@@ -401,6 +415,7 @@ function seedTest(): MockDb {
     queue: [],
     operations: {},
     duplicateOverrides: [],
+    ivfCycles: [],
     counters: {
       patient: patients.length,
       appointment: 0,
@@ -433,6 +448,14 @@ function seedTest(): MockDb {
 }
 
 /** Shared booking routine used by seed and handlers. Caller has already validated availability. */
+/** Who pays for an outpatient visit and what it is linked to (PROVISIONAL, 10 Dec). */
+export interface VisitBilling {
+  contractClientId: string | null;
+  priceTierId: string | null;
+  payerName: string | null;
+  episode: Schemas['EpisodeRef'] | null;
+}
+
 export function bookIntoSlot(
   db: MockDb,
   input: {
@@ -444,6 +467,7 @@ export function bookIntoSlot(
     overbook: boolean;
     notes: string | null;
     attachmentImage?: string | null;
+    billing?: VisitBilling;
   },
 ): Appointment {
   const { patient, slot } = input;
@@ -481,6 +505,10 @@ export function bookIntoSlot(
     visitId: null,
     notes: input.notes,
     attachmentImage: input.attachmentImage ?? null,
+    contractClientId: input.billing?.contractClientId ?? null,
+    priceTierId: input.billing?.priceTierId ?? null,
+    payerName: input.billing?.payerName ?? null,
+    episode: input.billing?.episode ?? null,
     bookedAt: now,
     bookedByName: input.byName,
     rowVersion: 1,

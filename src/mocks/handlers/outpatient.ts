@@ -2,8 +2,16 @@ import type { Schemas } from '@/lib/api/schema';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { addDays, hospitalDate } from '@/lib/dates/format';
 import { mockClock } from '../clock';
-import { publish } from '../atd-db';
-import { bookIntoSlot, clinicById, db, doctorById, reference, releaseSlot } from '../db';
+import { contractClients, priceTiers, publish } from '../atd-db';
+import {
+  bookIntoSlot,
+  clinicById,
+  db,
+  doctorById,
+  reference,
+  releaseSlot,
+  type VisitBilling,
+} from '../db';
 import { checkClinicEligibility } from '@/features/outpatient/utils/clinic-eligibility';
 import { authorize, json, paginate, problem, route, withIdempotency } from './http-helpers';
 
@@ -51,17 +59,84 @@ export function addEvent(
   });
 }
 
+/**
+ * PROVISIONAL (10 Dec): payer, price tier, company name and episode link of an outpatient visit.
+ * Returns the billing to store, or a 400 with field errors.
+ */
+function readBilling(
+  body: {
+    contractClientId?: string | null;
+    priceTierId?: string | null;
+    payerName?: string | null;
+    episode?: Schemas['EpisodeRef'] | null;
+  },
+  patientId: string,
+): VisitBilling | Response {
+  const errors: Schemas['FieldError'][] = [];
+  const client = body.contractClientId
+    ? contractClients.find((c) => c.id === body.contractClientId)
+    : undefined;
+  if (body.contractClientId && !client) errors.push({ field: 'contractClientId', code: 'invalid' });
+  if (body.priceTierId && !priceTiers.some((p) => p.id === body.priceTierId))
+    errors.push({ field: 'priceTierId', code: 'invalid' });
+  const payerName = body.payerName?.trim() ? body.payerName.trim() : null;
+  if (client && client.kind !== 'self_pay' && !payerName)
+    errors.push({ field: 'payerName', code: 'required' });
+  const episode = body.episode ?? null;
+  if (
+    episode &&
+    !linkableEpisodes(patientId).some((e) => e.type === episode.type && e.id === episode.id)
+  )
+    errors.push({ field: 'episode', code: 'invalid' });
+  if (errors.length) return problem(400, 'VALIDATION_FAILED', { errors });
+  return {
+    contractClientId: client?.id ?? null,
+    priceTierId: body.priceTierId ?? null,
+    payerName: client && client.kind !== 'self_pay' ? payerName : null,
+    episode,
+  };
+}
+
+/** Active pregnancy episodes and IVF cycles of a patient, as visit links. */
+export function linkableEpisodes(patientId: string): Schemas['EpisodeRef'][] {
+  return [
+    ...db.clinical.pregnancies
+      .filter((p) => p.patientId === patientId && p.status === 'active')
+      .map((p) => ({
+        type: 'pregnancy' as const,
+        id: p.id,
+        label: p.lmp ?? '—',
+      })),
+    ...db.ivfCycles
+      .filter((c) => c.patientId === patientId && c.status === 'active')
+      .map((c) => ({ type: 'ivf_cycle' as const, id: c.id, label: c.label })),
+  ];
+}
+
 function openVisitAndQueue(input: {
   patient: Schemas['Patient'];
   clinicId: string;
   doctorId: string;
   appointment: Appointment | null;
+  billing?: VisitBilling;
 }): { visit: Schemas['Visit']; entry: QueueEntry } {
   const now = mockClock.now().toISOString();
   const today = mockClock.today();
   const clinic = clinicById(input.clinicId);
   const doctor = doctorById(input.doctorId);
   const specialty = reference.specialties.find((s) => s.id === clinic?.specialtyId);
+  const billing: VisitBilling | null =
+    input.billing ??
+    (input.appointment
+      ? {
+          contractClientId: input.appointment.contractClientId ?? null,
+          priceTierId: input.appointment.priceTierId ?? null,
+          payerName: input.appointment.payerName ?? null,
+          episode: input.appointment.episode ?? null,
+        }
+      : null);
+  const client = contractClients.find((c) => c.id === (billing?.contractClientId ?? 'cc-self'));
+  const tier = priceTiers.find((p) => p.id === (billing?.priceTierId ?? 'pt-std'));
   db.counters.visit += 1;
   const visit: Schemas['Visit'] = {
     id: `vis-${String(db.counters.visit).padStart(5, '0')}`,
@@ -72,6 +147,13 @@ function openVisitAndQueue(input: {
     attendingDoctorNameAr: doctor?.displayNameAr ?? null,
     attendingDoctorNameEn: doctor?.displayNameEn ?? null,
     appointmentId: input.appointment?.id ?? null,
+    // Every visit records who pays and the price tier (defaults: self-pay, standard).
+    contractClientNameAr: client?.nameAr ?? null,
+    contractClientNameEn: client?.nameEn ?? null,
+    priceTierNameAr: tier?.nameAr ?? null,
+    priceTierNameEn: tier?.nameEn ?? null,
+    payerName: billing?.payerName ?? null,
+    episode: billing?.episode ?? null,
     status: 'open',
     openedAt: now,
     closedAt: null,
@@ -200,6 +282,17 @@ export const outpatientHandlers = [
     return json(paginate(rows, url));
   }),
 
+  route('get', '/v1/outpatient/payers', () => {
+    const auth = authorize(PERMISSIONS.appointmentRead);
+    if (auth instanceof Response) return auth;
+    return json({
+      contractClients,
+      priceTiers,
+      defaultContractClientId: 'cc-self',
+      defaultPriceTierId: 'pt-std',
+    });
+  }),
+
   route('post', '/v1/outpatient/appointments', async ({ request }) => {
     const auth = authorize(PERMISSIONS.appointmentBook);
     if (auth instanceof Response) return auth;
@@ -234,7 +327,10 @@ export const outpatientHandlers = [
         return problem(400, 'VALIDATION_FAILED', {
           errors: [{ field: 'attachmentImage', code: 'invalid' }],
         });
+      const billing = readBilling(body, patient.id);
+      if (billing instanceof Response) return billing;
       const appointment = bookIntoSlot(db, {
+        billing,
         patient,
         slot,
         typeId: body.typeId,
@@ -451,11 +547,14 @@ export const outpatientHandlers = [
       if (patient.verificationStatus !== 'verified') return problem(422, 'IDENTITY_NOT_VERIFIED');
       const notEligible = eligibilityProblem(body.clinicId, patient);
       if (notEligible) return notEligible;
+      const billing = readBilling(body, patient.id);
+      if (billing instanceof Response) return billing;
       const { visit, entry } = openVisitAndQueue({
         patient,
         clinicId: body.clinicId,
         doctorId: body.doctorId,
         appointment: null,
+        billing,
       });
       return json({ appointment: null, queueEntry: entry, visit }, 201);
     });

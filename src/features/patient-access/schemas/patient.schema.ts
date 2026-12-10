@@ -69,6 +69,16 @@ export const identifierSchema = z
  * e-mail required). "quick" for the booking fallback (FAP B3): saved as unverified with the
  * minimum and completed at check-in, so those three fields stay optional there.
  */
+/** One related person on Register patient (10 Dec): relationship and name required. */
+export const registrationRelatedPersonSchema = z.object({
+  relation: z
+    .enum(['', 'spouse', 'guarantor', 'guardian', 'consent_signatory'])
+    .refine((v) => v !== '', 'required'),
+  fullName: z.string().trim().min(2, 'required').max(120, 'too_long'),
+  nationalId: z.string().trim(),
+  phone: z.string().trim(),
+});
+
 export function createPatientFormSchema(today: string, mode: 'full' | 'quick' = 'full') {
   const quick = mode === 'quick';
   return z
@@ -118,6 +128,8 @@ export function createPatientFormSchema(today: string, mode: 'full' | 'quick' = 
       occupation: optionalText(80),
       referralSource: optionalText(120),
       identifiers: z.array(identifierSchema).max(10),
+      /** People related to the patient, recorded during registration (10 Dec). */
+      relatedPersons: z.array(registrationRelatedPersonSchema).max(5),
       /** Receptionist checked an official identity document (A-04). Maps to verificationStatus. */
       identityVerified: z.boolean(),
     })
@@ -153,6 +165,35 @@ export function createPatientFormSchema(today: string, mode: 'full' | 'quick' = 
           ctx.addIssue({ code: 'custom', path: [field], message: 'invalid_phone' });
         }
       }
+      // Related persons: national ID format and not the patient's own (CL-12), mobile format.
+      values.relatedPersons.forEach((person, index) => {
+        if (person.nationalId !== '') {
+          const parsedRelated = parseNationalId(person.nationalId, today);
+          if (!parsedRelated.ok) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['relatedPersons', index, 'nationalId'],
+              message: `nid_${parsedRelated.error}`,
+            });
+          } else if (
+            values.nationalId !== '' &&
+            normalizeDigits(person.nationalId) === normalizeDigits(values.nationalId)
+          ) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['relatedPersons', index, 'nationalId'],
+              message: 'same_as_patient',
+            });
+          }
+        }
+        if (person.phone !== '' && !EGYPT_MOBILE.test(normalizeDigits(person.phone))) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['relatedPersons', index, 'phone'],
+            message: 'invalid_phone',
+          });
+        }
+      });
       // Identifier values must be unique per system (FAP B6 patient_identifier).
       const seen = new Set<string>();
       values.identifiers.forEach((identifier, index) => {
@@ -192,5 +233,6 @@ export const emptyPatientForm: PatientFormInput = {
   occupation: '',
   referralSource: '',
   identifiers: [],
+  relatedPersons: [],
   identityVerified: false,
 };

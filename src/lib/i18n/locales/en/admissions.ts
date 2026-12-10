@@ -31,6 +31,13 @@ export const admissions: LocaleShape<typeof ar> = {
     process: 'Process Discharge',
     empty: 'No pending discharge requests',
   },
+  dischargeConditions: {
+    improved: 'Improved',
+    stable: 'Stable',
+    referred: 'Referred to another facility',
+    against_advice: 'Left against advice',
+    deceased: 'Deceased',
+  },
   dischargeTypes: {
     routine: 'Routine discharge',
     against_medical_advice: 'Left against medical advice',
@@ -155,6 +162,12 @@ export const admissions: LocaleShape<typeof ar> = {
     exitBlocked: 'A routine exit needs clinical and financial clearance.',
     amaHint: 'A signed refusal-of-treatment form is expected (Clinical forms).',
     discharged: 'Left {{at}}: {{type}}',
+    condition: 'Condition at discharge',
+    conditionFromSummary: "As in the doctor's signed discharge summary",
+    conditionHint:
+      'Not asked when the patient left without notice. A death is recorded through its own workflow, not here.',
+    actualDischarge: 'Actual discharge',
+    notDischarged: 'Not discharged yet',
   },
   print: {
     title: 'Print admission packet',

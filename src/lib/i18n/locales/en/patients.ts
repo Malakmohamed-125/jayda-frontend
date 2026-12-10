@@ -3,12 +3,17 @@ import type { LocaleShape } from '../shape';
 
 export const patients: LocaleShape<typeof ar> = {
   registration: {
+    relatedHint:
+      'Spouse, guarantor, guardian or consent signatory. More can be added later from the profile.',
+    addRelated: 'Add related person',
+    removeRelated: 'Remove related person {{index}}',
     title: 'Register new patient',
     description:
       'Register the patient in the master index. Birth date, sex and governorate are derived from the national ID.',
     submit: 'Save to index',
     submitting: 'Saving…',
     sections: {
+      relatedPersons: 'People related to the patient',
       identity: 'Identity',
       demographics: 'Personal details',
       contact: 'Contact',
@@ -179,6 +184,7 @@ export const patients: LocaleShape<typeof ar> = {
     isGuarantor: 'Financial guarantor',
     isConsentSignatory: 'Authorised to sign consents',
     relations: {
+      consent_signatory: 'Consent signatory',
       spouse: 'Spouse',
       guarantor: 'Guarantor',
       guardian: 'Guardian',
@@ -188,6 +194,14 @@ export const patients: LocaleShape<typeof ar> = {
     dialogEdit: 'Edit related person',
     saved: 'Saved',
     removed: 'Removed',
+  },
+  episodes: {
+    label: 'Link to an IVF cycle or pregnancy (optional)',
+    none: 'None',
+    pregnancy: 'Pregnancy · LMP {{detail}}',
+    ivf_cycle: 'IVF cycle · {{detail}}',
+    hint: 'Links only. The IVF and pregnancy modules are not part of Phase 1.',
+    column: 'Episode',
   },
   couples: {
     title: 'Couple record',

@@ -241,6 +241,10 @@ export function CompanionDialog({
   );
 }
 
+/** Conditions reception may record at exit; "deceased" needs its own workflow (open question). */
+const EXIT_CONDITIONS = ['improved', 'stable', 'referred', 'against_advice'] as const;
+type ExitCondition = (typeof EXIT_CONDITIONS)[number];
+
 /** Records that the patient left. Routine exit needs both clearances (J-10). */
 export function ExitDialog({ admission, onClose }: { admission: Admission; onClose: () => void }) {
   const { t } = useTranslation();
@@ -250,6 +254,8 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
     cleared ? 'routine' : 'against_medical_advice',
   );
   const [reason, setReason] = useState('');
+  // '' = routine exit takes the condition from the doctor's signed discharge summary.
+  const [condition, setCondition] = useState<ExitCondition | ''>(cleared ? '' : 'against_advice');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const command = useAdmissionCommand({
     run: (body: Schemas['ExitInput'], key) => recordExit(admission.id, body, key),
@@ -259,6 +265,8 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
   const findErrors = () => {
     const next: Record<string, string> = {};
     if (type !== 'routine' && reason.trim().length < 5) next.reason = 'required';
+    if (type === 'against_medical_advice' && condition === '')
+      next.conditionAtDischarge = 'required';
     return next;
   };
   const readiness = formReadiness(findErrors());
@@ -277,6 +285,7 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
               .submit({
                 dischargeType: type,
                 reason: reason.trim() || null,
+                conditionAtDischarge: type === 'absconded' || condition === '' ? null : condition,
                 rowVersion: admission.rowVersion,
               })
               .then((r) => {
@@ -299,6 +308,33 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
               ))}
             </NativeSelect>
           </FormField>
+          {type !== 'absconded' ? (
+            <FormField
+              label={t('admissions.detail.condition')}
+              required={type === 'against_medical_advice'}
+              hint={t('admissions.detail.conditionHint')}
+              error={errorText(errors.conditionAtDischarge)}
+            >
+              <NativeSelect
+                data-testid="exit-condition"
+                value={condition}
+                onChange={(e) => {
+                  setCondition(EXIT_CONDITIONS.find((c) => c === e.target.value) ?? '');
+                }}
+              >
+                <option value="">
+                  {type === 'routine'
+                    ? t('admissions.detail.conditionFromSummary')
+                    : t('patients.placeholders.select')}
+                </option>
+                {EXIT_CONDITIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`admissions.dischargeConditions.${c}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+          ) : null}
           {blockedRoutine ? (
             <InlineAlert tone="warning" title={t('admissions.detail.exitBlocked')} />
           ) : null}

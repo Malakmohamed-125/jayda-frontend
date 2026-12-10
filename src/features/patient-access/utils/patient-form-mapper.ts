@@ -1,6 +1,6 @@
 import { normalizeDigits } from '@/lib/validation/egyptian-national-id';
 import type { PatientFormInput, PatientFormValues } from '../schemas/patient.schema';
-import type { Patient, PatientCreate } from '../types/patient.types';
+import type { Patient, PatientCreate, RelatedPersonInput } from '../types/patient.types';
 
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
@@ -31,6 +31,19 @@ export function toPatientFields(
       documentImage: i.documentImage ?? null,
     })),
   };
+}
+
+/** Related persons entered on Register patient → API input (10 Dec). */
+export function toRelatedPersonInputs(values: PatientFormValues): RelatedPersonInput[] {
+  return values.relatedPersons.map((p) => ({
+    relation: p.relation,
+    fullName: p.fullName.trim().replace(/\s+/g, ' '),
+    nationalId: orNull(normalizeDigits(p.nationalId)),
+    phone: orNull(normalizeDigits(p.phone)),
+    isGuarantor: p.relation === 'guarantor',
+    isConsentSignatory: p.relation === 'consent_signatory',
+    linkedPatientId: null,
+  }));
 }
 
 export function toVerificationStatus(
@@ -64,6 +77,8 @@ export function toPatientFormValues(patient: Patient): PatientFormInput {
         ? []
         : [{ system: i.system, value: i.value, documentImage: i.documentImage ?? null }],
     ),
+    // Related persons are managed on the profile after registration.
+    relatedPersons: [],
     identityVerified: patient.verificationStatus === 'verified',
   };
 }

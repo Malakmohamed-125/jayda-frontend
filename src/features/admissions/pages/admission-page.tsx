@@ -17,6 +17,7 @@ import { Can } from '@/lib/auth/can';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatDate, formatDateTime } from '@/lib/dates/format';
+import { useEpisodeText } from '@/features/patient-access/public';
 import { endCompanion, requestPacket, simulateFinancialClearance } from '../api/admissions.api';
 import { CompanionDialog, ExitDialog, TransferDialog } from '../components/admission-dialogs';
 import { PacketPrint } from '../components/packet-print';
@@ -29,6 +30,7 @@ type Dialog = 'transfer' | 'companion' | 'exit' | 'print' | null;
 export function AdmissionPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const episodeText = useEpisodeText();
   const { admissionId = '' } = useParams();
   const query = useAdmission(admissionId);
   const { hash } = useLocation();
@@ -159,6 +161,20 @@ export function AdmissionPage() {
               <Row label={t('admissions.columns.expected')}>
                 {formatDate(a.expectedDischargeDate, lang)}
               </Row>
+              <Row label={t('admissions.detail.actualDischarge')}>
+                <span data-testid="actual-discharge">
+                  {a.dischargedAt
+                    ? formatDateTime(a.dischargedAt, lang)
+                    : t('admissions.detail.notDischarged')}
+                </span>
+              </Row>
+              {a.dischargeCondition ? (
+                <Row label={t('admissions.detail.condition')}>
+                  <span data-testid="discharge-condition">
+                    {t(`admissions.dischargeConditions.${a.dischargeCondition}`)}
+                  </span>
+                </Row>
+              ) : null}
               <Row label={t('admissions.form.contractClient')}>
                 {bi(a.contractClientNameAr, a.contractClientNameEn, lang)}
                 {a.payerName ? ` · ${a.payerName}` : ''}
@@ -167,8 +183,8 @@ export function AdmissionPage() {
                 {bi(a.priceTierNameAr, a.priceTierNameEn, lang)}
               </Row>
               {a.episode ? (
-                <Row label={t('admissions.form.episode')}>
-                  <Ltr>{a.episode.id}</Ltr>
+                <Row label={t('patients.episodes.column')}>
+                  <span data-testid="admission-episode">{episodeText(a.episode)}</span>
                 </Row>
               ) : null}
               {a.guardianOverrideReason ? (

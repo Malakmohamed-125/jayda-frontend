@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { apiClient } from '@/lib/api/api-client';
 import { isoToDmy } from '@/lib/dates/format';
 import { db } from '@/mocks/db';
 import { scenarios } from '@/mocks/scenarios/scenarios';
@@ -420,5 +421,127 @@ describe("doctor's work from the waiting queue", () => {
     const paths = outpatientRoutes.flatMap((r) => (r.children ?? []).map((c) => c.path));
     expect(paths).not.toContain('outpatient/my-day');
     expect(paths).toContain('outpatient/queue');
+  });
+});
+
+describe('visit billing and episode link (requirements 3.3 and 3.4)', () => {
+  const femaleVerified = () =>
+    db.patients.find(
+      (p) => p.status === 'active' && p.verificationStatus === 'verified' && p.sex === 'female',
+    )!;
+
+  it('books with an insurer, a company name, a price tier and an IVF cycle link', async () => {
+    const patient = femaleVerified();
+    db.ivfCycles.push({
+      id: 'IVF-T-1',
+      patientId: patient.id,
+      label: 'Cycle 1',
+      status: 'active',
+    });
+    const ui = await renderAt(`/outpatient/book?patientId=${patient.id}`);
+    await chooseClinicDoctor(ui);
+    const picker = await screen.findByTestId('slot-picker');
+    const open = await within(picker).findAllByRole('button', { name: /متاح/ });
+    await ui.user.click(open[0]!);
+    await within(await screen.findByTestId('contract-client')).findAllByRole('option');
+    await ui.user.selectOptions(screen.getByTestId('contract-client'), 'cc-ins-a');
+    await ui.user.selectOptions(screen.getByTestId('price-tier'), 'pt-prem');
+    const confirm = screen.getByRole('button', { name: 'تأكيد الحجز' });
+    // A company name is required once an insurer is chosen.
+    expect(confirm).toHaveAttribute('data-ready', 'false');
+    await ui.user.type(screen.getByTestId('visit-payer-name'), 'Misr Insurance');
+    await within(await screen.findByTestId('episode-link')).findByRole('option', {
+      name: 'دورة حقن مجهري · Cycle 1',
+    });
+    await ui.user.selectOptions(screen.getByTestId('episode-link'), 'ivf_cycle:IVF-T-1');
+    expect(confirm).toHaveAttribute('data-ready', 'true');
+    await ui.user.click(confirm);
+    expect(await screen.findByTestId('booking-confirmed')).toBeInTheDocument();
+    expect(db.appointments.at(-1)).toMatchObject({
+      patientId: patient.id,
+      contractClientId: 'cc-ins-a',
+      priceTierId: 'pt-prem',
+      payerName: 'Misr Insurance',
+      episode: { type: 'ivf_cycle', id: 'IVF-T-1' },
+    });
+  });
+
+  it('check-in opens the visit with the billing and episode of the appointment', async () => {
+    const appointment = todaysBooked().find(
+      (a) => db.patients.find((p) => p.id === a.patientId)?.verificationStatus === 'verified',
+    )!;
+    db.ivfCycles.push({
+      id: 'IVF-T-2',
+      patientId: appointment.patientId,
+      label: 'Cycle 2',
+      status: 'active',
+    });
+    Object.assign(appointment, {
+      contractClientId: 'cc-co-b',
+      priceTierId: 'pt-prem',
+      payerName: 'Acme Co',
+      episode: { type: 'ivf_cycle', id: 'IVF-T-2', label: 'Cycle 2' },
+    });
+    const ui = await renderAt('/outpatient/appointments');
+    const row = await screen.findByTestId(`appointment-${appointment.id}`);
+    await ui.user.click(within(row).getByRole('button', { name: /^تسجيل حضور/ }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.click(within(dialog).getByRole('checkbox'));
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل الحضور' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const visit = db.visits.find((v) => v.appointmentId === appointment.id)!;
+    expect(visit).toMatchObject({
+      visitType: 'outpatient',
+      payerName: 'Acme Co',
+      priceTierNameEn: 'Premium',
+      episode: { type: 'ivf_cycle', id: 'IVF-T-2' },
+    });
+    expect(visit.contractClientNameAr).toBeTruthy();
+    expect(visit.specialtyNameAr).toBeTruthy();
+    expect(visit.attendingDoctorNameAr).toBeTruthy();
+  });
+
+  it('a walk-in visit defaults to self-pay and the standard tier', async () => {
+    const patient = verifiedPatient();
+    const ui = await renderAt('/outpatient/queue');
+    await ui.user.click(await screen.findByRole('button', { name: 'إضافة مريض بدون موعد' }));
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.type(within(dialog).getByRole('combobox', { name: 'المريض' }), patient.mrn);
+    await ui.user.click(
+      await within(dialog).findByRole('option', { name: new RegExp(patient.mrn) }),
+    );
+    await within(dialog).findByTestId('selected-patient');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^العيادة/), 'cl-gyn');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^الطبيب/), 'doc-1');
+    await within(dialog).findByTestId('visit-billing');
+    await ui.user.click(within(dialog).getByRole('checkbox'));
+    await ui.user.click(within(dialog).getByRole('button', { name: 'إضافة للطابور' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const visit = db.visits.filter((v) => v.patientId === patient.id).at(-1)!;
+    expect(visit).toMatchObject({
+      visitType: 'outpatient',
+      priceTierNameEn: 'Standard',
+      payerName: null,
+      episode: null,
+    });
+    expect(visit.contractClientNameAr).toBeTruthy();
+  });
+
+  it('the server refuses an episode that belongs to another patient', async () => {
+    const a = femaleVerified();
+    const b = db.patients.find((p) => p.status === 'active' && p.id !== a.id)!;
+    db.ivfCycles.push({ id: 'IVF-T-3', patientId: b.id, label: 'x', status: 'active' });
+    await signInAs('reception1');
+    const res = await apiClient.POST('/v1/outpatient/queue/walk-ins', {
+      params: { header: { 'Idempotency-Key': 'k-ep-1' } },
+      body: {
+        patientId: a.id,
+        clinicId: 'cl-gyn',
+        doctorId: 'doc-1',
+        identityVerified: true,
+        episode: { type: 'ivf_cycle', id: 'IVF-T-3', label: null },
+      },
+    });
+    expect(res.response.status).toBe(400);
   });
 });

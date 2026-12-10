@@ -14,17 +14,13 @@ import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { PatientPicker, usePatient } from '@/features/patient-access/public';
+import { EpisodeLinkSelect, PatientPicker, usePatient } from '@/features/patient-access/public';
 import type { Schemas } from '@/lib/api/schema';
 import { addDays, ageInYears, hospitalDate, isIsoDate } from '@/lib/dates/format';
 import { createAdmission } from '../api/admissions.api';
 import { BedPicker } from '../components/bed-picker';
 import { useAdmissionCommand } from '../hooks/use-admission-command';
-import {
-  useAdmissionList,
-  useAdmissionReference,
-  usePatientPregnancies,
-} from '../hooks/use-admission-queries';
+import { useAdmissionList, useAdmissionReference } from '../hooks/use-admission-queries';
 import { bi } from '../utils/display';
 import { useFieldErrorText } from '../utils/form-errors';
 
@@ -54,15 +50,12 @@ export function NewAdmissionPage() {
   const [clientId, setClient] = useState<string | null>(null);
   const [tierId, setTier] = useState<string | null>(null);
   const [payerName, setPayerName] = useState('');
-  const [episodeId, setEpisode] = useState('');
+  const [episode, setEpisode] = useState<Schemas['EpisodeRef'] | null>(null);
   const [bedId, setBed] = useState('');
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [override, setOverride] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const patient = usePatient(patientId ?? '');
-  const pregnancies = usePatientPregnancies(
-    patient.data?.sex === 'female' ? (patientId ?? null) : null,
-  );
   const active = useAdmissionList({ q: patient.data?.mrn ?? '__none__' });
   const activeAdmission = patientId
     ? active.data?.find((a) => a.patientId === patientId && a.status !== 'discharged')
@@ -111,7 +104,6 @@ export function NewAdmissionPage() {
     const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length || !patientId) return;
-    const episode = episodeId ? { type: 'pregnancy' as const, id: episodeId, label: null } : null;
     void command
       .submit({
         patientId,
@@ -160,7 +152,7 @@ export function NewAdmissionPage() {
               patientId={patientId}
               onChange={(id) => {
                 setPatientId(id);
-                setEpisode('');
+                setEpisode(null);
               }}
               labels={{
                 label: t('admissions.form.patient'),
@@ -230,20 +222,12 @@ export function NewAdmissionPage() {
               >
                 <DateInput value={expected} onChange={setExpected} />
               </FormField>
-              {patient.data?.sex === 'female' ? (
-                <FormField label={t('admissions.form.episode')} error={errorText(errors.episode)}>
-                  <NativeSelect value={episodeId} onChange={(e) => setEpisode(e.target.value)}>
-                    <option value="">{t('admissions.form.noEpisode')}</option>
-                    {(pregnancies.data ?? [])
-                      .filter((p) => p.episode.status === 'active')
-                      .map(({ episode: p }) => (
-                        <option key={p.id} value={p.id}>
-                          {t('admissions.form.episodeLabel', { lmp: p.lmp ?? '—' })}
-                        </option>
-                      ))}
-                  </NativeSelect>
-                </FormField>
-              ) : null}
+              <EpisodeLinkSelect
+                patientId={patientId}
+                value={episode}
+                onChange={setEpisode}
+                error={errorText(errors.episode)}
+              />
               <FormField
                 label={t('admissions.form.contractClient')}
                 required

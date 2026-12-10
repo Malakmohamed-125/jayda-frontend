@@ -16,6 +16,7 @@ import { mockClock } from '../clock';
 import { db } from '../db';
 import { actor, Checker, isRecord, now } from './clinical-helpers';
 import { authorize, json, problem, route, withIdempotency } from './http-helpers';
+import { linkableEpisodes } from './outpatient';
 
 type S = Schemas;
 const P = PERMISSIONS;
@@ -160,15 +161,16 @@ export const admissionHandlers = [
         return problem(422, 'VALIDATION_FAILED', {
           errors: [{ field: 'bedId', code: 'invalid' }],
         });
-      if (body.episode) {
-        const pregnancy = db.clinical.pregnancies.find(
-          (e) => e.id === body.episode?.id && e.patientId === patient.id,
-        );
-        if (body.episode.type !== 'pregnancy' || !pregnancy)
-          return problem(400, 'VALIDATION_FAILED', {
-            errors: [{ field: 'episode', code: 'invalid' }],
-          });
-      }
+      // Optional link to the patient's active pregnancy or IVF cycle (10 Dec: IVF added).
+      const episode = body.episode
+        ? linkableEpisodes(patient.id).find(
+            (e) => e.type === body.episode?.type && e.id === body.episode.id,
+          )
+        : null;
+      if (body.episode && !episode)
+        return problem(400, 'VALIDATION_FAILED', {
+          errors: [{ field: 'episode', code: 'invalid' }],
+        });
       const at = now();
       const admission = admit({
         atd: db.atd,
@@ -186,9 +188,7 @@ export const admissionHandlers = [
         contractClientId: body.contractClientId,
         priceTierId: body.priceTierId,
         payerName: payerName || null,
-        episode: body.episode
-          ? { type: 'pregnancy', id: body.episode.id, label: body.episode.label ?? null }
-          : null,
+        episode: episode ?? null,
         companions: companions as S['CompanionInput'][],
         guardianOverrideReason: override || null,
         at,
@@ -412,6 +412,24 @@ export const admissionHandlers = [
             errors: [{ field: 'reason', code: 'required' }],
           });
         }
+        // Condition at discharge (10 Dec, provisional): routine defaults to the doctor's signed
+        // summary; against medical advice needs it; absconded has none. No "deceased" here.
+        const given = body.conditionAtDischarge ?? null;
+        if (given !== null && !['improved', 'stable', 'referred', 'against_advice'].includes(given))
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: 'conditionAtDischarge', code: 'invalid' }],
+          });
+        if (body.dischargeType === 'against_medical_advice' && given === null)
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: 'conditionAtDischarge', code: 'required' }],
+          });
+        const signed = admission.encounterId
+          ? db.clinical.discharge[admission.encounterId]?.summary
+          : null;
+        const dischargeCondition =
+          body.dischargeType === 'absconded'
+            ? null
+            : (given ?? (signed?.status === 'signed' ? signed.dischargeCondition : null));
         const at = now();
         const who = actor(auth);
         const current = admission.bedAssignments.find((a) => a.endedAt === null);
@@ -430,6 +448,7 @@ export const admissionHandlers = [
           dischargedAt: at,
           dischargeType: body.dischargeType,
           dischargeReason: reason || null,
+          dischargeCondition,
         });
         bump(admission);
         const visit = db.visits.find((v) => v.id === admission.visitId);
