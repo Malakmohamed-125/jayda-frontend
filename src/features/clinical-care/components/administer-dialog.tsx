@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -72,6 +74,14 @@ export function AdministerDialog({
     onDone: onClose,
   });
   const name = i18n.language === 'en' ? order.itemNameEn : order.itemNameAr;
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    const needsReason = !dose || status !== 'given';
+    if (needsReason && reason.trim().length < 2) next.reason = 'required';
+    if ((status === 'given' || !dose) && mismatch) next.scan = 'mismatch';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent
@@ -84,10 +94,7 @@ export function AdministerDialog({
           data-testid="administer-form"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            const needsReason = !dose || status !== 'given';
-            if (needsReason && reason.trim().length < 2) next.reason = 'required';
-            if ((status === 'given' || !dose) && mismatch) next.scan = 'mismatch';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length) return;
             void command.submit(null).then((r) => {
@@ -163,9 +170,14 @@ export function AdministerDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.actions.close')}
             </Button>
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.meds.record')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.meds.record')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

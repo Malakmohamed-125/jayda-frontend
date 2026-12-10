@@ -30,7 +30,6 @@ test.describe('Patient journey @tablet', () => {
     // Book straight from the confirmation (patient preselected).
     await page.getByRole('link', { name: 'حجز موعد عيادة' }).click();
     await expect(page.getByTestId('selected-patient')).toContainText(mrn);
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
     await page.getByLabel(/^الطبيب/).selectOption('doc-1');
     await page.getByLabel(/^نوع الموعد/).selectOption('type-new');
     await page.getByTestId('slot-picker').getByRole('button', { name: /متاح/ }).first().click();
@@ -56,20 +55,24 @@ test.describe('Patient journey @tablet', () => {
     await page.getByTestId('sign-out').click();
     await expect(page.getByText('تم تسجيل الخروج ومسح البيانات المؤقتة')).toBeVisible();
 
-    // Doctor: call, start, see context, finish.
+    // Doctor: call, start, open consultation is offered, finish.
     await page.locator('input[autocomplete="username"]').fill('doctor1');
     await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(page.getByTestId('sign-out')).toBeVisible();
-    await page.getByRole('link', { name: 'قائمتي اليوم' }).click();
-    const mine = page
-      .getByTestId('my-queue')
-      .getByRole('listitem')
-      .filter({ hasText: 'هند مصطفى كامل' });
+    // My clinic day was removed (10 Dec): the doctor works from the waiting queue, filtered to
+    // their own patients, opened from the overview page.
+    await page
+      .getByRole('navigation', { name: 'القائمة الرئيسية' })
+      .getByRole('link', { name: 'نظرة عامة (اليوم)' })
+      .click();
+    await page.getByRole('main').getByRole('link', { name: 'افتح مرضاي في الطابور' }).click();
+    await expect(page).toHaveURL(/\/outpatient\/queue\?doctorId=doc-1/);
+    const mine = page.getByRole('row').filter({ hasText: 'هند مصطفى كامل' });
     await mine.getByRole('button', { name: /^نداء/ }).click();
     await mine.getByRole('button', { name: /^بدء الكشف/ }).click();
-    await expect(page.getByTestId('encounter-context')).toContainText(mrn);
+    await expect(mine.getByTestId('open-consultation')).toBeVisible();
     await mine.getByRole('button', { name: /^إنهاء الكشف/ }).click();
-    await expect(mine).toBeHidden();
+    await expect(mine.getByTestId('open-consultation')).toBeHidden();
   });
 
   test('outpatient pages have no detectable accessibility violations (axe)', async ({ page }) => {
@@ -96,21 +99,20 @@ test.describe('Patient journey @tablet', () => {
     // pat-0004 is a synthetic adult man: Gynecology and Pediatrics do not accept him (CL-07).
     await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0004');
     await expect(page.getByTestId('selected-patient')).toBeVisible();
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
+    await page.getByLabel(/^التخصص/).selectOption('spec-gyn');
     await expect(page.getByTestId('clinic-not-eligible')).toContainText('الإناث فقط');
     await expect(page.getByLabel(/^الطبيب/)).toBeDisabled();
     await expect(page.getByTestId('slot-picker')).toHaveCount(0);
-    await page.getByLabel(/^العيادة/).selectOption('cl-peds');
+    await page.getByLabel(/^التخصص/).selectOption('spec-peds');
     await expect(page.getByTestId('clinic-not-eligible')).toContainText('حتى سن 15');
-    await page.getByLabel(/^العيادة/).selectOption('cl-andro');
+    await page.getByLabel(/^التخصص/).selectOption('spec-andro');
     await expect(page.getByTestId('clinic-not-eligible')).toHaveCount(0);
-    await page.getByLabel(/^الطبيب/).selectOption({ label: 'د. كريم فؤاد' });
+    await page.getByLabel(/^الطبيب/).selectOption('doc-5');
     await expect(page.getByTestId('slot-picker')).toBeVisible();
   });
 
   test('two receptionists cannot book the same slot', async ({ page }) => {
     await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0001');
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
     await page.getByLabel(/^الطبيب/).selectOption('doc-1');
     await page.getByLabel(/^نوع الموعد/).selectOption('type-new');
     const slot = page.getByTestId('slot-picker').getByRole('button', { name: /متاح/ }).first();

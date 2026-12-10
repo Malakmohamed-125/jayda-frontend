@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { patientAccessRoutes } from '@/features/patient-access/routes';
 import { db } from '@/mocks/db';
 import { renderWithApp, signInAs, type MockUsername } from '@/test/render';
+import { NewbornPrint } from '../components/delivery-print';
 import { clinicalRoutes } from '../routes';
 
 /** Clinical Care workflows against the stateful mock API. Synthetic data only. */
@@ -78,6 +79,50 @@ describe('encounter workspace', () => {
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الاستبيان' }));
     const view = await screen.findByTestId('history-view');
     expect(within(view).getByText('السكر')).toBeInTheDocument();
+  });
+
+  it('asks what the patient is allergic to when the allergy answer is yes (requirement 1)', async () => {
+    const e = stay();
+    const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=history`, 'nurse1'));
+    await ui.user.click(await screen.findByRole('button', { name: /الاستبيان/ }));
+    const form = await screen.findByTestId('history-form');
+    await ui.user.type(within(form).getByLabelText(/^اسم من أجاب/), 'سارة محمود');
+    for (const group of within(form).getAllByTestId(/^yesno-/)) {
+      await ui.user.click(within(group).getByRole('radio', { name: 'لا' }));
+    }
+    // Diabetes, high blood pressure, previous surgeries and last oral intake are all asked.
+    expect(within(form).getByTestId('yesno-diabetes')).toBeInTheDocument();
+    expect(within(form).getByTestId('yesno-hypertension')).toBeInTheDocument();
+    expect(within(form).getByLabelText(/^عمليات سابقة/)).toBeInTheDocument();
+    expect(within(form).getByLabelText(/^آخر وقت أكل أو شرب/)).toBeInTheDocument();
+    await ui.user.click(
+      within(within(form).getByTestId('yesno-allergy')).getByRole('radio', { name: 'نعم' }),
+    );
+    await ui.user.click(within(form).getByRole('button', { name: 'حفظ الاستبيان' }));
+    expect(await within(form).findAllByText(/مطلوب/)).not.toHaveLength(0);
+    await ui.user.type(within(form).getByTestId('allergy-details'), 'البنسلين (طفح جلدي)');
+    await ui.user.click(within(form).getByRole('button', { name: 'حفظ الاستبيان' }));
+    const view = await screen.findByTestId('history-view');
+    expect(within(view).getByTestId('history-allergy')).toHaveTextContent('البنسلين (طفح جلدي)');
+    expect(db.clinical.history.at(-1)?.allergyDetails).toBe('البنسلين (طفح جلدي)');
+  });
+
+  it('records a refused dose with its reason and shows the reason on the chart (requirement 3)', async () => {
+    const e = stay();
+    const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=medications`, 'nurse1'));
+    const chips = await screen.findAllByTestId('dose-chip');
+    await ui.user.click(chips[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await ui.user.selectOptions(within(dialog).getByLabelText(/^النتيجة|^نتيجة/), 'refused');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await ui.user.type(within(dialog).getByLabelText(/^السبب/), 'رفضت الجرعة بسبب الغثيان');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'تسجيل' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(db.clinical.administrations.find((a) => a.status === 'refused')?.reason).toBe(
+      'رفضت الجرعة بسبب الغثيان',
+    );
+    expect(await screen.findByTestId('dose-reason')).toHaveTextContent('رفضت الجرعة بسبب الغثيان');
   });
 
   it('warns about an allergy before a medication order and requires an override reason', async () => {
@@ -172,8 +217,41 @@ describe('encounter workspace', () => {
     await ui.user.type(within(baby).getByLabelText(/^الوزن/), '3200');
     await ui.user.type(within(baby).getByLabelText(/^أبجار دقيقة 1(?!0)/), '8');
     await ui.user.type(within(baby).getByLabelText(/^أبجار دقيقة 5/), '9');
+    await ui.user.type(within(baby).getByLabelText(/^أبجار دقيقة 10/), '10');
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الولادة' }));
     expect(await screen.findByTestId('delivery')).toHaveTextContent('المجموعة 5');
+    // APGAR at 1, 5 and 10 minutes is stored (requirement 6).
+    const saved = db.clinical.deliveries.at(-1)!;
+    expect(saved.newborns[0]).toMatchObject({ apgar1: 8, apgar5: 9, apgar10: 10 });
+
+    // Printed Robson form and newborn page, in the prototype's paper layout.
+    await ui.user.click(screen.getByTestId('print-robson'));
+    const robson = await screen.findByTestId('robson-print');
+    expect(robson).toHaveTextContent('Robson Classification Reporting Form');
+    expect(robson).toHaveTextContent(`Group ${saved.previousCsCount >= 2 ? '5.2' : '5.1'}`);
+    expect(within(robson).getAllByText('✔')).toHaveLength(1);
+    await ui.user.click(screen.getByRole('button', { name: 'إغلاق' }));
+    await ui.user.click(screen.getByTestId('print-newborn'));
+    const newborn = await screen.findByTestId('newborn-print');
+    expect(newborn).toHaveTextContent('بيانات الطفل (Newborn Record)');
+    expect(newborn).toHaveTextContent('1 min: 8 | 5 min: 9 | 10 min: 10');
+    expect(newborn).toHaveTextContent('Birth Weight: 3200 g');
+    // No footprint captured yet: the boxes stay blank for the ink print.
+    expect(within(newborn).getByTestId('footprint-right').tagName).toBe('DIV');
+    ui.unmount();
+
+    // Footprint captured: the footprints are drawn as in the prototype's newborn page (10 Dec).
+    renderWithApp(
+      <NewbornPrint
+        delivery={saved}
+        newborn={{ ...saved.newborns[0]!, footprintFileName: 'footprint.png' }}
+        mother={{ nameAr: 'الأم', mrn: '1' }}
+        onClose={() => undefined}
+      />,
+    );
+    const printed = await screen.findByTestId('newborn-print');
+    expect(within(printed).getByTestId('footprint-right').tagName.toLowerCase()).toBe('svg');
+    expect(within(printed).getByTestId('footprint-left').tagName.toLowerCase()).toBe('svg');
   });
 
   it('hides write actions from a user who can only read', async () => {
@@ -243,6 +321,16 @@ describe('operating rooms', () => {
 });
 
 describe('consumables', () => {
+  it('prints the OR consumables sheet in the paper layout', async () => {
+    const c = db.clinical.cases[0]!;
+    const ui = await act(() => renderAt(`/clinical/surgery/${c.id}`, 'nurse1'));
+    await ui.user.click(await screen.findByTestId('print-or-consumables'));
+    const sheet = await screen.findByTestId('or-consumables-print');
+    expect(sheet).toHaveTextContent(`كشف بالمستهلكات بغرفة العمليات (OR ${String(c.orRoom)})`);
+    expect(sheet).toHaveTextContent(c.procedureText);
+    expect(sheet).toHaveTextContent('توقيع رئيسة العمليات');
+  });
+
   it('records a kit and reverses one line with a reason', async () => {
     const e = stay();
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=usage`, 'nurse1'));

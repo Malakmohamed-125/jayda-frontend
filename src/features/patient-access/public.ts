@@ -10,3 +10,6 @@ export { patientDisplayName } from './utils/display';
 export type { Patient } from './types/patient.types';
 export { RegisterNewbornButton } from './components/register-newborn-button';
 export { PatientFrontDoor } from './components/patient-front-door';
+export { EpisodeLinkSelect } from './components/episode-link-select';
+export { useEpisodeText } from './hooks/use-episode-text';
+export { useRelatedPersons } from './hooks/use-patient-queries';

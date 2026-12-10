@@ -1,3 +1,4 @@
+import { normalizeApiError } from '@/lib/api/api-error';
 import { apiClient, unwrap } from '@/lib/api/api-client';
 import type { Schemas } from '@/lib/api/schema';
 
@@ -339,6 +340,15 @@ export const listForms = (
 ) => unwrap(apiClient.GET('/v1/clinical/forms', { params: { query }, signal }));
 export const getForm = (formId: string, signal?: AbortSignal) =>
   unwrap(apiClient.GET('/v1/clinical/forms/{formId}', { params: { path: { formId } }, signal }));
+/** Archived PDF of a signed form (document service; simulated in mock mode). */
+export async function getSignedFormDocument(formId: string): Promise<Blob> {
+  const { data, error, response } = await apiClient.GET('/v1/clinical/forms/{formId}/document', {
+    params: { path: { formId } },
+    parseAs: 'blob',
+  });
+  if (!response.ok || error !== undefined) throw normalizeApiError(error, response);
+  return data;
+}
 export const createForm = (body: S['FormCreate'], key: string) =>
   unwrap(apiClient.POST('/v1/clinical/forms', { params: { header: idem(key) }, body }));
 export const saveFormDraft = (formId: string, body: S['FormDraftSave'], key: string) =>

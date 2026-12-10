@@ -3,6 +3,16 @@ import { addDays, hospitalDate } from '@/lib/dates/format';
 import { type ClinicalDb, seedClinical } from './clinical-db';
 import { type AtdDb, emptyAtd } from './atd-db';
 import { cairoLocalToUtcIso, mockClock, weekdayOf } from './clock';
+import {
+  DEMO_APPOINTMENTS,
+  DEMO_COUPLE,
+  DEMO_PATIENTS,
+  DEMO_QUEUE,
+  DEMO_RELATED_PERSONS,
+  DEMO_SLOT_TIMES,
+  DEMO_STAYS,
+  demoBeds,
+} from './fixtures/demo-dataset';
 import { buildPatientFixtures } from './fixtures/patients';
 import {
   appointmentTypes,
@@ -46,6 +56,11 @@ export interface MockDb {
   clinical: ClinicalDb;
   /** Admissions, beds, couples, merges (Module 1) and the simulated event outbox. */
   atd: AtdDb;
+  /**
+   * IVF cycle references only (the IVF module is not built), so that a visit can be linked to a
+   * cycle (10 Dec). Listed by GET /v1/patients/{id}/episodes.
+   */
+  ivfCycles: { id: string; patientId: string; label: string; status: 'active' | 'closed' }[];
 }
 
 export const SLOT_HORIZON_DAYS = 14;
@@ -90,7 +105,278 @@ export function doctorById(id: string) {
   return doctors.find((d) => d.id === id);
 }
 
+/**
+ * Which data the mock API starts from. "demo" (the browser default) is Malak's prototype data;
+ * "test" is the larger synthetic dataset the automated tests are written against (deceased,
+ * unverified and duplicate-looking records, many pages of results).
+ */
+export type MockDataset = 'demo' | 'test';
+let dataset: MockDataset = 'demo';
+
+export function setMockDataset(next: MockDataset): void {
+  dataset = next;
+}
+
 function seed(): MockDb {
+  return dataset === 'demo' ? seedDemo() : seedTest();
+}
+
+function seedDemo(): MockDb {
+  const today = mockClock.today();
+  const patients = DEMO_PATIENTS.map((p) => structuredClone(p));
+  const byId = (id: string) => patients.find((p) => p.id === id);
+  const visits: Schemas['Visit'][] = [];
+  let visitCounter = 0;
+  const atd = emptyAtd();
+  atd.beds = demoBeds(mockClock.now().toISOString());
+  const clinical = seedClinical({
+    atd,
+    patients,
+    visits,
+    nextVisitNo: () => {
+      visitCounter += 1;
+      return visitCounter;
+    },
+    demoStays: DEMO_STAYS.flatMap((s) => {
+      const patient = byId(s.patientId);
+      return patient
+        ? [
+            {
+              patient,
+              bedId: s.bedId,
+              reason: s.reason,
+              doctorId: s.doctorId,
+              since: cairoLocalToUtcIso(addDays(today, -s.daysAgo), s.time),
+              expectedDischargeDate: addDays(today, s.expectedInDays),
+              contractClientId: s.payer.contractClientId,
+              payerName: s.payer.payerName,
+              companions: s.companions.map((c) => ({ ...c })),
+            },
+          ]
+        : [];
+    }),
+  });
+  // The prototype's admission numbers and discharge progress.
+  for (const stay of DEMO_STAYS) {
+    const admission = atd.admissions.find((a) => a.patientId === stay.patientId);
+    if (!admission) continue;
+    admission.admissionNo = stay.admissionCode;
+    admission.packet = admission.packet.map((d) => ({
+      ...d,
+      barcode: d.barcode.replace(/^ADM-[\d-]+?-(?=[PWD]$)/, `${stay.admissionCode}-`),
+    }));
+    const staff = { byNameAr: 'د/ أسامه القاضي', byNameEn: 'Dr. Osama El-Kady', simulated: false };
+    if (stay.clinicallyClearedAt) {
+      const at = cairoLocalToUtcIso(today, stay.clinicallyClearedAt);
+      admission.clinicalClearance = { at, ...staff };
+      admission.status = 'discharge_pending';
+      const encounter = clinical.encounters.find((e) => e.id === admission.encounterId);
+      if (encounter) {
+        encounter.clinicallyDischargedAt = at;
+        clinical.discharge[encounter.id] = { summary: null, done: {}, clinicallyClearedAt: at };
+      }
+    }
+    if (stay.financiallyClearedAt) {
+      admission.financialClearance = {
+        at: cairoLocalToUtcIso(today, stay.financiallyClearedAt),
+        byNameAr: 'ندى محمد',
+        byNameEn: 'Nada Mohamed',
+        simulated: true,
+      };
+      // Both clearances done: the bed waits for the patient to leave (prototype bed 105).
+      const bed = atd.beds.find((b) => b.id === stay.bedId);
+      if (bed) bed.status = 'awaiting_exit';
+    }
+  }
+  const wife = byId(DEMO_COUPLE.wifeId);
+  const husband = byId(DEMO_COUPLE.husbandId);
+  if (wife && husband) {
+    atd.couples.push({
+      id: DEMO_COUPLE.id,
+      wifePatientId: wife.id,
+      wifeNameAr: wife.fullNameAr,
+      wifeMrn: wife.mrn,
+      husbandPatientId: husband.id,
+      husbandNameAr: husband.fullNameAr,
+      husbandMrn: husband.mrn,
+      status: 'active',
+      linkedAt: wife.createdAt,
+      linkedByNameAr: 'نورا حلمي',
+      linkedByNameEn: 'Noura Helmy',
+      endedAt: null,
+      endReason: null,
+      rowVersion: 1,
+    });
+  }
+  const db: MockDb = {
+    sessionUsername: null,
+    patients,
+    relatedPersons: DEMO_RELATED_PERSONS.map((r) => structuredClone(r)),
+    visits,
+    slots: demoSlots(today),
+    appointments: [],
+    appointmentEvents: [],
+    queue: [],
+    operations: {},
+    duplicateOverrides: [],
+    // The prototype's IVF cycle IVF-2026-01 (INITIAL_IVF_CYCLES), as a reference only.
+    ivfCycles: [
+      {
+        id: 'IVF-2026-01',
+        patientId: 'pat-49629',
+        label: 'دورة حقن مجهري 1 · Antagonist Protocol',
+        status: 'active',
+      },
+    ],
+    counters: {
+      patient: patients.length,
+      appointment: 0,
+      visit: visitCounter,
+      queue: 0,
+      related: DEMO_RELATED_PERSONS.length,
+    },
+    clinical,
+    atd,
+  };
+  const queueIds = new Map(DEMO_QUEUE.map((q) => [q.id, seedQueueEntry(db, q)]));
+  for (const a of DEMO_APPOINTMENTS) {
+    const patient = byId(a.patientId);
+    if (!patient) continue;
+    const slot = slotAt(db, a.doctorId, a.clinicId, today, a.time);
+    const appointment = bookIntoSlot(db, {
+      patient,
+      slot,
+      typeId: a.typeId,
+      source: 'phone',
+      byName: 'نورا حلمي',
+      overbook: false,
+      notes: a.notes,
+    });
+    const entryId = a.queueId ? queueIds.get(a.queueId) : undefined;
+    const entry = db.queue.find((e) => e.id === entryId);
+    if (entry) {
+      // APT-1001 is checked in: it is the queue's entry Q-02.
+      entry.appointmentId = appointment.id;
+      Object.assign(appointment, {
+        status: 'arrived',
+        queueEntryId: entry.id,
+        queueNo: entry.queueNo,
+        visitId: entry.visitId,
+      });
+      const visit = db.visits.find((v) => v.id === entry.visitId);
+      if (visit) visit.appointmentId = appointment.id;
+    }
+  }
+  return db;
+}
+
+/**
+ * The slot at a given local time, created if the doctor's synthetic schedule has none then:
+ * the prototype's appointments keep their own times.
+ */
+function slotAt(db: MockDb, doctorId: string, clinicId: string, date: string, time: string) {
+  const startsAt = cairoLocalToUtcIso(date, time);
+  const existing = db.slots.find((s) => s.doctorId === doctorId && s.startsAt === startsAt);
+  if (existing) return existing;
+  const slot: MockSlot = {
+    id: `slot-${doctorId}-${startsAt}`,
+    clinicId,
+    doctorId,
+    startsAt,
+    endsAt: new Date(Date.parse(startsAt) + 20 * 60_000).toISOString(),
+    capacity: 1,
+    bookedCount: 0,
+    status: 'open',
+    overbookRemaining: 0,
+    maxOverbook: 0,
+  };
+  db.slots.push(slot);
+  return slot;
+}
+
+/** The prototype's booking grid: every doctor at their clinic, around the clock, every 30 minutes. */
+function demoSlots(fromDate: string): MockSlot[] {
+  const slots: MockSlot[] = [];
+  for (let offset = 0; offset < SLOT_HORIZON_DAYS; offset += 1) {
+    const date = addDays(fromDate, offset);
+    for (const doctor of doctors) {
+      const clinicId = doctor.clinicIds[0];
+      if (!clinicId) continue;
+      for (const time of DEMO_SLOT_TIMES) {
+        const startsAt = cairoLocalToUtcIso(date, time);
+        slots.push({
+          id: `slot-${doctor.id}-${startsAt}`,
+          clinicId,
+          doctorId: doctor.id,
+          startsAt,
+          endsAt: new Date(Date.parse(startsAt) + 30 * 60_000).toISOString(),
+          capacity: 1,
+          bookedCount: 0,
+          status: 'open',
+          overbookRemaining: 0,
+          maxOverbook: 0,
+        });
+      }
+    }
+  }
+  return slots;
+}
+
+/** One entry of the prototype's queue, with its visit, as it stands today. */
+function seedQueueEntry(db: MockDb, q: (typeof DEMO_QUEUE)[number]): string | undefined {
+  const patient = db.patients.find((p) => p.id === q.patientId);
+  const clinic = clinicById(q.clinicId);
+  const doctor = doctorById(q.doctorId);
+  if (!patient || !clinic || !doctor) return undefined;
+  const specialty = specialties.find((s) => s.id === clinic.specialtyId);
+  const today = mockClock.today();
+  const arrivedAt = cairoLocalToUtcIso(today, q.arrived);
+  db.counters.visit += 1;
+  const visit: Schemas['Visit'] = {
+    id: `vis-${String(db.counters.visit).padStart(5, '0')}`,
+    patientId: patient.id,
+    visitType: 'outpatient',
+    specialtyNameAr: specialty?.nameAr ?? null,
+    specialtyNameEn: specialty?.nameEn ?? null,
+    attendingDoctorNameAr: doctor.displayNameAr,
+    attendingDoctorNameEn: doctor.displayNameEn,
+    appointmentId: null,
+    status: q.state === 'done' ? 'closed' : 'open',
+    openedAt: arrivedAt,
+    closedAt: q.state === 'done' ? arrivedAt : null,
+  };
+  db.visits.push(visit);
+  db.counters.queue += 1;
+  const id = `q-${String(db.counters.queue).padStart(5, '0')}`;
+  db.queue.push({
+    id,
+    appointmentId: null,
+    visitId: visit.id,
+    patientId: patient.id,
+    patientNameAr: q.patientNameAr,
+    patientNameEn: null,
+    patientMrn: patient.mrn,
+    clinicId: clinic.id,
+    clinicNameAr: clinic.nameAr,
+    clinicNameEn: clinic.nameEn,
+    doctorId: doctor.id,
+    doctorNameAr: doctor.displayNameAr,
+    doctorNameEn: doctor.displayNameEn,
+    queueDate: today,
+    queueNo: q.queueNo,
+    scheduledAt: cairoLocalToUtcIso(today, q.scheduled),
+    state: q.state,
+    isWalkIn: false,
+    checkedInAt: arrivedAt,
+    calledAt: q.state === 'waiting' ? null : arrivedAt,
+    startedAt: q.state === 'in_consultation' || q.state === 'done' ? arrivedAt : null,
+    completedAt: q.state === 'done' ? arrivedAt : null,
+    rowVersion: 1,
+  });
+  return id;
+}
+
+function seedTest(): MockDb {
   const today = mockClock.today();
   const patients = buildPatientFixtures();
   const visits: Schemas['Visit'][] = [];
@@ -129,6 +415,7 @@ function seed(): MockDb {
     queue: [],
     operations: {},
     duplicateOverrides: [],
+    ivfCycles: [],
     counters: {
       patient: patients.length,
       appointment: 0,
@@ -161,6 +448,14 @@ function seed(): MockDb {
 }
 
 /** Shared booking routine used by seed and handlers. Caller has already validated availability. */
+/** Who pays for an outpatient visit and what it is linked to (PROVISIONAL, 10 Dec). */
+export interface VisitBilling {
+  contractClientId: string | null;
+  priceTierId: string | null;
+  payerName: string | null;
+  episode: Schemas['EpisodeRef'] | null;
+}
+
 export function bookIntoSlot(
   db: MockDb,
   input: {
@@ -171,6 +466,8 @@ export function bookIntoSlot(
     byName: string;
     overbook: boolean;
     notes: string | null;
+    attachmentImage?: string | null;
+    billing?: VisitBilling;
   },
 ): Appointment {
   const { patient, slot } = input;
@@ -207,6 +504,11 @@ export function bookIntoSlot(
     queueNo: null,
     visitId: null,
     notes: input.notes,
+    attachmentImage: input.attachmentImage ?? null,
+    contractClientId: input.billing?.contractClientId ?? null,
+    priceTierId: input.billing?.priceTierId ?? null,
+    payerName: input.billing?.payerName ?? null,
+    episode: input.billing?.episode ?? null,
     bookedAt: now,
     bookedByName: input.byName,
     rowVersion: 1,
@@ -234,7 +536,8 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
   slot.status = slot.bookedCount >= slot.capacity ? 'booked' : 'open';
 }
 
-const STORAGE_KEY = 'jayda.mock.db.v3';
+// v7 (10 Dec): adds form audit records and archived PDFs; older saved state is ignored.
+const STORAGE_KEY = 'jayda.mock.db.v8';
 let persist = false;
 
 export let db: MockDb = seed();
@@ -260,7 +563,8 @@ export function saveDb(): void {
 }
 
 /** Deterministic reset between tests / from the dev toolbar (CHK 06). */
-export function resetMockDb(): void {
+export function resetMockDb(next?: MockDataset): void {
+  if (next) dataset = next;
   db = seed();
   saveDb();
 }

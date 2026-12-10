@@ -6,6 +6,8 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,7 +76,7 @@ function MedicationOrderForm({
     },
   });
 
-  const submit = async () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     if (!item) next.itemCode = 'required';
     const n = Number(dose);
@@ -88,6 +90,15 @@ function MedicationOrderForm({
     if (stopsAt && !stop) next.stopsAt = 'invalid_format';
     if (start && stop && stop <= start) next.stopsAt = 'out_of_range';
     if (warnings?.length && override.trim().length < 3) next.override = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+
+  const submit = async () => {
+    const n = Number(dose);
+    const start = fromHospitalLocal(startsAt);
+    const stop = stopsAt ? fromHospitalLocal(stopsAt) : null;
+    const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length || !item || !start) return;
     const result = await command.submit({
@@ -242,17 +253,15 @@ function MedicationOrderForm({
         hideKinds={['validation']}
       />
       <div className="flex justify-end">
-        <Button
-          type="submit"
+        <SubmitButton
+          {...readiness}
           variant={warnings?.length ? 'danger' : 'primary'}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
           disabled={command.isPending || command.isBlocked}
         >
-          {command.isPending
-            ? t('common.states.saving')
-            : warnings?.length
-              ? t('clinical.meds.orderAnyway')
-              : t('clinical.meds.order')}
-        </Button>
+          {warnings?.length ? t('clinical.meds.orderAnyway') : t('clinical.meds.order')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -313,7 +322,18 @@ function DoseChip({
       ) : null}
     </Badge>
   );
-  if (!onClick) return <span title={dose.reason ?? undefined}>{content}</span>;
+  // 10 Dec: the reason for a held, refused or missed dose is visible, not only on hover.
+  if (!onClick)
+    return (
+      <span className="inline-flex flex-col items-start gap-0.5" data-testid="dose-recorded">
+        {content}
+        {dose.reason && dose.status !== 'given' ? (
+          <span className="max-w-[14rem] text-xs text-slate-700" data-testid="dose-reason">
+            {t('clinical.common.reason')}: {dose.reason}
+          </span>
+        ) : null}
+      </span>
+    );
   return (
     <button
       type="button"

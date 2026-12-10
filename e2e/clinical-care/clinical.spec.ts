@@ -16,12 +16,9 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${String(v.nodes.length)}`)).toEqual([]);
 }
 
-function navLink(page: Page, name: string) {
-  return page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name });
-}
-
 async function openFirstStay(page: Page) {
-  await navLink(page, 'نظرة طبية عامة').click();
+  // Not in the sidebar since 9 Dec: the ward list opens from the overview page.
+  await page.getByRole('main').getByRole('link', { name: 'الأقسام الداخلية' }).click();
   // The seeded stay in room 201 has the Penicillin allergy, notes and medication orders.
   await page
     .getByTestId('ward-table')
@@ -112,7 +109,8 @@ test.describe('Clinical care @tablet', () => {
 
   test('pre-operative checklist is signed on the canvas and locked', async ({ page }) => {
     await signIn(page, 'nurse1');
-    await navLink(page, 'العمليات الجراحية').click();
+    // Not in the sidebar since 9 Dec: opened from the overview page.
+    await page.getByRole('main').getByRole('link', { name: 'العمليات الجراحية' }).click();
     await page.getByTestId('or-room-1').getByTestId('case-card').first().click();
     await expectNoAxeViolations(page);
     await page.getByRole('tab', { name: 'الإقرارات والتخدير' }).click();
@@ -150,7 +148,7 @@ test.describe('Clinical care @tablet', () => {
 
   test('results worklist: a doctor acknowledges a critical result', async ({ page }) => {
     await signIn(page, 'doctor1');
-    await navLink(page, 'النتائج').click();
+    await page.getByRole('main').getByRole('link', { name: 'النتائج', exact: true }).click();
     await page.getByLabel('العرض').selectOption('critical');
     await expectNoAxeViolations(page);
     await page.getByTestId('acknowledge-critical').first().click();

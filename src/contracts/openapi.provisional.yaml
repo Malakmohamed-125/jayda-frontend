@@ -381,6 +381,46 @@ paths:
                 items: { $ref: '#/components/schemas/AppointmentType' }
         '401': { $ref: '#/components/responses/Problem' }
 
+  /v1/outpatient/payers:
+    get:
+      tags: [outpatient]
+      operationId: listOutpatientPayers
+      summary: Contract clients and price tiers for an outpatient visit (PROVISIONAL, 10 Dec)
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: The same lists as the admission reference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayerReference' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /v1/patients/{patientId}/episodes:
+    get:
+      tags: [patients]
+      operationId: listPatientEpisodes
+      summary: Episodes a visit can be linked to (PROVISIONAL, 10 Dec)
+      description: >-
+        The patient's active pregnancy episodes and IVF cycles, as references only. The IVF
+        module is not built: its cycles are listed here so that a visit can carry the link.
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: Linkable episodes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EpisodeRef' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
   /v1/outpatient/slots:
     get:
       tags: [outpatient]
@@ -2348,6 +2388,39 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/clinical/forms/{formId}/document:
+    get:
+      tags:
+        - clinical
+      operationId: getSignedFormDocument
+      summary: >-
+        PROVISIONAL (10 Dec). The archived PDF of a fully signed form, rendered by the document
+        service after DocumentRenderRequested, with the signatures and the audit record. 409
+        INVALID_TRANSITION while the form is not signed (permission `clinical.read`)
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/clinical/forms/{formId}/draft:
     post:
       tags:
@@ -3457,7 +3530,20 @@ components:
       required: [system, value]
       properties:
         system: { $ref: '#/components/schemas/IdentifierSystem' }
-        value: { type: string, minLength: 1, maxLength: 40 }
+        value:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: >-
+            PROVISIONAL (CL-05, 9 Dec): a PASSPORT value is exactly 9 letters or digits; the server
+            answers 400 VALIDATION_FAILED with identifiers.N.value / invalid_format otherwise.
+        documentImage:
+          type: [string, 'null']
+          maxLength: 1500000
+          description: >-
+            PROVISIONAL (CL-05): photo of the identifying document (passport page, BlueSoft card,
+            paper file cover) as a JPEG, PNG or WebP data URL, downscaled by the client. Where the
+            real system stores document images (and for how long) is an open decision.
     PatientFields:
       type: object
       required: [fullNameAr, birthDate, sex, nationality, phone]
@@ -3506,6 +3592,16 @@ components:
           required: [verificationStatus]
           properties:
             verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+            relatedPersons:
+              type: array
+              maxItems: 5
+              description: >-
+                PROVISIONAL (10 Dec, Malak): people related to the patient (spouse, guarantor,
+                guardian, consent signatory), recorded during registration. Saved with the patient
+                in the same request and returned by GET /v1/patients/{id}/related-persons.
+                Validation errors use the field path relatedPersons.N.<field>; the same rules as
+                POST related-persons apply (CL-12: not the patient's own national ID).
+              items: { $ref: '#/components/schemas/RelatedPersonInput' }
             duplicateOverride:
               type: object
               description: Present when the user confirmed a WARN-level candidate is a different person (audited).
@@ -3597,7 +3693,10 @@ components:
 
     Relation:
       type: string
-      enum: [spouse, guarantor, guardian, relative]
+      description: >-
+        consent_signatory added 10 Dec (Malak): a person who may sign consent forms for the
+        patient. PROVISIONAL.
+      enum: [spouse, guarantor, guardian, consent_signatory, relative]
     RelatedPersonInput:
       type: object
       required: [relation, fullName, isGuarantor, isConsentSignatory]
@@ -3643,6 +3742,11 @@ components:
         contractClientNameEn: { type: [string, 'null'] }
         priceTierNameAr: { type: [string, 'null'] }
         priceTierNameEn: { type: [string, 'null'] }
+        payerName:
+          {
+            type: [string, 'null'],
+            description: PROVISIONAL company name for an insurer or company payer.,
+          }
         episode:
           oneOf:
             - $ref: '#/components/schemas/EpisodeRef'
@@ -3792,6 +3896,27 @@ components:
         queueNo: { type: [integer, 'null'] }
         visitId: { type: [string, 'null'] }
         notes: { type: [string, 'null'], maxLength: 500 }
+        attachmentImage:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec, Malak): photo attached when booking (for example a referral
+            letter or a previous report), as a JPEG, PNG or WebP data URL downscaled by the client.
+            Storage and retention are an open decision, as for identifier photos (CL-05).
+        contractClientId:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay).
+            Copied to the visit at check-in.
+        priceTierId: { type: [string, 'null'], description: PROVISIONAL price tier for the visit. }
+        payerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: Company name, required when the contract client is an insurer or a company.
+        episode:
+          description: PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes).
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
         bookedAt: { type: string, format: date-time }
         bookedByName: { type: string }
         rowVersion: { type: integer }
@@ -3833,6 +3958,25 @@ components:
         source: { $ref: '#/components/schemas/AppointmentSource' }
         overbook: { type: boolean }
         notes: { type: [string, 'null'], maxLength: 500 }
+        attachmentImage:
+          type: [string, 'null']
+          maxLength: 1500000
+          description: PROVISIONAL photo attached when booking (see Appointment.attachmentImage).
+        contractClientId:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay).
+            Copied to the visit at check-in.
+        priceTierId: { type: [string, 'null'], description: PROVISIONAL price tier for the visit. }
+        payerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: Company name, required when the contract client is an insurer or a company.
+        episode:
+          description: PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes).
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
     RowVersionRequest:
       type: object
       required: [rowVersion]
@@ -3927,6 +4071,21 @@ components:
         clinicId: { type: string }
         doctorId: { type: string }
         identityVerified: { type: boolean, const: true }
+        contractClientId:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay).
+            Copied to the visit at check-in.
+        priceTierId: { type: [string, 'null'], description: PROVISIONAL price tier for the visit. }
+        payerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: Company name, required when the contract client is an insurer or a company.
+        episode:
+          description: PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes).
+          oneOf:
+            - $ref: '#/components/schemas/EpisodeRef'
+            - type: 'null'
     CheckInResult:
       type: object
       required: [queueEntry, visit]
@@ -4561,6 +4720,14 @@ components:
           maxLength: 300
         conditions:
           $ref: '#/components/schemas/HistoryConditions'
+        allergyDetails:
+          description: >-
+            PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when
+            conditions.allergy is true.
+          type:
+            - string
+            - 'null'
+          maxLength: 300
         regularMedication:
           type:
             - string
@@ -4623,6 +4790,14 @@ components:
           maxLength: 300
         conditions:
           $ref: '#/components/schemas/HistoryConditions'
+        allergyDetails:
+          description: >-
+            PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when
+            conditions.allergy is true.
+          type:
+            - string
+            - 'null'
+          maxLength: 300
         regularMedication:
           type:
             - string
@@ -5559,6 +5734,36 @@ components:
         - cancelReason
         - rowVersion
       properties:
+        sterilityIndicatorLot:
+          type: [string, 'null']
+          description: >-
+            PROVISIONAL (10 Dec, Malak's prototype): lot number of the steam sterility indicator
+            used for the case. Read-only in Phase 1; how it is captured is an open decision.
+        pacuHandover:
+          description: >-
+            PROVISIONAL (10 Dec, Malak's prototype): OR nurse's handover to recovery. Read-only in
+            Phase 1; the capture screen is an open decision.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required:
+                [
+                  consciousness,
+                  hasPacking,
+                  hasDrain,
+                  labsHanded,
+                  imagingHanded,
+                  notes,
+                  orNurseNameAr,
+                ]
+              properties:
+                consciousness: { type: string, maxLength: 120 }
+                hasPacking: { type: boolean }
+                hasDrain: { type: boolean }
+                labsHanded: { type: boolean }
+                imagingHanded: { type: boolean }
+                notes: { type: [string, 'null'], maxLength: 500 }
+                orNurseNameAr: { type: string }
         id:
           type: string
         patientId:
@@ -5976,6 +6181,10 @@ components:
         - rr
         - painScore
       properties:
+        painIntervention:
+          type: [string, 'null']
+          maxLength: 300
+          description: PROVISIONAL (Malak's prototype) action taken for pain at this assessment. Read-only in Phase 1.
         activity:
           type: integer
           minimum: 0
@@ -6361,6 +6570,10 @@ components:
         - recordedByNameEn
         - recordedAt
       properties:
+        indicationNotes:
+          type: [string, 'null']
+          maxLength: 500
+          description: PROVISIONAL (Malak's prototype) diagnosis or indication notes for the delivery. Read-only in Phase 1.
         deliveredAt:
           type: string
           format: date-time
@@ -6617,6 +6830,18 @@ components:
           type:
             - string
             - 'null'
+        audit:
+          description: PROVISIONAL (10 Dec). Who did what to this form, oldest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/FormAuditEntry'
+        signedDocument:
+          description: >-
+            PROVISIONAL (10 Dec). The archived PDF once the document service has rendered it;
+            null before the form is fully signed or while rendering is pending.
+          oneOf:
+            - $ref: '#/components/schemas/SignedFormDocument'
+            - type: 'null'
         rowVersion:
           type: integer
           minimum: 1
@@ -6649,6 +6874,27 @@ components:
           type:
             - string
             - 'null'
+    FormAuditEntry:
+      type: object
+      required: [action, at, byNameAr, byNameEn, detail]
+      properties:
+        action:
+          type: string
+          enum: [created, draft_saved, signed, document_archived, superseded]
+        at: { type: string, format: date-time }
+        byNameAr: { type: string }
+        byNameEn: { type: string }
+        detail: { type: [string, 'null'] }
+    SignedFormDocument:
+      type: object
+      required: [fileName, mediaType, sizeBytes, sha256, payloadHash, archivedAt]
+      properties:
+        fileName: { type: string }
+        mediaType: { type: string, enum: [application/pdf] }
+        sizeBytes: { type: integer, minimum: 1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        payloadHash: { type: string }
+        archivedAt: { type: string, format: date-time }
     FormDraftSave:
       type: object
       required:
@@ -7209,6 +7455,18 @@ components:
     DischargeType:
       type: string
       enum: [routine, against_medical_advice, absconded]
+    PayerReference:
+      type: object
+      required: [contractClients, priceTiers, defaultContractClientId, defaultPriceTierId]
+      properties:
+        contractClients:
+          type: array
+          items: { $ref: '#/components/schemas/ContractClient' }
+        priceTiers:
+          type: array
+          items: { $ref: '#/components/schemas/PriceTier' }
+        defaultContractClientId: { type: string }
+        defaultPriceTierId: { type: string }
     EpisodeRef:
       type: object
       required: [type, id]
@@ -7363,6 +7621,9 @@ components:
         contractClientId: { type: string }
         contractClientNameAr: { type: string }
         contractClientNameEn: { type: string }
+        payerName:
+          type: [string, 'null']
+          description: Insurance or contract company name typed at admission (null for self-pay).
         priceTierId: { type: string }
         priceTierNameAr: { type: string }
         priceTierNameEn: { type: string }
@@ -7395,6 +7656,11 @@ components:
             - $ref: '#/components/schemas/DischargeType'
             - type: 'null'
         dischargeReason: { type: [string, 'null'] }
+        dischargeCondition:
+          description: PROVISIONAL (10 Dec). Condition at discharge, set at exit.
+          oneOf:
+            - $ref: '#/components/schemas/DischargeCondition'
+            - type: 'null'
         guardianOverrideReason: { type: [string, 'null'] }
         rowVersion: { type: integer, minimum: 1 }
     AdmissionInput:
@@ -7421,6 +7687,13 @@ components:
         expectedDischargeDate: { type: string, format: date }
         contractClientId: { type: string }
         priceTierId: { type: string }
+        payerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: >-
+            PROVISIONAL (9 Dec, Malak): name of the insurance or contract company, typed by the
+            admission office. Required when the chosen contract client is not self-pay; the
+            server answers 400 payerName / required otherwise. Ignored for self-pay.
         episode:
           oneOf:
             - $ref: '#/components/schemas/EpisodeRef'
@@ -7442,7 +7715,19 @@ components:
       properties:
         dischargeType: { $ref: '#/components/schemas/DischargeType' }
         reason: { type: [string, 'null'], maxLength: 1000 }
+        conditionAtDischarge:
+          description: >-
+            PROVISIONAL (10 Dec). Patient's condition at discharge. Routine exit: optional, taken
+            from the doctor's signed discharge summary when omitted. Against medical advice:
+            required. Absconded: ignored (stored as null). "deceased" is not accepted here; a
+            death needs its own workflow (open question).
+          oneOf:
+            - $ref: '#/components/schemas/DischargeCondition'
+            - type: 'null'
         rowVersion: { type: integer, minimum: 1 }
+    DischargeCondition:
+      type: string
+      enum: [improved, stable, referred, against_advice, deceased]
     Couple:
       type: object
       required:

@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Printer, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -27,6 +27,7 @@ import { UsagePanel } from '../components/usage-panel';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { useCase } from '../hooks/use-clinical-queries';
 import { bi, CASE_TONE, patientName } from '../utils/display';
+import { OrConsumablesPrint } from '../components/or-consumables-print';
 
 const TABS = ['overview', 'forms', 'counts', 'pacu', 'usage'] as const;
 type Tab = (typeof TABS)[number];
@@ -41,6 +42,7 @@ export function CasePage() {
   const canManage = usePermission(PERMISSIONS.surgeryManage);
   const canPeriop = usePermission(PERMISSIONS.periopWrite);
   const [cancelling, setCancelling] = useState(false);
+  const [printingSheet, setPrintingSheet] = useState(false);
   const finish = useClinicalCommand({
     run: (_: null, key) =>
       changeCaseStatus(caseId, { to: 'done', rowVersion: record.data?.rowVersion ?? 0 }, key),
@@ -89,6 +91,15 @@ export function CasePage() {
                 {t('clinical.surgery.cancel')}
               </Button>
             ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPrintingSheet(true)}
+              data-testid="print-or-consumables"
+            >
+              <Printer aria-hidden="true" />
+              {t('clinical.surgery.printConsumables')}
+            </Button>
             <Button asChild variant="ghost" size="sm">
               <Link to="/clinical/or">
                 <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
@@ -170,7 +181,46 @@ export function CasePage() {
                     </ul>
                   </dd>
                 </div>
+                {c.sterilityIndicatorLot ? (
+                  <div>
+                    <dt className="text-slate-500">{t('clinical.surgery.sterilityLot')}</dt>
+                    <dd dir="ltr" className="text-start">
+                      {c.sterilityIndicatorLot}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
+              {c.pacuHandover ? (
+                <div className="rounded-lg border border-slate-200 p-3" data-testid="pacu-handover">
+                  <h3 className="font-semibold">{t('clinical.surgery.handover.title')}</h3>
+                  <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-slate-500">
+                        {t('clinical.surgery.handover.consciousness')}
+                      </dt>
+                      <dd>{c.pacuHandover.consciousness}</dd>
+                    </div>
+                    {(['hasPacking', 'hasDrain', 'labsHanded', 'imagingHanded'] as const).map(
+                      (k) => (
+                        <div key={k}>
+                          <dt className="text-slate-500">{t(`clinical.surgery.handover.${k}`)}</dt>
+                          <dd>{c.pacuHandover?.[k] ? t('common.yes') : t('common.no')}</dd>
+                        </div>
+                      ),
+                    )}
+                    <div>
+                      <dt className="text-slate-500">{t('clinical.surgery.handover.orNurse')}</dt>
+                      <dd>{c.pacuHandover.orNurseNameAr}</dd>
+                    </div>
+                    {c.pacuHandover.notes ? (
+                      <div className="sm:col-span-3">
+                        <dt className="text-slate-500">{t('clinical.surgery.handover.notes')}</dt>
+                        <dd>{c.pacuHandover.notes}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </TabsContent>
@@ -200,6 +250,9 @@ export function CasePage() {
           />
         </TabsContent>
       </Tabs>
+      {printingSheet ? (
+        <OrConsumablesPrint record={c} onClose={() => setPrintingSheet(false)} />
+      ) : null}
       {cancelling ? (
         <ReasonDialog
           title={t('clinical.surgery.cancelTitle')}

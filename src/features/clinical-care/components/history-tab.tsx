@@ -4,6 +4,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,6 +33,7 @@ interface Draft {
   conditions: Partial<Record<Condition, boolean>>;
   reasonForVisit: string;
   regularMedication: string;
+  allergyDetails: string;
   previousSurgeries: string;
   previousGeneralAnesthesia: boolean | null;
   smoker: boolean | null;
@@ -44,6 +47,7 @@ function draftFrom(latest: Schemas['HistoryQuestionnaire'] | undefined): Draft {
     conditions: latest ? { ...latest.conditions } : {},
     reasonForVisit: '',
     regularMedication: latest?.regularMedication ?? '',
+    allergyDetails: latest?.allergyDetails ?? '',
     previousSurgeries: latest?.previousSurgeries ?? '',
     previousGeneralAnesthesia: latest?.previousGeneralAnesthesia ?? null,
     smoker: latest?.smoker ?? null,
@@ -73,25 +77,34 @@ function HistoryForm({
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
-  const submit = async () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     HISTORY_CONDITIONS.forEach((c) => {
       if (typeof draft.conditions[c] !== 'boolean') next[`conditions.${c}`] = 'required';
     });
     if (draft.answeredByName.trim().length < 2) next.answeredByName = 'required';
-    let intake: string | null = null;
+    if (draft.conditions.allergy === true && draft.allergyDetails.trim().length < 2)
+      next.allergyDetails = 'required';
     if (draft.lastOralIntakeAt) {
-      intake = fromHospitalLocal(draft.lastOralIntakeAt);
+      const intake = fromHospitalLocal(draft.lastOralIntakeAt);
       if (!intake) next.lastOralIntakeAt = 'invalid_format';
       else if (isInFuture(intake)) next.lastOralIntakeAt = 'out_of_range';
     }
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+
+  const submit = async () => {
+    const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length) return;
+    const intake = draft.lastOralIntakeAt ? fromHospitalLocal(draft.lastOralIntakeAt) : null;
     const result = await command.submit({
       encounterId: encounter.id,
       conditions: draft.conditions as Conditions,
       reasonForVisit: draft.reasonForVisit.trim() || null,
       regularMedication: draft.regularMedication.trim() || null,
+      allergyDetails: draft.conditions.allergy ? draft.allergyDetails.trim() || null : null,
       previousSurgeries: draft.previousSurgeries.trim() || null,
       previousGeneralAnesthesia: draft.previousGeneralAnesthesia,
       smoker: draft.smoker,
@@ -141,6 +154,21 @@ function HistoryForm({
           </p>
         ) : null}
       </fieldset>
+      {draft.conditions.allergy === true ? (
+        <FormField
+          label={t('clinical.history.allergyDetails')}
+          required
+          hint={t('clinical.history.allergyDetailsHint')}
+          error={errorText(errors.allergyDetails)}
+        >
+          <Input
+            data-testid="allergy-details"
+            value={draft.allergyDetails}
+            maxLength={300}
+            onChange={(e) => set('allergyDetails', e.target.value)}
+          />
+        </FormField>
+      ) : null}
       <div className="grid gap-3 md:grid-cols-2">
         <FormField
           label={t('clinical.history.regularMedication')}
@@ -220,9 +248,14 @@ function HistoryForm({
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.history.save')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.history.save')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -258,6 +291,14 @@ function HistoryView({ record }: { record: Schemas['HistoryQuestionnaire'] }) {
           <>
             <dt className="text-slate-500">{t('clinical.history.reasonForVisit')}</dt>
             <dd>{record.reasonForVisit}</dd>
+          </>
+        ) : null}
+        {record.allergyDetails ? (
+          <>
+            <dt className="text-slate-500">{t('clinical.history.allergyDetails')}</dt>
+            <dd className="font-semibold text-red-700" data-testid="history-allergy">
+              {record.allergyDetails}
+            </dd>
           </>
         ) : null}
         <dt className="text-slate-500">{t('clinical.history.regularMedication')}</dt>

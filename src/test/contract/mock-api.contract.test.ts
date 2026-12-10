@@ -494,6 +494,10 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
         rowVersion: draft.data!.rowVersion,
       },
     }); // 422 FORM_INCOMPLETE (consentToTreatment missing)
+    const notSigned = await apiClient.GET('/v1/clinical/forms/{formId}/document', {
+      params: { path: { formId: form.data!.id } },
+    }); // 409: no archived PDF before the form is signed
+    expect(notSigned.response.status).toBe(409);
     await apiClient.GET('/v1/clinical/forms', { params: { query: { patientId } } });
     await apiClient.GET('/v1/clinical/forms/{formId}', {
       params: { path: { formId: form.data!.id } },
@@ -598,7 +602,7 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     });
     await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/sign-off', {
       params: { path: { caseId: planned.id }, header: h() },
-      body: { verifiedByStaffId: 'st-nur-3', overrideReason: null },
+      body: { verifiedByStaffId: 'st-nur-2', overrideReason: null },
     }); // 409 COUNT_NOT_RECONCILED
     await apiClient.GET('/v1/clinical/surgical-cases/{caseId}/counts', {
       params: { path: { caseId: planned.id } },
@@ -655,6 +659,10 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     const h = header;
     await authActions.signIn('admission1');
     const ref = await apiClient.GET('/v1/admissions/reference');
+    await apiClient.GET('/v1/outpatient/payers');
+    await apiClient.GET('/v1/patients/{patientId}/episodes', {
+      params: { path: { patientId: 'pat-missing' } },
+    }); // 404
     await apiClient.GET('/v1/beds');
     await apiClient.GET('/v1/admissions', { params: { query: { status: 'admitted' } } });
     const patient = db.patients.find(
@@ -748,15 +756,23 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
       body: { rowVersion: packet.data!.rowVersion },
     });
     await authActions.signIn('admission1');
+    const ama = {
+      dischargeType: 'against_medical_advice' as const,
+      reason: 'Family insisted on leaving',
+      rowVersion: cleared.data!.rowVersion,
+    };
+    const noCondition = await apiClient.POST('/v1/admissions/{admissionId}/exit', {
+      params: { path: { admissionId }, header: h() },
+      body: ama,
+    }); // 400: condition at discharge is required when leaving against advice
+    expect(noCondition.response.status).toBe(400);
     const left = await apiClient.POST('/v1/admissions/{admissionId}/exit', {
       params: { path: { admissionId }, header: h() },
-      body: {
-        dischargeType: 'against_medical_advice',
-        reason: 'Family insisted on leaving',
-        rowVersion: cleared.data!.rowVersion,
-      },
+      body: { ...ama, conditionAtDischarge: 'stable' },
     });
     expect(left.data!.status).toBe('discharged');
+    expect(left.data!.dischargeCondition).toBe('stable');
+    expect(left.data!.dischargedAt).not.toBeNull();
     expect(left.data!.bedAssignments.every((a) => a.endedAt !== null)).toBe(true);
 
     // Couples.

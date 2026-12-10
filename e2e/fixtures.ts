@@ -14,8 +14,11 @@ type DemoUser =
 /** Reset mock state, then sign in through the simulated sign-in page. */
 export async function signIn(page: Page, username: DemoUser, path = '/') {
   await page.goto('/sign-in');
+  // The mock controls appear once the mock worker has started; without this wait the reset
+  // could be skipped and the app would keep the browser demo's prototype data.
+  await page.waitForFunction(() => window.__jaydaMock !== undefined);
   await page.evaluate(() => {
-    window.__jaydaMock?.reset();
+    window.__jaydaMock?.reset('test');
     window.__jaydaMock?.setLatency(150);
   });
   await page.reload();
@@ -56,6 +59,10 @@ export { expect };
 
 declare global {
   interface Window {
-    __jaydaMock?: { reset(): void; setLatency(ms: number): void; failNext(rule: never): void };
+    __jaydaMock?: {
+      reset(dataset?: 'demo' | 'test'): void;
+      setLatency(ms: number): void;
+      failNext(rule: never): void;
+    };
   }
 }

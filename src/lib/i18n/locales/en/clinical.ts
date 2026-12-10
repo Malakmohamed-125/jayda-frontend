@@ -141,6 +141,8 @@ export const clinical: LocaleShape<typeof ar> = {
       hearingAid: 'Hearing aid',
     },
     regularMedication: 'Regular medication',
+    allergyDetails: 'Allergy details',
+    allergyDetailsHint: 'What the patient is allergic to and the reaction, e.g. penicillin (rash).',
     previousSurgeries: 'Previous operations',
     previousGeneralAnesthesia: 'Previous general anaesthesia',
     smoker: 'Smoker',
@@ -263,6 +265,8 @@ export const clinical: LocaleShape<typeof ar> = {
     record: 'Record',
   },
   obstetrics: {
+    footprintCaptured: 'Footprint taken',
+    indicationNotes: 'Diagnosis and notes',
     pregnancy: 'Pregnancy',
     newPregnancy: 'Record pregnancy',
     savePregnancy: 'Save pregnancy',
@@ -312,6 +316,8 @@ export const clinical: LocaleShape<typeof ar> = {
     pediatrician: 'Paediatrician',
     resuscitation: 'Resuscitation',
     resus: { tactile: 'Tactile stimulation', ambu: 'Ambu bag', intubation: 'Intubation' },
+    printRobson: 'Print Robson form',
+    printNewborn: 'Print newborn page',
     anomalies: 'Anomalies',
     newbornRegistrationDep:
       'Registering the newborn as a new patient in the patient index is not built yet (awaits a hospital decision).',
@@ -330,6 +336,31 @@ export const clinical: LocaleShape<typeof ar> = {
       superseded: 'Superseded',
     },
     print: 'Print',
+    document: {
+      title: 'Signed PDF (archived)',
+      file: 'File',
+      archivedAt: 'Archived',
+      pending:
+        'The PDF is rendered by the document service after the last signature. Download it to render it now.',
+      download: 'Download signed PDF',
+      failed: 'The PDF could not be downloaded. Try again.',
+      simulated:
+        'In this build the document service is simulated by the mock; the real service renders and stores the PDF on the server.',
+    },
+    audit: {
+      title: 'Audit record',
+      at: 'Time',
+      action: 'Action',
+      by: 'By',
+      detail: 'Detail',
+      actions: {
+        created: 'Created',
+        draft_saved: 'Draft saved',
+        signed: 'Signed',
+        document_archived: 'PDF archived',
+        superseded: 'Replaced by an amendment',
+      },
+    },
     saveDraft: 'Save draft',
     check: 'Check fields',
     unsaved: 'Unsaved changes',
@@ -414,6 +445,18 @@ export const clinical: LocaleShape<typeof ar> = {
       'Financial clearance was requested from billing. The patient exit is recorded on the Admissions screen after financial clearance.',
   },
   surgery: {
+    printConsumables: 'Print OR consumables sheet',
+    sterilityLot: 'Sterility indicator lot',
+    handover: {
+      title: 'Handover from OR to recovery',
+      consciousness: 'Consciousness',
+      hasPacking: 'Packing in place',
+      hasDrain: 'Drain in place',
+      labsHanded: 'Lab results handed over',
+      imagingHanded: 'Imaging handed over',
+      orNurse: 'OR nurse',
+      notes: 'Notes',
+    },
     boardTitle: 'Operating rooms',
     boardDescription: 'Manually registered cases per room',
     date: 'Day',
@@ -511,6 +554,7 @@ export const clinical: LocaleShape<typeof ar> = {
     signedOffBy: 'Counted by {{counted}}, checked by {{verified}} at {{at}}',
   },
   pacu: {
+    painIntervention: 'Pain action',
     items: {
       activity: 'Activity',
       respiration: 'Respiration',

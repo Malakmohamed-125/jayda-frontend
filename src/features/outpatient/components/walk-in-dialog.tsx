@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -14,6 +15,12 @@ import { hospitalDate } from '@/lib/dates/format';
 import { useAddWalkIn } from '../hooks/use-outpatient-mutations';
 import { checkClinicEligibility, type EligibilityResult } from '../utils/clinic-eligibility';
 import { ClinicEligibilityNotice } from './clinic-eligibility-notice';
+import { VisitBillingFields } from './visit-billing-fields';
+import {
+  emptyVisitBilling,
+  useVisitBilling,
+  type VisitBillingValue,
+} from '../hooks/use-visit-billing';
 import type { Clinic, Doctor } from '../types/outpatient.types';
 import { doctorName, localName } from '../utils/display';
 
@@ -34,6 +41,8 @@ export function WalkInDialog({
   const [doctorId, setDoctorId] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [billingValue, setBilling] = useState<VisitBillingValue>(emptyVisitBilling);
+  const billing = useVisitBilling(billingValue);
   const patient = usePatient(patientId ?? '');
   const unverified = patient.data !== undefined && patient.data.verificationStatus !== 'verified';
   const inactive = patient.data !== undefined && patient.data.status !== 'active';
@@ -56,6 +65,7 @@ export function WalkInDialog({
     clinicId !== '' &&
     doctorId !== '' &&
     confirmed &&
+    !billing.payerNameMissing &&
     !unverified &&
     !inactive;
 
@@ -69,7 +79,7 @@ export function WalkInDialog({
             e.preventDefault();
             setShowErrors(true);
             if (!valid) return;
-            void walkIn.submit({ patientId, clinicId, doctorId });
+            void walkIn.submit({ patientId, clinicId, doctorId, ...billing.body });
           }}
         >
           <PatientPicker
@@ -141,6 +151,12 @@ export function WalkInDialog({
             </div>
           </div>
           <ClinicEligibilityNotice result={eligibility} />
+          <VisitBillingFields
+            patientId={patientId}
+            value={billingValue}
+            onChange={setBilling}
+            showErrors={showErrors}
+          />
           <label className="flex items-start gap-2 text-sm font-semibold">
             <Checkbox
               checked={confirmed}
@@ -163,13 +179,23 @@ export function WalkInDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={walkIn.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={valid}
+              missing={
+                [
+                  patientId !== null && !unverified && !inactive,
+                  clinicId !== '' && eligibility.ok,
+                  doctorId !== '',
+                  !billing.payerNameMissing,
+                  confirmed,
+                ].filter((ok) => !ok).length
+              }
+              pending={walkIn.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={walkIn.isPending || walkIn.isBlocked}
-              aria-busy={walkIn.isPending}
             >
-              {walkIn.isPending ? t('common.states.saving') : t('outpatient.queue.walkIn.submit')}
-            </Button>
+              {t('outpatient.queue.walkIn.submit')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

@@ -5,6 +5,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,6 +50,12 @@ function AllergyForm({ patientId }: { patientId: string }) {
       setSeverity('unknown');
     },
   });
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (substance.trim().length < 2) next.substance = substance.trim() ? 'too_short' : 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -55,9 +63,7 @@ function AllergyForm({ patientId }: { patientId: string }) {
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        const next: Record<string, string> = {};
-        if (substance.trim().length < 2)
-          next.substance = substance.trim() ? 'too_short' : 'required';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length) return;
         void command
@@ -95,9 +101,14 @@ function AllergyForm({ patientId }: { patientId: string }) {
         hideKinds={['validation']}
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.allergies.add')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.allergies.add')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -237,6 +248,15 @@ function ProblemForm({ patientId }: { patientId: string }) {
       setOnset('');
     },
   });
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!code) next.icd10Code = 'required';
+    if (description.trim().length < 2) next.description = 'required';
+    if (onset && !isIsoDate(onset)) next.onset = 'invalid_format';
+    else if (onset && onset > hospitalDate()) next.onset = 'out_of_range';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -244,11 +264,7 @@ function ProblemForm({ patientId }: { patientId: string }) {
       data-testid="problem-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const next: Record<string, string> = {};
-        if (!code) next.icd10Code = 'required';
-        if (description.trim().length < 2) next.description = 'required';
-        if (onset && !isIsoDate(onset)) next.onset = 'invalid_format';
-        else if (onset && onset > hospitalDate()) next.onset = 'out_of_range';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length || !code) return;
         void command
@@ -336,9 +352,14 @@ function ProblemForm({ patientId }: { patientId: string }) {
         hideKinds={['validation']}
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.problems.add')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.problems.add')}
+        </SubmitButton>
       </div>
     </form>
   );

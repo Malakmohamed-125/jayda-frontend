@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -24,12 +26,14 @@ function Actions({
   blocked,
   label,
   testId,
+  readiness,
 }: {
   onClose: () => void;
   pending: boolean;
   blocked: boolean;
   label: string;
   testId: string;
+  readiness: { ready: boolean; missing: number };
 }) {
   const { t } = useTranslation();
   return (
@@ -37,9 +41,15 @@ function Actions({
       <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
         {t('common.actions.close')}
       </Button>
-      <Button type="submit" disabled={pending || blocked} data-testid={testId}>
-        {pending ? t('common.states.saving') : label}
-      </Button>
+      <SubmitButton
+        {...readiness}
+        pending={pending}
+        pendingLabel={t('common.states.saving')}
+        disabled={pending || blocked}
+        data-testid={testId}
+      >
+        {label}
+      </SubmitButton>
     </div>
   );
 }
@@ -61,6 +71,13 @@ export function TransferDialog({
     run: (body: Schemas['TransferInput'], key) => transferAdmission(admission.id, body, key),
     onDone: onClose,
   });
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!bedId) next.toBedId = 'required';
+    if (reason.trim().length < 3) next.reason = reason.trim() ? 'too_short' : 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent title={t('admissions.detail.transferTitle')} className="max-w-2xl">
@@ -69,9 +86,7 @@ export function TransferDialog({
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            if (!bedId) next.toBedId = 'required';
-            if (reason.trim().length < 3) next.reason = reason.trim() ? 'too_short' : 'required';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length) return;
             void command
@@ -102,6 +117,7 @@ export function TransferDialog({
           />
           <Actions
             onClose={onClose}
+            readiness={readiness}
             pending={command.isPending}
             blocked={command.isBlocked}
             label={t('admissions.detail.transfer')}
@@ -133,6 +149,16 @@ export function CompanionDialog({
     run: (body: Schemas['CompanionInput'], key) => addCompanion(admission.id, body, key),
     onDone: onClose,
   });
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (value.fullNameAr.trim().length < 2) next.fullNameAr = 'required';
+    if (!/^01[0125][0-9]{8}$/.test(value.phone)) next.phone = 'invalid_format';
+    if (value.nationalId && !/^[23][0-9]{13}$/.test(value.nationalId))
+      next.nationalId = 'invalid_format';
+    if (value.relationship.trim().length < 2) next.relationship = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent title={t('admissions.form.addCompanion')}>
@@ -141,12 +167,7 @@ export function CompanionDialog({
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            if (value.fullNameAr.trim().length < 2) next.fullNameAr = 'required';
-            if (!/^01[0125][0-9]{8}$/.test(value.phone)) next.phone = 'invalid_format';
-            if (value.nationalId && !/^[23][0-9]{13}$/.test(value.nationalId))
-              next.nationalId = 'invalid_format';
-            if (value.relationship.trim().length < 2) next.relationship = 'required';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length) return;
             void command.submit(value).then((r) => {
@@ -208,6 +229,7 @@ export function CompanionDialog({
           />
           <Actions
             onClose={onClose}
+            readiness={readiness}
             pending={command.isPending}
             blocked={command.isBlocked}
             label={t('admissions.form.addCompanion')}
@@ -219,6 +241,10 @@ export function CompanionDialog({
   );
 }
 
+/** Conditions reception may record at exit; "deceased" needs its own workflow (open question). */
+const EXIT_CONDITIONS = ['improved', 'stable', 'referred', 'against_advice'] as const;
+type ExitCondition = (typeof EXIT_CONDITIONS)[number];
+
 /** Records that the patient left. Routine exit needs both clearances (J-10). */
 export function ExitDialog({ admission, onClose }: { admission: Admission; onClose: () => void }) {
   const { t } = useTranslation();
@@ -228,12 +254,22 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
     cleared ? 'routine' : 'against_medical_advice',
   );
   const [reason, setReason] = useState('');
+  // '' = routine exit takes the condition from the doctor's signed discharge summary.
+  const [condition, setCondition] = useState<ExitCondition | ''>(cleared ? '' : 'against_advice');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const command = useAdmissionCommand({
     run: (body: Schemas['ExitInput'], key) => recordExit(admission.id, body, key),
     onDone: onClose,
   });
   const blockedRoutine = type === 'routine' && !cleared;
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (type !== 'routine' && reason.trim().length < 5) next.reason = 'required';
+    if (type === 'against_medical_advice' && condition === '')
+      next.conditionAtDischarge = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent title={t('admissions.detail.exitTitle')}>
@@ -242,14 +278,14 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            if (type !== 'routine' && reason.trim().length < 5) next.reason = 'required';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length || blockedRoutine) return;
             void command
               .submit({
                 dischargeType: type,
                 reason: reason.trim() || null,
+                conditionAtDischarge: type === 'absconded' || condition === '' ? null : condition,
                 rowVersion: admission.rowVersion,
               })
               .then((r) => {
@@ -272,6 +308,33 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
               ))}
             </NativeSelect>
           </FormField>
+          {type !== 'absconded' ? (
+            <FormField
+              label={t('admissions.detail.condition')}
+              required={type === 'against_medical_advice'}
+              hint={t('admissions.detail.conditionHint')}
+              error={errorText(errors.conditionAtDischarge)}
+            >
+              <NativeSelect
+                data-testid="exit-condition"
+                value={condition}
+                onChange={(e) => {
+                  setCondition(EXIT_CONDITIONS.find((c) => c === e.target.value) ?? '');
+                }}
+              >
+                <option value="">
+                  {type === 'routine'
+                    ? t('admissions.detail.conditionFromSummary')
+                    : t('patients.placeholders.select')}
+                </option>
+                {EXIT_CONDITIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`admissions.dischargeConditions.${c}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+          ) : null}
           {blockedRoutine ? (
             <InlineAlert tone="warning" title={t('admissions.detail.exitBlocked')} />
           ) : null}
@@ -298,6 +361,7 @@ export function ExitDialog({ admission, onClose }: { admission: Admission; onClo
           />
           <Actions
             onClose={onClose}
+            readiness={readiness}
             pending={command.isPending}
             blocked={command.isBlocked || blockedRoutine}
             label={t('admissions.detail.recordExit')}

@@ -1,8 +1,9 @@
-import { resetMockDb } from './db';
+import { type MockDataset, resetMockDb } from './db';
 import { scenarios, type FailureRule } from './scenarios/scenarios';
 
 export interface MockControls {
-  reset(): void;
+  /** "demo" (default) is the prototype data; "test" is the synthetic dataset the E2E suite uses. */
+  reset(dataset?: MockDataset): void;
   setLatency(ms: number): void;
   failNext(rule: FailureRule): void;
 }
@@ -14,8 +15,8 @@ declare global {
 }
 
 export const mockControls: MockControls = {
-  reset() {
-    resetMockDb();
+  reset(dataset) {
+    resetMockDb(dataset);
     scenarios.reset(DEFAULT_BROWSER_LATENCY_MS);
   },
   setLatency(ms) {

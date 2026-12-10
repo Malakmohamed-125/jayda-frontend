@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Save } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { SubmitButton } from '@/components/forms/submit-readiness';
 import { useFormReadiness } from '@/components/forms/use-form-readiness';
@@ -19,9 +19,14 @@ import {
   type PatientFormValues,
 } from '../schemas/patient.schema';
 import type { DuplicateCandidate, Patient } from '../types/patient.types';
-import { toPatientFields, toVerificationStatus } from '../utils/patient-form-mapper';
+import {
+  toPatientFields,
+  toRelatedPersonInputs,
+  toVerificationStatus,
+} from '../utils/patient-form-mapper';
 import { DuplicateCandidatesPanel } from './duplicate-candidates-panel';
 import { PatientDemographicsFields } from './patient-demographics-fields';
+import { RegistrationRelatedPersons } from './registration-related-persons';
 
 const FORM_FIELDS = Object.keys(emptyPatientForm);
 
@@ -79,6 +84,9 @@ export function PatientRegistrationForm({
     const result = await registration.submit({
       ...toPatientFields(values),
       verificationStatus: toVerificationStatus(values),
+      ...(values.relatedPersons.length > 0
+        ? { relatedPersons: toRelatedPersonInputs(values) }
+        : {}),
       ...(warnIds.length > 0
         ? { duplicateOverride: { confirmed: true, candidateIds: warnIds } }
         : {}),
@@ -89,6 +97,14 @@ export function PatientRegistrationForm({
     }
   });
 
+  // When a blocking duplicate appears, bring the warning at the top of the page into view.
+  const duplicatesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = duplicatesRef.current;
+    // jsdom (tests) has no scrollIntoView.
+    if (hasBlocking && el && typeof el.scrollIntoView === 'function')
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hasBlocking]);
   const readiness = useFormReadiness(schema, form.control);
   const submitDisabled = registration.isPending || registration.isBlocked || hasBlocking;
 
@@ -99,23 +115,26 @@ export function PatientRegistrationForm({
       aria-busy={registration.isPending}
       className="space-y-4"
     >
-      <p className="text-xs text-slate-500">{t('common.requiredHint')}</p>
-      <PatientDemographicsFields form={form} />
-
+      {/* Duplicate warning first, at the top of the page (Malak, 10 Dec). */}
       {liveCheck.isFetching && candidates.length === 0 ? (
         <p role="status" className="text-sm text-slate-500">
           {t('patients.duplicates.checking')}
         </p>
       ) : null}
-      <DuplicateCandidatesPanel
-        candidates={candidates}
-        confirmedDifferent={confirmedDifferent}
-        onConfirmedDifferentChange={(value) => {
-          setConfirmedDifferent(value);
-          if (value) setConfirmError(false);
-        }}
-        showConfirmError={confirmError}
-      />
+      <div ref={duplicatesRef} className="scroll-mt-24">
+        <DuplicateCandidatesPanel
+          candidates={candidates}
+          confirmedDifferent={confirmedDifferent}
+          onConfirmedDifferentChange={(value) => {
+            setConfirmedDifferent(value);
+            if (value) setConfirmError(false);
+          }}
+          showConfirmError={confirmError}
+        />
+      </div>
+      <p className="text-xs text-slate-500">{t('common.requiredHint')}</p>
+      <PatientDemographicsFields form={form} />
+      <RegistrationRelatedPersons form={form} />
 
       <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-3">
         <Checkbox

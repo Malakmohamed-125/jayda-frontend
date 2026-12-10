@@ -6,6 +6,7 @@ import { db } from '../db';
 import { activeAdmissionOf } from './admissions';
 import { actor, Checker, now } from './clinical-helpers';
 import { authorize, json, problem, route, withIdempotency } from './http-helpers';
+import { linkableEpisodes } from './outpatient';
 
 type S = Schemas;
 const P = PERMISSIONS;
@@ -151,6 +152,13 @@ export const patientLinkHandlers = [
       .filter((a) => a.patientId === params.patientId)
       .sort((a, b) => b.admittedAt.localeCompare(a.admittedAt));
     return json({ items });
+  }),
+
+  route<{ patientId: string }>('get', '/v1/patients/:patientId/episodes', ({ params }) => {
+    const auth = authorize(P.patientRead);
+    if (auth instanceof Response) return auth;
+    if (!patientById(params.patientId)) return problem(404, 'NOT_FOUND');
+    return json({ items: linkableEpisodes(params.patientId) });
   }),
 
   route<{ patientId: string }>('get', '/v1/patients/:patientId/couples', ({ params }) => {

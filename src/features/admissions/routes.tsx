@@ -16,6 +16,12 @@ export const admissionRoutes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/bed-board-page')).BedBoardPage }),
       },
       {
+        path: 'admissions/discharge',
+        lazy: async () => ({
+          Component: (await import('./pages/discharge-admin-page')).DischargeAdminPage,
+        }),
+      },
+      {
         path: 'admissions/:admissionId',
         lazy: async () => ({ Component: (await import('./pages/admission-page')).AdmissionPage }),
       },

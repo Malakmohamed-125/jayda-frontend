@@ -5,6 +5,8 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,6 +72,15 @@ function SummaryForm({
   const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) =>
     setV((p) => ({ ...p, [k]: value }));
   const locked = !editable || summary?.status === 'signed';
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (v.diagnosis.trim().length < 2) next.diagnosis = 'required';
+    const days = v.sickLeaveDays.trim() === '' ? null : Number(v.sickLeaveDays);
+    if (days !== null && (!Number.isInteger(days) || days < 0 || days > 90))
+      next.sickLeaveDays = 'out_of_range';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -77,11 +88,8 @@ function SummaryForm({
       data-testid="discharge-summary-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const next: Record<string, string> = {};
-        if (v.diagnosis.trim().length < 2) next.diagnosis = 'required';
         const days = v.sickLeaveDays.trim() === '' ? null : Number(v.sickLeaveDays);
-        if (days !== null && (!Number.isInteger(days) || days < 0 || days > 90))
-          next.sickLeaveDays = 'out_of_range';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length) return;
         void save
@@ -189,9 +197,15 @@ function SummaryForm({
       <MutationOutcomeAlert outcome={sign.outcome} onVerify={() => void sign.verify()} />
       {!locked ? (
         <div className="flex justify-end gap-2">
-          <Button type="submit" variant="secondary" disabled={save.isPending || save.isBlocked}>
-            {save.isPending ? t('common.states.saving') : t('clinical.discharge.saveSummary')}
-          </Button>
+          <SubmitButton
+            {...readiness}
+            variant="secondary"
+            pending={save.isPending}
+            pendingLabel={t('common.states.saving')}
+            disabled={save.isPending || save.isBlocked}
+          >
+            {t('clinical.discharge.saveSummary')}
+          </SubmitButton>
           {summary ? (
             <Button
               type="button"

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
@@ -76,6 +76,54 @@ describe('patient registration (integration)', () => {
     );
   });
 
+  it('saves people related to the patient with their relationship and shows them after registration', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    await user.click(screen.getByLabelText(/تحققت من هوية المريض/));
+    const section = await screen.findByTestId('registration-related-persons');
+    await user.click(within(section).getByRole('button', { name: 'إضافة شخص مرتبط' }));
+    const row = within(section).getByTestId('related-person-0');
+    const relation = within(row).getByLabelText(/صلة القرابة/);
+    // The four relationships of the registration screen.
+    expect(
+      within(relation)
+        .getAllByRole('option')
+        .map((o) => o.getAttribute('value')),
+    ).toEqual(['', 'spouse', 'guarantor', 'guardian', 'consent_signatory']);
+    await user.selectOptions(relation, 'consent_signatory');
+    await user.type(within(row).getByLabelText(/^الاسم/), 'عادل حسن محمود');
+    await user.type(within(row).getByLabelText(/الرقم القومي/), NID);
+    await user.type(within(row).getByLabelText(/الموبايل/), '0101111222');
+    await submit(user);
+    // The patient's own national ID and a short phone are refused on the row.
+    expect(
+      await within(row).findByText(/نفس الرقم القومي للمريض|الرقم القومي للمريض/),
+    ).toBeInTheDocument();
+    expect(within(row).getByText(/رقم الموبايل غير صحيح/)).toBeInTheDocument();
+    await user.clear(within(row).getByLabelText(/الرقم القومي/));
+    await user.type(within(row).getByLabelText(/الرقم القومي/), '28001010101015');
+    await user.clear(within(row).getByLabelText(/الموبايل/));
+    await user.type(within(row).getByLabelText(/الموبايل/), '01099998888');
+    const before = db.relatedPersons.length;
+    await submit(user);
+
+    await screen.findByTestId('registered-mrn');
+    const created = db.patients.at(-1)!;
+    expect(db.relatedPersons).toHaveLength(before + 1);
+    expect(db.relatedPersons.at(-1)).toMatchObject({
+      patientId: created.id,
+      relation: 'consent_signatory',
+      fullName: 'عادل حسن محمود',
+      nationalId: '28001010101015',
+      phone: '01099998888',
+      isConsentSignatory: true,
+    });
+    const saved = await screen.findByTestId('registered-related-persons');
+    await within(saved).findByText(/عادل حسن محمود/);
+    expect(saved).toHaveTextContent('مفوض بالتوقيع على الإقرارات');
+    expect(saved).toHaveTextContent('01099998888');
+  });
+
   it('requires an explicit "different person" confirmation for warning duplicates and records the override', async () => {
     // Same name and phone as an existing patient, but a different national ID: a warning, not a block.
     const existing = db.patients.find(
@@ -85,6 +133,13 @@ describe('patient registration (integration)', () => {
     await fillMinimum(user, { name: existing.fullNameAr, phone: existing.phone });
 
     expect(await screen.findByTestId('duplicate-candidates')).toHaveTextContent(existing.mrn);
+    // The warning is at the top of the page, above the first field (Malak, 10 Dec).
+    expect(
+      screen
+        .getByTestId('duplicate-candidates')
+        .compareDocumentPosition(screen.getByLabelText(/الاسم بالعربية/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await submit(user);
     expect(await screen.findByText('يجب تأكيد أن المريض شخص مختلف قبل الحفظ')).toBeInTheDocument();
     expect(db.duplicateOverrides).toHaveLength(0);
@@ -93,6 +148,57 @@ describe('patient registration (integration)', () => {
     await submit(user);
     await screen.findByTestId('registered-mrn');
     expect(db.duplicateOverrides.at(-1)?.candidateIds).toContain(existing.id);
+  });
+
+  it('requires a passport number of exactly 9 characters and saves the document photo (CL-05)', async () => {
+    const { user } = await renderPage();
+    await fillMinimum(user);
+    await user.click(screen.getByLabelText(/تحققت من هوية المريض/));
+    await user.click(screen.getByRole('button', { name: 'إضافة رقم' }));
+    await user.selectOptions(screen.getByLabelText('نوع الرقم'), 'PASSPORT');
+    const value = screen.getByLabelText('الرقم');
+    expect(value).toHaveAttribute('maxLength', '9');
+    expect(value).toHaveAccessibleDescription(/9 حروف أو أرقام بالضبط/);
+
+    await user.type(value, 'A1234567');
+    await submit(user);
+    await waitFor(() =>
+      expect(value).toHaveAccessibleDescription(/رقم جواز السفر 9 حروف أو أرقام بالضبط/),
+    );
+    expect(screen.queryByTestId('registered-mrn')).not.toBeInTheDocument();
+
+    // Both ways in: the camera button and the photo library button open their own file input.
+    expect(screen.getByTestId('identifier-photo-0-camera')).toHaveAttribute(
+      'capture',
+      'environment',
+    );
+    expect(screen.getByRole('button', { name: 'التقاط صورة' })).toBeInTheDocument();
+    const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'passport.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByTestId('identifier-photo-0-library'), photo);
+    expect(await screen.findByAltText('صورة مستند الرقم 1')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^data:image\/png;base64,/),
+    );
+
+    await user.type(value, '8');
+    await submit(user);
+    await screen.findByTestId('registered-mrn');
+    const [saved] = db.patients.at(-1)?.identifiers ?? [];
+    expect(saved).toMatchObject({ system: 'PASSPORT', value: 'A12345678' });
+    expect(saved?.documentImage).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('rejects a file that is not a picture (a picker that ignores accept="image/*")', async () => {
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('button', { name: 'إضافة رقم' }));
+    const text = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByTestId('identifier-photo-0-library'), {
+      target: { files: [text] },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('الملف المختار ليس صورة');
+    expect(screen.queryByAltText('صورة مستند الرقم 1')).not.toBeInTheDocument();
   });
 
   it('maps server validation errors onto the fields and keeps the entered values', async () => {

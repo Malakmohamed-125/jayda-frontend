@@ -5,8 +5,8 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -86,6 +86,19 @@ export function PacuPanel({
   const last = rows.at(-1);
   const due = minutesUntilNextAssessment(last?.assessedAt, interval, now);
   const complete = ITEMS.every((k) => typeof scores[k] === 'number');
+  // Grey Save until every Aldrete item is scored, vitals are in range and the time is valid.
+  const readiness = (() => {
+    const iso = fromHospitalLocal(at);
+    const missing =
+      ITEMS.filter((k) => typeof scores[k] !== 'number').length +
+      VITALS.filter((k) => {
+        const raw = vitals[k].trim();
+        const n = raw === '' ? null : Number(raw);
+        return n !== null && (!Number.isInteger(n) || n < 0 || n > LIMIT[k]);
+      }).length +
+      (!iso || isInFuture(iso) ? 1 : 0);
+    return { ready: missing === 0, missing };
+  })();
   const total = complete ? aldreteTotal(scores as AldreteItems) : null;
   const inPacu = record.status === 'in_pacu';
   return (
@@ -130,6 +143,9 @@ export function PacuPanel({
               <Th>{t('clinical.pacu.bp')}</Th>
               <Th>{t('clinical.vitals.measures.spo2')}</Th>
               <Th>{t('clinical.pacu.pain')}</Th>
+              {rows.some((r) => r.painIntervention) ? (
+                <Th>{t('clinical.pacu.painIntervention')}</Th>
+              ) : null}
             </Tr>
           </THead>
           <TBody>
@@ -144,6 +160,7 @@ export function PacuPanel({
                 <Td dir="ltr">{r.bpSys !== null ? `${r.bpSys}/${r.bpDia ?? '—'}` : '—'}</Td>
                 <Td>{r.spo2 ?? '—'}</Td>
                 <Td>{r.painScore ?? '—'}</Td>
+                {rows.some((x) => x.painIntervention) ? <Td>{r.painIntervention ?? '—'}</Td> : null}
               </Tr>
             ))}
           </TBody>
@@ -231,9 +248,14 @@ export function PacuPanel({
             hideKinds={['validation']}
           />
           <div className="flex justify-end">
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.pacu.save')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.pacu.save')}
+            </SubmitButton>
           </div>
         </form>
       ) : null}

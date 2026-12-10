@@ -6,23 +6,21 @@ import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { PageHeader } from '@/components/feedback/page-header';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DateInput } from '@/components/forms/date-input';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { PatientPicker, usePatient } from '@/features/patient-access/public';
+import { EpisodeLinkSelect, PatientPicker, usePatient } from '@/features/patient-access/public';
 import type { Schemas } from '@/lib/api/schema';
 import { addDays, ageInYears, hospitalDate, isIsoDate } from '@/lib/dates/format';
 import { createAdmission } from '../api/admissions.api';
 import { BedPicker } from '../components/bed-picker';
 import { useAdmissionCommand } from '../hooks/use-admission-command';
-import {
-  useAdmissionList,
-  useAdmissionReference,
-  usePatientPregnancies,
-} from '../hooks/use-admission-queries';
+import { useAdmissionList, useAdmissionReference } from '../hooks/use-admission-queries';
 import { bi } from '../utils/display';
 import { useFieldErrorText } from '../utils/form-errors';
 
@@ -51,15 +49,14 @@ export function NewAdmissionPage() {
   const [expected, setExpected] = useState(addDays(today, 2));
   const [clientId, setClient] = useState<string | null>(null);
   const [tierId, setTier] = useState<string | null>(null);
-  const [episodeId, setEpisode] = useState('');
-  const [bedId, setBed] = useState('');
+  const [payerName, setPayerName] = useState('');
+  const [episode, setEpisode] = useState<Schemas['EpisodeRef'] | null>(null);
+  // The bed board's Admit button preselects the bed (10 Dec).
+  const [bedId, setBed] = useState(params.get('bedId') ?? '');
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [override, setOverride] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const patient = usePatient(patientId ?? '');
-  const pregnancies = usePatientPregnancies(
-    patient.data?.sex === 'female' ? (patientId ?? null) : null,
-  );
   const active = useAdmissionList({ q: patient.data?.mrn ?? '__none__' });
   const activeAdmission = patientId
     ? active.data?.find((a) => a.patientId === patientId && a.status !== 'discharged')
@@ -75,8 +72,11 @@ export function NewAdmissionPage() {
   const ref = reference.data;
   const client = clientId ?? ref?.defaultContractClientId ?? '';
   const tier = tierId ?? ref?.defaultPriceTierId ?? '';
+  // Insurance and contract companies are typed by name (9 Dec); self-pay needs no name.
+  const needsPayerName =
+    (ref?.contractClients.find((c) => c.id === client)?.kind ?? 'self_pay') !== 'self_pay';
 
-  const submit = () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     if (!patientId) next.patientId = 'required';
     if (!doctorId) next.attendingDoctorId = 'required';
@@ -87,6 +87,7 @@ export function NewAdmissionPage() {
     else if (admissionType === 'day_case' && expected !== today)
       next.expectedDischargeDate = 'out_of_range';
     if (!bedId) next.bedId = 'required';
+    if (needsPayerName && !payerName.trim()) next.payerName = 'required';
     companions.forEach((c, i) => {
       if (c.fullNameAr.trim().length < 2) next[`companions.${String(i)}.fullNameAr`] = 'required';
       if (!PHONE.test(c.phone)) next[`companions.${String(i)}.phone`] = 'invalid_format';
@@ -96,9 +97,14 @@ export function NewAdmissionPage() {
         next[`companions.${String(i)}.relationship`] = 'required';
     });
     if (isMinor && override.trim().length < 5) next.guardianOverrideReason = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+
+  const submit = () => {
+    const next = findErrors();
     setErrors(next);
     if (Object.keys(next).length || !patientId) return;
-    const episode = episodeId ? { type: 'pregnancy' as const, id: episodeId, label: null } : null;
     void command
       .submit({
         patientId,
@@ -108,6 +114,7 @@ export function NewAdmissionPage() {
         expectedDischargeDate: expected,
         contractClientId: client,
         priceTierId: tier,
+        payerName: needsPayerName ? payerName.trim() : null,
         episode,
         bedId,
         companions: companions.map((c) => ({
@@ -146,7 +153,7 @@ export function NewAdmissionPage() {
               patientId={patientId}
               onChange={(id) => {
                 setPatientId(id);
-                setEpisode('');
+                setEpisode(null);
               }}
               labels={{
                 label: t('admissions.form.patient'),
@@ -216,20 +223,12 @@ export function NewAdmissionPage() {
               >
                 <DateInput value={expected} onChange={setExpected} />
               </FormField>
-              {patient.data?.sex === 'female' ? (
-                <FormField label={t('admissions.form.episode')} error={errorText(errors.episode)}>
-                  <NativeSelect value={episodeId} onChange={(e) => setEpisode(e.target.value)}>
-                    <option value="">{t('admissions.form.noEpisode')}</option>
-                    {(pregnancies.data ?? [])
-                      .filter((p) => p.episode.status === 'active')
-                      .map(({ episode: p }) => (
-                        <option key={p.id} value={p.id}>
-                          {t('admissions.form.episodeLabel', { lmp: p.lmp ?? '—' })}
-                        </option>
-                      ))}
-                  </NativeSelect>
-                </FormField>
-              ) : null}
+              <EpisodeLinkSelect
+                patientId={patientId}
+                value={episode}
+                onChange={setEpisode}
+                error={errorText(errors.episode)}
+              />
               <FormField
                 label={t('admissions.form.contractClient')}
                 required
@@ -243,6 +242,21 @@ export function NewAdmissionPage() {
                   ))}
                 </NativeSelect>
               </FormField>
+              {needsPayerName ? (
+                <FormField
+                  label={t('admissions.form.payerName')}
+                  required
+                  error={errorText(errors.payerName)}
+                >
+                  <Input
+                    value={payerName}
+                    maxLength={120}
+                    autoComplete="off"
+                    data-testid="payer-name"
+                    onChange={(e) => setPayerName(e.target.value)}
+                  />
+                </FormField>
+              ) : null}
               <FormField label={t('admissions.form.priceTier')} required>
                 <NativeSelect value={tier} onChange={(e) => setTier(e.target.value)}>
                   {(ref?.priceTiers ?? []).map((p) => (
@@ -374,13 +388,15 @@ export function NewAdmissionPage() {
               hideKinds={['validation']}
             />
             <div className="flex justify-end">
-              <Button
-                type="submit"
+              <SubmitButton
+                {...readiness}
+                pending={command.isPending}
+                pendingLabel={t('admissions.form.submitting')}
                 disabled={command.isPending || command.isBlocked || Boolean(activeAdmission)}
                 data-testid="submit-admission"
               >
-                {command.isPending ? t('admissions.form.submitting') : t('admissions.form.submit')}
-              </Button>
+                {t('admissions.form.submit')}
+              </SubmitButton>
             </div>
           </form>
         </CardContent>

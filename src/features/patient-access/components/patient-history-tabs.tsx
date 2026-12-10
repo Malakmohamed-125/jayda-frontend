@@ -8,6 +8,7 @@ import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/dates/format';
 import { usePatientAppointments, usePatientVisits } from '../hooks/use-patient-queries';
 import type { PatientAppointment } from '../types/patient.types';
+import { useEpisodeText } from '../hooks/use-episode-text';
 
 const pickName = (ar: string | null | undefined, en: string | null | undefined, lang: string) =>
   (lang === 'en' ? en : ar) ?? ar ?? '—';
@@ -15,6 +16,7 @@ const pickName = (ar: string | null | undefined, en: string | null | undefined, 
 export function PatientVisitsTab({ patientId }: { patientId: string }) {
   const { t, i18n } = useTranslation();
   const query = usePatientVisits(patientId);
+  const episodeText = useEpisodeText();
   if (query.isPending) return <Skeleton className="h-24" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (query.data.length === 0) return <EmptyState title={t('patients.visits.empty')} />;
@@ -28,6 +30,7 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
             <Th>{t('patients.visits.specialty')}</Th>
             <Th>{t('patients.visits.doctor')}</Th>
             <Th>{t('patients.visits.contractClient')}</Th>
+            <Th>{t('patients.episodes.column')}</Th>
             <Th>{t('patients.visits.status')}</Th>
           </Tr>
         </THead>
@@ -42,12 +45,14 @@ export function PatientVisitsTab({ patientId }: { patientId: string }) {
                 {v.contractClientNameAr
                   ? pickName(v.contractClientNameAr, v.contractClientNameEn, i18n.language)
                   : '—'}
+                {v.payerName ? <span className="block text-xs">{v.payerName}</span> : null}
                 {v.priceTierNameAr ? (
                   <span className="block text-xs text-slate-500">
                     {pickName(v.priceTierNameAr, v.priceTierNameEn, i18n.language)}
                   </span>
                 ) : null}
               </Td>
+              <Td data-testid="visit-episode">{episodeText(v.episode)}</Td>
               <Td>
                 <Badge tone={v.status === 'open' ? 'info' : 'neutral'}>
                   {t(`patients.visits.statuses.${v.status}`)}

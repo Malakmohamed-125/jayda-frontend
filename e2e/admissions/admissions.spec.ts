@@ -50,7 +50,7 @@ test.describe('Admissions and beds @tablet', () => {
 
     await page.getByTestId('print-packet').click();
     const packet = page.getByTestId('packet-print');
-    await expect(packet).toContainText('تصريح الدخول');
+    await expect(packet).toContainText('إذن دخول رقم');
     await expect(packet).toContainText('-W');
     await page.getByRole('button', { name: 'إغلاق' }).first().click();
 

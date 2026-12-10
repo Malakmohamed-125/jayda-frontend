@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,6 +42,14 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
     invalidate: [clinicalKeys.orders(), clinicalKeys.patient(order.patientId)],
     onDone: onClose,
   });
+  const entered = value.trim() === '' ? null : Number(value);
+  const readiness = formReadiness(
+    entered !== null && !Number.isFinite(entered)
+      ? { value: 'invalid_format' }
+      : entered === null && !valueText.trim() && !reportText.trim() && !fileName.trim()
+        ? { value: 'required' }
+        : {},
+  );
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent
@@ -125,9 +135,14 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.actions.close')}
             </Button>
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.orders.saveResult')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.orders.saveResult')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

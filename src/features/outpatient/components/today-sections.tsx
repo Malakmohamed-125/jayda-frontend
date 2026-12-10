@@ -71,6 +71,9 @@ export function DoctorToday() {
   const isDoctor = Boolean(session?.user.doctorId);
   const day = useMyDay(hospitalDate(), isDoctor);
   if (!isDoctor) return null;
+  // My clinic day was removed (10 Dec, Malak): the doctor works from the waiting queue,
+  // filtered to their own patients.
+  const myQueue = `/outpatient/queue?doctorId=${encodeURIComponent(session?.user.doctorId ?? '')}`;
   const queue = day.data?.queue ?? [];
   const waiting = queue.filter((q) => q.state === 'waiting' || q.state === 'called').length;
   const inConsultation = queue.filter((q) => q.state === 'in_consultation').length;
@@ -88,19 +91,17 @@ export function DoctorToday() {
         {
           label: t('common.today.doctor.waiting'),
           value: waiting,
-          to: '/outpatient/my-day',
+          to: myQueue,
           tone: 'attention',
         },
         {
           label: t('common.today.doctor.inConsultation'),
           value: inConsultation,
-          to: '/outpatient/my-day',
+          to: myQueue,
         },
-        { label: t('common.today.doctor.done'), value: done, to: '/outpatient/my-day' },
+        { label: t('common.today.doctor.done'), value: done, to: myQueue },
       ]}
-      actions={[
-        { label: t('common.today.actions.openMyDay'), to: '/outpatient/my-day', primary: true },
-      ]}
+      actions={[{ label: t('common.today.actions.openMyDay'), to: myQueue, primary: true }]}
     />
   );
 }

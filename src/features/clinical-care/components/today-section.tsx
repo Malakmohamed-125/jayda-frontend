@@ -38,6 +38,8 @@ export function ClinicalToday() {
       actions={[
         { label: t('common.today.actions.ward'), to: '/clinical/ward', primary: true },
         { label: t('common.today.actions.results'), to: '/clinical/results' },
+        // Not in the sidebar since 9 Dec: the OR board opens from here.
+        { label: t('common.today.actions.surgery'), to: '/clinical/or' },
       ]}
     />
   );

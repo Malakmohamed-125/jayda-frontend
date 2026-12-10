@@ -90,7 +90,7 @@ describe('allergies and problems', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=allergies`, 'doctor1'));
     const allergyForm = await screen.findByTestId('allergy-form');
     await ui.user.click(within(allergyForm).getByRole('button', { name: 'إضافة حساسية' }));
-    expect(await within(allergyForm).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(allergyForm).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.type(within(allergyForm).getByLabelText(/^المادة/), 'Latex');
     await ui.user.type(within(allergyForm).getByLabelText(/^رد الفعل/), 'حكة');
     await ui.user.selectOptions(within(allergyForm).getByLabelText(/^الشدة/), 'moderate');
@@ -136,7 +136,7 @@ describe('orders and summary', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=orders`, 'doctor1'));
     const form = await screen.findByTestId('order-form');
     await ui.user.click(within(form).getByRole('button', { name: 'إرسال الطلب' }));
-    expect(await within(form).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(form).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.selectOptions(within(form).getByLabelText(/^النوع/), 'imaging');
     const test = within(form).getByLabelText(/^الفحص/);
     await ui.user.selectOptions(test, within(test).getAllByRole('option')[1]!);
@@ -203,6 +203,27 @@ describe('consent and peri-operative forms', () => {
         ),
       ).toBe(true),
     );
+    // Requirement 7: the signed form is archived as a PDF with its signatures and audit record.
+    const signedPdf = await screen.findByTestId('signed-pdf');
+    await waitFor(() =>
+      expect(within(signedPdf).getByTestId('signed-pdf-sha')).toBeInTheDocument(),
+    );
+    const archived = db.clinical.forms.find(
+      (f) => f.templateCode === 'preop_checklist' && f.status === 'signed',
+    )!;
+    expect(archived.signedDocument).toMatchObject({ mediaType: 'application/pdf' });
+    expect(archived.signedDocument!.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(atob(db.clinical.formDocuments[archived.id]!).startsWith('%PDF-')).toBe(true);
+    const audit = screen.getByTestId('form-audit');
+    for (const action of ['إنشاء', 'حفظ مسودة', 'توقيع', 'أرشفة PDF'])
+      expect(audit).toHaveTextContent(action);
+    const createUrl = vi.fn(() => 'blob:signed-pdf');
+    URL.createObjectURL = createUrl;
+    URL.revokeObjectURL = vi.fn();
+    await ui.user.click(within(signedPdf).getByTestId('download-signed-pdf'));
+    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+    const blob = (createUrl.mock.calls[0] as unknown as [Blob])[0];
+    expect(new TextDecoder().decode(await blob.arrayBuffer()).startsWith('%PDF-')).toBe(true);
     await ui.user.click(await screen.findByRole('button', { name: 'تعديل بنسخة جديدة' }));
     await waitFor(() =>
       expect(db.clinical.forms.filter((f) => f.templateCode === 'preop_checklist')).toHaveLength(2),
@@ -248,6 +269,16 @@ describe('consent and peri-operative forms', () => {
     await waitFor(() => expect(screen.getByTestId('signature')).toHaveTextContent('الزوج'));
     const form = db.clinical.forms.find((f) => f.templateCode === 'consent_surgical')!;
     expect(form.status).toBe('partially_signed');
+    // Printed in the layout of the hospital's paper consent (prototype print template).
+    await ui.user.click(screen.getByTestId('open-form-print'));
+    const sheet = await screen.findByTestId('form-print');
+    expect(sheet).toHaveTextContent('نموذج الموافقة المستنيرة للتدخل الجراحي');
+    expect(sheet).toHaveTextContent('مركز جايدا للنساء والتوليد والحقن المجهري');
+    expect(sheet).toHaveTextContent('ولادة قيصرية');
+    expect(sheet).toHaveTextContent('أحمد علي');
+    expect(sheet).toHaveTextContent(`HASH: ${form.payloadHash}`);
+    expect(within(sheet).getByAltText('توقيع المقر')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'طباعة / تصدير PDF' })).toBeInTheDocument();
   });
 });
 
