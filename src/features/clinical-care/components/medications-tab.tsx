@@ -322,7 +322,18 @@ function DoseChip({
       ) : null}
     </Badge>
   );
-  if (!onClick) return <span title={dose.reason ?? undefined}>{content}</span>;
+  // 10 Dec: the reason for a held, refused or missed dose is visible, not only on hover.
+  if (!onClick)
+    return (
+      <span className="inline-flex flex-col items-start gap-0.5" data-testid="dose-recorded">
+        {content}
+        {dose.reason && dose.status !== 'given' ? (
+          <span className="max-w-[14rem] text-xs text-slate-700" data-testid="dose-reason">
+            {t('clinical.common.reason')}: {dose.reason}
+          </span>
+        ) : null}
+      </span>
+    );
   return (
     <button
       type="button"

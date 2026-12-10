@@ -341,6 +341,7 @@ export const clinicalRecordHandlers = [
           .text('answeredByName', { min: 2, max: 120, required: true })
           .text('reasonForVisit', { max: 300 })
           .text('regularMedication', { max: 500 })
+          .text('allergyDetails', { max: 300 })
           .text('previousSurgeries', { max: 500 })
           .dateTime('lastOralIntakeAt', { notFuture: true });
         const conditions: Record<string, unknown> = isRecord(body.conditions)
@@ -350,6 +351,9 @@ export const clinicalRecordHandlers = [
           if (typeof conditions[c] !== 'boolean')
             check.errors.push({ field: `conditions.${c}`, code: 'required' });
         });
+        // 10 Dec: an allergy answered "yes" needs the allergen and reaction.
+        if (conditions.allergy === true && (body.allergyDetails?.trim().length ?? 0) < 2)
+          check.errors.push({ field: 'allergyDetails', code: 'required' });
         const invalid = check.response();
         if (invalid) return invalid;
         const who = actor(auth);
@@ -361,6 +365,7 @@ export const clinicalRecordHandlers = [
           reasonForVisit: body.reasonForVisit ?? null,
           conditions: body.conditions,
           regularMedication: body.regularMedication ?? null,
+          allergyDetails: body.conditions.allergy ? body.allergyDetails?.trim() || null : null,
           previousSurgeries: body.previousSurgeries ?? null,
           previousGeneralAnesthesia: body.previousGeneralAnesthesia ?? null,
           smoker: body.smoker ?? null,

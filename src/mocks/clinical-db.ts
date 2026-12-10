@@ -23,6 +23,8 @@ export interface ClinicalDb {
   pregnancies: S['PregnancyEpisode'][];
   deliveries: S['Delivery'][];
   forms: S['FormInstance'][];
+  /** Archived PDFs of signed forms (base64), from the simulated document service. */
+  formDocuments: Record<string, string>;
   usage: S['ItemUsage'][];
   discharge: Record<
     string,
@@ -87,6 +89,7 @@ export function seedClinical(input: {
     pregnancies: [],
     deliveries: [],
     forms: [],
+    formDocuments: {},
     usage: [],
     discharge: {},
     seq: 0,

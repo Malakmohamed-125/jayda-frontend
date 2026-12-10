@@ -44,6 +44,7 @@ export function seedPrototypeClinical(clinical: ClinicalDb, id: (prefix: string)
       reasonForVisit: null,
       conditions: h.conditions,
       regularMedication: h.regularMedication,
+      allergyDetails: h.allergyDetails || null,
       previousSurgeries: h.previousSurgeries,
       previousGeneralAnesthesia: h.previousGeneralAnesthesia,
       smoker: h.smoker,
@@ -399,6 +400,24 @@ export function seedPrototypeClinical(clinical: ClinicalDb, id: (prefix: string)
         recordedByNameEn: s.recordedBy.nameEn,
       })),
       amendsFormId: null,
+      audit: [
+        {
+          action: 'created',
+          at: signedAt,
+          byNameAr: f.createdBy.nameAr,
+          byNameEn: f.createdBy.nameEn,
+          detail: null,
+        },
+        ...f.signatures.map((s) => ({
+          action: 'signed' as const,
+          at: signedAt,
+          byNameAr: s.recordedBy.nameAr,
+          byNameEn: s.recordedBy.nameEn,
+          detail: `${s.signerRole}: ${s.signerName}`,
+        })),
+      ],
+      // Rendered on first download by the simulated document service.
+      signedDocument: null,
       rowVersion: 1 + f.signatures.length,
     });
   }

@@ -494,6 +494,10 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
         rowVersion: draft.data!.rowVersion,
       },
     }); // 422 FORM_INCOMPLETE (consentToTreatment missing)
+    const notSigned = await apiClient.GET('/v1/clinical/forms/{formId}/document', {
+      params: { path: { formId: form.data!.id } },
+    }); // 409: no archived PDF before the form is signed
+    expect(notSigned.response.status).toBe(409);
     await apiClient.GET('/v1/clinical/forms', { params: { query: { patientId } } });
     await apiClient.GET('/v1/clinical/forms/{formId}', {
       params: { path: { formId: form.data!.id } },

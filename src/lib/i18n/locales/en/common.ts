@@ -37,6 +37,11 @@ export const common: LocaleShape<typeof ar> = {
     no_show: 'No-show',
     cancelled: 'Cancelled',
   },
+  print: {
+    previewTitle: 'Official Print Document Preview',
+    matchesPaper: 'Matches Jayda Hospital Paper Forms',
+    printExport: 'Print / Export PDF',
+  },
   states: {
     loading: 'Loading…',
     saving: 'Saving…',

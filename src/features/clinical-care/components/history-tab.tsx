@@ -33,6 +33,7 @@ interface Draft {
   conditions: Partial<Record<Condition, boolean>>;
   reasonForVisit: string;
   regularMedication: string;
+  allergyDetails: string;
   previousSurgeries: string;
   previousGeneralAnesthesia: boolean | null;
   smoker: boolean | null;
@@ -46,6 +47,7 @@ function draftFrom(latest: Schemas['HistoryQuestionnaire'] | undefined): Draft {
     conditions: latest ? { ...latest.conditions } : {},
     reasonForVisit: '',
     regularMedication: latest?.regularMedication ?? '',
+    allergyDetails: latest?.allergyDetails ?? '',
     previousSurgeries: latest?.previousSurgeries ?? '',
     previousGeneralAnesthesia: latest?.previousGeneralAnesthesia ?? null,
     smoker: latest?.smoker ?? null,
@@ -81,6 +83,8 @@ function HistoryForm({
       if (typeof draft.conditions[c] !== 'boolean') next[`conditions.${c}`] = 'required';
     });
     if (draft.answeredByName.trim().length < 2) next.answeredByName = 'required';
+    if (draft.conditions.allergy === true && draft.allergyDetails.trim().length < 2)
+      next.allergyDetails = 'required';
     if (draft.lastOralIntakeAt) {
       const intake = fromHospitalLocal(draft.lastOralIntakeAt);
       if (!intake) next.lastOralIntakeAt = 'invalid_format';
@@ -100,6 +104,7 @@ function HistoryForm({
       conditions: draft.conditions as Conditions,
       reasonForVisit: draft.reasonForVisit.trim() || null,
       regularMedication: draft.regularMedication.trim() || null,
+      allergyDetails: draft.conditions.allergy ? draft.allergyDetails.trim() || null : null,
       previousSurgeries: draft.previousSurgeries.trim() || null,
       previousGeneralAnesthesia: draft.previousGeneralAnesthesia,
       smoker: draft.smoker,
@@ -149,6 +154,21 @@ function HistoryForm({
           </p>
         ) : null}
       </fieldset>
+      {draft.conditions.allergy === true ? (
+        <FormField
+          label={t('clinical.history.allergyDetails')}
+          required
+          hint={t('clinical.history.allergyDetailsHint')}
+          error={errorText(errors.allergyDetails)}
+        >
+          <Input
+            data-testid="allergy-details"
+            value={draft.allergyDetails}
+            maxLength={300}
+            onChange={(e) => set('allergyDetails', e.target.value)}
+          />
+        </FormField>
+      ) : null}
       <div className="grid gap-3 md:grid-cols-2">
         <FormField
           label={t('clinical.history.regularMedication')}
@@ -271,6 +291,14 @@ function HistoryView({ record }: { record: Schemas['HistoryQuestionnaire'] }) {
           <>
             <dt className="text-slate-500">{t('clinical.history.reasonForVisit')}</dt>
             <dd>{record.reasonForVisit}</dd>
+          </>
+        ) : null}
+        {record.allergyDetails ? (
+          <>
+            <dt className="text-slate-500">{t('clinical.history.allergyDetails')}</dt>
+            <dd className="font-semibold text-red-700" data-testid="history-allergy">
+              {record.allergyDetails}
+            </dd>
           </>
         ) : null}
         <dt className="text-slate-500">{t('clinical.history.regularMedication')}</dt>

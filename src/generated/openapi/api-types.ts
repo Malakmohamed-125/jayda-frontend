@@ -1152,6 +1152,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/clinical/forms/{formId}/document': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** PROVISIONAL (10 Dec). The archived PDF of a fully signed form, rendered by the document service after DocumentRenderRequested, with the signatures and the audit record. 409 INVALID_TRANSITION while the form is not signed (permission `clinical.read`) */
+    get: operations['getSignedFormDocument'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/clinical/forms/{formId}/draft': {
     parameters: {
       query?: never;
@@ -2352,6 +2369,8 @@ export interface components {
     HistoryCreate: {
       reasonForVisit?: string | null;
       conditions: components['schemas']['HistoryConditions'];
+      /** @description PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when conditions.allergy is true. */
+      allergyDetails?: string | null;
       regularMedication?: string | null;
       previousSurgeries?: string | null;
       previousGeneralAnesthesia?: boolean | null;
@@ -2366,6 +2385,8 @@ export interface components {
     HistoryQuestionnaire: {
       reasonForVisit: string | null;
       conditions: components['schemas']['HistoryConditions'];
+      /** @description PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when conditions.allergy is true. */
+      allergyDetails?: string | null;
       regularMedication: string | null;
       previousSurgeries: string | null;
       previousGeneralAnesthesia: boolean | null;
@@ -2973,6 +2994,10 @@ export interface components {
       signedAt: string | null;
       signatures: components['schemas']['FormSignature'][];
       amendsFormId: string | null;
+      /** @description PROVISIONAL (10 Dec). Who did what to this form, oldest first. */
+      audit?: components['schemas']['FormAuditEntry'][];
+      /** @description PROVISIONAL (10 Dec). The archived PDF once the document service has rendered it; null before the form is fully signed or while rendering is pending. */
+      signedDocument?: components['schemas']['SignedFormDocument'] | null;
       rowVersion: number;
     };
     FormCreate: {
@@ -2985,6 +3010,25 @@ export interface components {
         [key: string]: unknown;
       };
       amendsFormId?: string | null;
+    };
+    FormAuditEntry: {
+      /** @enum {string} */
+      action: 'created' | 'draft_saved' | 'signed' | 'document_archived' | 'superseded';
+      /** Format: date-time */
+      at: string;
+      byNameAr: string;
+      byNameEn: string;
+      detail: string | null;
+    };
+    SignedFormDocument: {
+      fileName: string;
+      /** @enum {string} */
+      mediaType: 'application/pdf';
+      sizeBytes: number;
+      sha256: string;
+      payloadHash: string;
+      /** Format: date-time */
+      archivedAt: string;
     };
     FormDraftSave: {
       payload: {
@@ -5852,6 +5896,33 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getSignedFormDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        formId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The PDF */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };

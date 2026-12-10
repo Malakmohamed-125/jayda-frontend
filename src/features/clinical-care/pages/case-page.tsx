@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Printer, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -27,6 +27,7 @@ import { UsagePanel } from '../components/usage-panel';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { useCase } from '../hooks/use-clinical-queries';
 import { bi, CASE_TONE, patientName } from '../utils/display';
+import { OrConsumablesPrint } from '../components/or-consumables-print';
 
 const TABS = ['overview', 'forms', 'counts', 'pacu', 'usage'] as const;
 type Tab = (typeof TABS)[number];
@@ -41,6 +42,7 @@ export function CasePage() {
   const canManage = usePermission(PERMISSIONS.surgeryManage);
   const canPeriop = usePermission(PERMISSIONS.periopWrite);
   const [cancelling, setCancelling] = useState(false);
+  const [printingSheet, setPrintingSheet] = useState(false);
   const finish = useClinicalCommand({
     run: (_: null, key) =>
       changeCaseStatus(caseId, { to: 'done', rowVersion: record.data?.rowVersion ?? 0 }, key),
@@ -89,6 +91,15 @@ export function CasePage() {
                 {t('clinical.surgery.cancel')}
               </Button>
             ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPrintingSheet(true)}
+              data-testid="print-or-consumables"
+            >
+              <Printer aria-hidden="true" />
+              {t('clinical.surgery.printConsumables')}
+            </Button>
             <Button asChild variant="ghost" size="sm">
               <Link to="/clinical/or">
                 <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
@@ -239,6 +250,9 @@ export function CasePage() {
           />
         </TabsContent>
       </Tabs>
+      {printingSheet ? (
+        <OrConsumablesPrint record={c} onClose={() => setPrintingSheet(false)} />
+      ) : null}
       {cancelling ? (
         <ReasonDialog
           title={t('clinical.surgery.cancelTitle')}

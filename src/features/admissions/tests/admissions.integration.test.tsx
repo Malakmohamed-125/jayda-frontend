@@ -359,7 +359,17 @@ describe('admission details and lists', () => {
     await waitFor(() => expect(admission.packetRequestedAt).not.toBe(before));
     await ui.user.click(screen.getByTestId('print-packet'));
     dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('packet-print')).toHaveTextContent(admission.admissionNo);
+    const packet = within(dialog).getByTestId('packet-print');
+    expect(packet).toHaveTextContent(admission.admissionNo);
+    // Prototype paper layout: permit header, acknowledgement, door card and wristband.
+    expect(packet).toHaveTextContent('مستشفى جايدا للنساء والتوليد والحقن المجهري');
+    expect(packet).toHaveTextContent(`إذن دخول رقم ${admission.admissionNo}`);
+    expect(packet).toHaveTextContent('إقرار بالموافقة على دخول المستشفى وتلقي العلاج');
+    expect(within(packet).getByTestId('door-card')).toHaveTextContent('تنبيهات التمريض');
+    expect(within(packet).getByTestId('wristband')).toHaveTextContent(
+      `MRN: ${admission.patientMrn}`,
+    );
+    expect(within(dialog).getByRole('button', { name: 'طباعة / تصدير PDF' })).toBeInTheDocument();
     await ui.user.click(within(dialog).getAllByRole('button', { name: 'إغلاق' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

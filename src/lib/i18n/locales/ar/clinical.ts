@@ -135,6 +135,8 @@ export const clinical = {
       hearingAid: 'سماعة أذن',
     },
     regularMedication: 'أدوية يتناولها بانتظام',
+    allergyDetails: 'تفاصيل الحساسية',
+    allergyDetailsHint: 'مسبب الحساسية ونوع التفاعل، مثال: البنسلين (طفح جلدي).',
     previousSurgeries: 'عمليات سابقة',
     previousGeneralAnesthesia: 'تخدير كلي سابق',
     smoker: 'مدخن',
@@ -306,6 +308,8 @@ export const clinical = {
     pediatrician: 'طبيب الأطفال',
     resuscitation: 'الإنعاش',
     resus: { tactile: 'تحفيز لمسي', ambu: 'أمبو', intubation: 'أنبوبة حنجرية' },
+    printRobson: 'طباعة نموذج روبسون',
+    printNewborn: 'طباعة صفحة المولود',
     anomalies: 'تشوهات',
     newbornRegistrationDep:
       'تسجيل المولود كمريض جديد في فهرس المرضى غير مبني بعد (يعتمد على قرار المستشفى).',
@@ -324,6 +328,30 @@ export const clinical = {
       superseded: 'تم استبداله',
     },
     print: 'طباعة',
+    document: {
+      title: 'نسخة PDF الموقعة (مؤرشفة)',
+      file: 'الملف',
+      archivedAt: 'تاريخ الأرشفة',
+      pending: 'تنشئ خدمة المستندات ملف PDF بعد آخر توقيع. نزّل الملف لإنشائه الآن.',
+      download: 'تنزيل PDF الموقع',
+      failed: 'تعذر تنزيل الملف. حاول مرة أخرى.',
+      simulated:
+        'خدمة المستندات في هذه النسخة محاكاة؛ الخدمة الفعلية تنشئ الملف وتحفظه على الخادم.',
+    },
+    audit: {
+      title: 'سجل التدقيق',
+      at: 'الوقت',
+      action: 'الإجراء',
+      by: 'بواسطة',
+      detail: 'التفاصيل',
+      actions: {
+        created: 'إنشاء',
+        draft_saved: 'حفظ مسودة',
+        signed: 'توقيع',
+        document_archived: 'أرشفة PDF',
+        superseded: 'استبدال بتعديل',
+      },
+    },
     saveDraft: 'حفظ المسودة',
     check: 'فحص الحقول',
     unsaved: 'تغييرات غير محفوظة',
@@ -408,6 +436,7 @@ export const clinical = {
       'أُرسل طلب الإخلاء المالي للحسابات. خروج المريض يُسجَّل من شاشة الدخول بعد الإخلاء المالي.',
   },
   surgery: {
+    printConsumables: 'طباعة كشف المستهلكات',
     sterilityLot: 'رقم دفعة مؤشر التعقيم',
     handover: {
       title: 'التسليم من العمليات إلى الإفاقة',

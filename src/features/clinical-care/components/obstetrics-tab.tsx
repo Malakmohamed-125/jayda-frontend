@@ -1,4 +1,4 @@
-import { Baby } from 'lucide-react';
+import { Baby, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RegisterNewbornButton } from '@/features/patient-access/public';
@@ -30,6 +30,7 @@ import { bi } from '../utils/display';
 import { isInFuture } from '../utils/clinical-rules';
 import { useFieldErrorText } from '../utils/form-errors';
 import { ProvisionalNote } from './provisional-note';
+import { NewbornPrint, RobsonPrint } from './delivery-print';
 
 type Episode = Schemas['PregnancyEpisode'];
 type DeliveryMode = Schemas['DeliveryCreate']['mode'];
@@ -482,6 +483,12 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
   const canWrite = usePermission(PERMISSIONS.obstetricsWrite) && encounter.status === 'open';
   const pregnancies = usePregnancies(encounter.patientId);
   const [mode, setMode] = useState<string>('none');
+  const [printing, setPrinting] = useState<
+    | { kind: 'robson'; delivery: Schemas['Delivery'] }
+    | { kind: 'newborn'; delivery: Schemas['Delivery']; newborn: Schemas['Newborn'] }
+    | null
+  >(null);
+  const mother = { nameAr: encounter.patientNameAr, mrn: encounter.patientMrn };
   const list = pregnancies.data ?? [];
   const hasActive = list.some((p) => p.episode.status === 'active');
   return (
@@ -563,6 +570,17 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                     {t('clinical.obstetrics.laborOnset')}:{' '}
                     {t(`clinical.obstetrics.onsets.${d.laborOnset}`)} · {d.recordedByNameAr}
                   </p>
+                  <div className="mt-1 flex flex-wrap gap-2 print:hidden">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      data-testid="print-robson"
+                      onClick={() => setPrinting({ kind: 'robson', delivery: d })}
+                    >
+                      <Printer aria-hidden="true" />
+                      {t('clinical.obstetrics.printRobson')}
+                    </Button>
+                  </div>
                   {d.indicationNotes ? (
                     <p className="text-sm" data-testid="delivery-indication">
                       {t('clinical.obstetrics.indicationNotes')}: {d.indicationNotes}
@@ -596,6 +614,16 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                             ? ` · ${t('clinical.obstetrics.footprintCaptured')}`
                             : ''}
                         </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="print:hidden"
+                          data-testid="print-newborn"
+                          onClick={() => setPrinting({ kind: 'newborn', delivery: d, newborn: n })}
+                        >
+                          <Printer aria-hidden="true" />
+                          {t('clinical.obstetrics.printNewborn')}
+                        </Button>
                         <RegisterNewbornButton
                           deliveryId={d.id}
                           newbornId={n.id}
@@ -610,6 +638,21 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
           </Card>
         ))
       )}
+      {printing?.kind === 'robson' ? (
+        <RobsonPrint
+          delivery={printing.delivery}
+          mother={mother}
+          onClose={() => setPrinting(null)}
+        />
+      ) : null}
+      {printing?.kind === 'newborn' ? (
+        <NewbornPrint
+          delivery={printing.delivery}
+          newborn={printing.newborn}
+          mother={mother}
+          onClose={() => setPrinting(null)}
+        />
+      ) : null}
     </div>
   );
 }

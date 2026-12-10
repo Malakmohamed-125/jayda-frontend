@@ -7,6 +7,9 @@
 @import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
 
 /*
  * Jayda design tokens. Source: the remix-jayda-his UI export (teal-700 primary, slate neutrals,
@@ -64,4 +67,62 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * Printed documents (10 Dec): same rules as the remix-jayda-his prototype (8 Dec). The sheet uses
+ * IBM Plex Mono for numbers and codes, as the prototype did. When a print preview is open, only
+ * its sheet is printed.
+ */
+.print-sheet .font-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body:has(.print-sheet) > *:not(:has(.print-sheet)),
+  .print-overlay {
+    display: none !important;
+  }
+  .print-dialog {
+    position: static !important;
+    max-height: none !important;
+    max-width: none !important;
+    width: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  .print-body {
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: 1px solid #000 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .print-page-break {
+    break-before: page;
+  }
+}
+
+/* Numbers, dates and codes inside Arabic lines keep their left-to-right order (2001-05-17). */
+.print-sheet span.font-mono,
+.print-sheet strong.font-mono {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

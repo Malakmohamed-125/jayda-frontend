@@ -34,6 +34,11 @@ export const common = {
     no_show: 'لم يحضر',
     cancelled: 'ملغي',
   },
+  print: {
+    previewTitle: 'معاينة نموذج الطباعة الرسمي',
+    matchesPaper: 'مطابق لنماذج مستشفى جايدا الورقية',
+    printExport: 'طباعة / تصدير PDF',
+  },
   states: {
     loading: 'جارٍ التحميل…',
     saving: 'جارٍ الحفظ…',
