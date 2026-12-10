@@ -536,8 +536,8 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
   slot.status = slot.bookedCount >= slot.capacity ? 'booked' : 'open';
 }
 
-// v4: the browser demo starts from Malak's prototype data (older saved state is ignored).
-const STORAGE_KEY = 'jayda.mock.db.v5';
+// v6 (10 Dec): adds IVF cycles and visit billing; older saved state is ignored.
+const STORAGE_KEY = 'jayda.mock.db.v6';
 let persist = false;
 
 export let db: MockDb = seed();
