@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mockClock } from './clock';
+import { hospitalDate } from '@/lib/dates/format';
+import { cairoLocalToUtcIso, mockClock } from './clock';
 import { db, resetMockDb } from './db';
 import { clinicalStaff } from './fixtures/clinical-reference';
 
@@ -39,12 +40,14 @@ describe('browser demo dataset (the prototype data, nothing added)', () => {
     expect(db.appointments[0]?.queueEntryId).toBe(db.queue[1]?.id);
   });
 
-  it("uses the prototype's booking grid: 09:00 to 16:30 every 30 minutes, one patient each", () => {
+  it('books around the clock: 00:00 to 23:30 every 30 minutes, one patient each', () => {
     resetMockDb('demo');
     const today = db.slots.filter(
-      (s) => s.doctorId === 'doc-1' && s.startsAt.startsWith(mockClock.today()),
+      (s) => s.doctorId === 'doc-1' && hospitalDate(new Date(s.startsAt)) === mockClock.today(),
     );
-    expect(today).toHaveLength(16);
+    expect(today).toHaveLength(48);
+    expect(today[0]?.startsAt).toBe(cairoLocalToUtcIso(mockClock.today(), '00:00'));
+    expect(today.at(-1)?.startsAt).toBe(cairoLocalToUtcIso(mockClock.today(), '23:30'));
     expect(today.every((s) => s.capacity === 1 && s.maxOverbook === 0)).toBe(true);
   });
 

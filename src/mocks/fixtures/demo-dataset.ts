@@ -606,22 +606,11 @@ export const DEMO_QUEUE: {
   },
 ];
 
-/** The prototype's booking grid: every doctor, 09:00 to 16:30, one patient per 30 minutes. */
-export const DEMO_SLOT_TIMES = [
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-  '13:00',
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '16:00',
-  '16:30',
-];
+/**
+ * The booking grid: every doctor, one patient per 30 minutes. The prototype used 09:00 to 16:30;
+ * since 10 Dec the hospital books around the clock (Malak), so 00:00 to 23:30.
+ */
+export const DEMO_SLOT_TIMES: readonly string[] = Array.from(
+  { length: 48 },
+  (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+);

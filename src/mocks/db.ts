@@ -294,7 +294,7 @@ function slotAt(db: MockDb, doctorId: string, clinicId: string, date: string, ti
   return slot;
 }
 
-/** The prototype's booking grid: every doctor at their clinic, 09:00–16:30, every 30 minutes. */
+/** The prototype's booking grid: every doctor at their clinic, around the clock, every 30 minutes. */
 function demoSlots(fromDate: string): MockSlot[] {
   const slots: MockSlot[] = [];
   for (let offset = 0; offset < SLOT_HORIZON_DAYS; offset += 1) {
@@ -537,7 +537,7 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
 }
 
 // v7 (10 Dec): adds form audit records and archived PDFs; older saved state is ignored.
-const STORAGE_KEY = 'jayda.mock.db.v7';
+const STORAGE_KEY = 'jayda.mock.db.v8';
 let persist = false;
 
 export let db: MockDb = seed();

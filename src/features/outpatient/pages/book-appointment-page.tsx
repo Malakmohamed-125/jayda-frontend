@@ -64,6 +64,8 @@ export function BookAppointmentPage() {
 
   const patient = usePatient(patientId ?? '');
   const patientOk = patientId !== null && patient.data?.status === 'active';
+  // 10 Dec (Malak): specialty, doctor, type and time stay locked until a patient is chosen.
+  const locked = !patientOk;
   const book = useBookAppointment(setBooked);
 
   // There is no clinic list (10 Dec): each doctor works in one clinic, so choosing the doctor
@@ -109,6 +111,10 @@ export function BookAppointmentPage() {
         const next = new URLSearchParams(prev);
         if (id) next.set('patientId', id);
         else next.delete('patientId');
+        if (!id) {
+          setChoice(null);
+          setSlotTaken(false);
+        }
         return next;
       },
       { replace: true },
@@ -194,11 +200,17 @@ export function BookAppointmentPage() {
           <CardTitle>2. {t('outpatient.book.steps.clinic')}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
+          {locked ? (
+            <p className="text-sm text-slate-500 md:col-span-3" data-testid="patient-first">
+              {t('outpatient.book.patientFirst')}
+            </p>
+          ) : null}
           <div>
             <Label htmlFor={ids.specialty}>{t('outpatient.common.specialty')}</Label>
             <NativeSelect
               id={ids.specialty}
               className="mt-1"
+              disabled={locked}
               value={specialtyId}
               onChange={(e) => {
                 setSpecialtyId(e.target.value);
@@ -220,8 +232,8 @@ export function BookAppointmentPage() {
               id={ids.doctor}
               className="mt-1"
               required
-              disabled={!eligibility.ok}
-              aria-invalid={missing(doctorId !== '') || undefined}
+              disabled={locked || !eligibility.ok}
+              aria-invalid={(!locked && missing(doctorId !== '')) || undefined}
               value={doctorId}
               onChange={(e) => {
                 setDoctorId(e.target.value);
@@ -246,7 +258,8 @@ export function BookAppointmentPage() {
               id={ids.type}
               className="mt-1"
               required
-              aria-invalid={missing(typeId !== '') || undefined}
+              disabled={locked}
+              aria-invalid={(!locked && missing(typeId !== '')) || undefined}
               value={typeId}
               onChange={(e) => {
                 setTypeId(e.target.value);
@@ -269,8 +282,8 @@ export function BookAppointmentPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {slotTaken ? <InlineAlert tone="warning" title={t('outpatient.book.slotTaken')} /> : null}
-          <ClinicEligibilityNotice result={eligibility} />
-          {clinicId && doctorId && eligibility.ok ? (
+          {locked ? null : <ClinicEligibilityNotice result={eligibility} />}
+          {!locked && clinicId && doctorId && eligibility.ok ? (
             <SlotPicker
               clinicId={clinicId}
               doctorId={doctorId}
@@ -287,12 +300,14 @@ export function BookAppointmentPage() {
               canOverbook={canOverbook}
             />
           ) : (
-            <p className="text-sm text-slate-500">{t('outpatient.book.chooseSlot')}</p>
+            <p className="text-sm text-slate-500">
+              {locked ? t('outpatient.book.patientFirst') : t('outpatient.book.chooseSlot')}
+            </p>
           )}
           {canOverbook ? (
             <p className="text-xs text-slate-500">{t('outpatient.book.overbookHint')}</p>
           ) : null}
-          {missing(choice !== null) && clinicId ? (
+          {!locked && missing(choice !== null) && clinicId ? (
             <p className="text-danger text-sm">{t('outpatient.book.chooseSlot')}</p>
           ) : null}
         </CardContent>

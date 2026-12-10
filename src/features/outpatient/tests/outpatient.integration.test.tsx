@@ -179,14 +179,29 @@ describe('booking', () => {
     expect(db.patients).toHaveLength(before);
   });
 
-  it('requires patient, doctor, type and slot, and keeps Confirm grey until then', async () => {
+  it('locks doctor, type and slot until a patient is chosen, and keeps Confirm grey', async () => {
     const ui = await renderAt('/outpatient/book');
     await screen.findByRole('combobox', { name: 'المريض' });
     const before = db.appointments.length;
     const confirm = screen.getByRole('button', { name: 'تأكيد الحجز' });
     expect(confirm).toHaveAttribute('data-ready', 'false');
     expect(confirm).toHaveAccessibleDescription(/4/);
+    // No patient yet: specialty, doctor, type and time are locked (10 Dec).
+    expect(screen.getByTestId('patient-first')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^التخصص/)).toBeDisabled();
+    expect(screen.getByLabelText(/^الطبيب/)).toBeDisabled();
+    expect(screen.getByLabelText(/^نوع الموعد/)).toBeDisabled();
+    expect(screen.queryByTestId('slot-picker')).not.toBeInTheDocument();
     await ui.user.click(confirm);
+    expect(db.appointments).toHaveLength(before);
+    ui.unmount();
+
+    // With a patient they open; Confirm still marks the missing doctor.
+    const withPatient = await renderAt(`/outpatient/book?patientId=${verifiedPatient().id}`);
+    await screen.findByTestId('selected-patient');
+    expect(screen.queryByTestId('patient-first')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^الطبيب/)).toBeEnabled();
+    await withPatient.user.click(screen.getByRole('button', { name: 'تأكيد الحجز' }));
     expect(screen.getByLabelText(/^الطبيب/)).toHaveAttribute('aria-invalid', 'true');
     expect(db.appointments).toHaveLength(before);
   });

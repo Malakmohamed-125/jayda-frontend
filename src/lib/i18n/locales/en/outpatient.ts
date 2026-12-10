@@ -42,6 +42,7 @@ export const outpatient: LocaleShape<typeof ar> = {
     week: 'Week of {{from}} to {{to}}',
     previousWeek: 'Previous week',
     nextWeek: 'Next week',
+    patientFirst: 'Choose the patient first, then the specialty, doctor and time.',
     chooseDay: 'Days of the week',
     today: 'Today',
     freeCount: 'Slots: {{count}}',

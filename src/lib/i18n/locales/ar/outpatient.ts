@@ -39,6 +39,7 @@ export const outpatient = {
     week: 'الأسبوع من {{from}} إلى {{to}}',
     previousWeek: 'الأسبوع السابق',
     nextWeek: 'الأسبوع التالي',
+    patientFirst: 'اختر المريض أولًا، ثم التخصص والطبيب والموعد.',
     chooseDay: 'أيام الأسبوع',
     today: 'اليوم',
     freeCount: 'مواعيد: {{count}}',
