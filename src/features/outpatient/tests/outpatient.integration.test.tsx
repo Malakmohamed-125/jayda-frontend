@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/lib/api/api-client';
 import { isoToDmy } from '@/lib/dates/format';
 import { db } from '@/mocks/db';
@@ -189,6 +189,51 @@ describe('booking', () => {
     await ui.user.click(confirm);
     expect(screen.getByLabelText(/^الطبيب/)).toHaveAttribute('aria-invalid', 'true');
     expect(db.appointments).toHaveLength(before);
+  });
+
+  it('shows one day at a time, always lists today and never offers a slot that has started', async () => {
+    const ui = await renderAt(`/outpatient/book?patientId=${verifiedPatient().id}`);
+    await chooseClinicDoctor(ui);
+    const picker = await screen.findByTestId('slot-picker');
+    const today = within(picker).getByTestId('slot-day-2026-12-07');
+    expect(today).toHaveTextContent('اليوم');
+    expect(today).toHaveAttribute('aria-pressed', 'true');
+    const shown = await within(picker).findAllByRole('button', { name: /متاح|محجوز/ });
+    const ids = shown.map((b) => b.getAttribute('data-slot-id') ?? '');
+    const slots = db.slots.filter((s) => ids.includes(s.id));
+    expect(slots).toHaveLength(shown.length);
+    // Only today's slots, and none that started before 09:00 Cairo (07:00 UTC).
+    expect(slots.every((s) => s.startsAt.startsWith('2026-12-07'))).toBe(true);
+    expect(slots.every((s) => s.startsAt > '2026-12-07T07:00:00.000Z')).toBe(true);
+    // Another day shows only that day's slots.
+    await ui.user.click(within(picker).getByTestId('slot-day-2026-12-08'));
+    const next = await within(picker).findAllByRole('button', { name: /متاح/ });
+    expect(next.every((b) => (b.getAttribute('data-slot-id') ?? '').includes('2026-12-08'))).toBe(
+      true,
+    );
+  });
+
+  it('keeps today in the list after its last slot has passed', async () => {
+    vi.setSystemTime(new Date('2026-12-07T18:00:00.000Z'));
+    try {
+      const ui = await renderAt(`/outpatient/book?patientId=${verifiedPatient().id}`);
+      await chooseClinicDoctor(ui);
+      const picker = await screen.findByTestId('slot-picker');
+      const today = await within(picker).findByTestId('slot-day-2026-12-07');
+      expect(today).toBeEnabled();
+      // The first day that still has a free slot opens by default.
+      expect(within(picker).getByTestId('slot-day-2026-12-08')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await ui.user.click(today);
+      expect(await within(picker).findByTestId('slot-day-empty')).toHaveTextContent(
+        'انتهت مواعيد اليوم',
+      );
+      expect(within(picker).queryAllByRole('button', { name: /متاح/ })).toHaveLength(0);
+    } finally {
+      vi.setSystemTime(new Date('2026-12-07T07:00:00.000Z'));
+    }
   });
 
   it('refreshes availability when another user takes the slot first', async () => {
