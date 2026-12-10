@@ -223,6 +223,30 @@ describe('bed board', () => {
     expect(screen.getByTestId('bed-summary')).toHaveTextContent('شاغر من');
   });
 
+  it('filters by status and admits a patient straight into a vacant bed', async () => {
+    const ui = await act(() => renderAt('/admissions/beds', 'admission1'));
+    await screen.findByTestId('bed-202');
+    await ui.user.click(screen.getByTestId('bed-filter-vacant'));
+    expect(screen.getByTestId('bed-filter-vacant')).toHaveAttribute('aria-pressed', 'true');
+    const tiles = [...document.querySelectorAll('li[data-testid^="bed-"]')];
+    expect(tiles.length).toBe(db.atd.beds.filter((b) => b.status === 'vacant').length);
+    tiles.forEach((tile) => expect(tile).toHaveTextContent('شاغر'));
+    expect(screen.queryByTestId('bed-201')).not.toBeInTheDocument();
+    await ui.user.click(screen.getByTestId('bed-filter-cleaning'));
+    expect(screen.getByTestId('bed-202')).toBeInTheDocument();
+    expect(screen.queryByTestId('bed-203-A')).not.toBeInTheDocument();
+    await ui.user.click(screen.getByTestId('bed-filter-all'));
+    expect(screen.getByTestId('bed-201')).toBeInTheDocument();
+    // Only vacant beds offer Admit, and it opens the admission form with that bed chosen.
+    expect(within(screen.getByTestId('bed-201')).queryByTestId('bed-201-admit')).toBeNull();
+    await ui.user.click(screen.getByTestId('bed-203-A-admit'));
+    await waitFor(() => expect(ui.router.state.location.search).toBe('?bedId=bed-203-A'));
+    const picker = await screen.findByTestId('bed-picker');
+    expect(await within(picker).findByRole('radio', { checked: true })).toHaveAccessibleName(
+      /203-A/,
+    );
+  });
+
   it('hides housekeeping actions from users without the permission', async () => {
     await act(() => renderAt('/admissions/beds', 'doctor1'));
     expect(await screen.findByTestId('bed-202')).toBeInTheDocument();

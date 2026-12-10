@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { patientAccessRoutes } from '@/features/patient-access/routes';
 import { db } from '@/mocks/db';
 import { renderWithApp, signInAs, type MockUsername } from '@/test/render';
+import { NewbornPrint } from '../components/delivery-print';
 import { clinicalRoutes } from '../routes';
 
 /** Clinical Care workflows against the stateful mock API. Synthetic data only. */
@@ -235,7 +236,22 @@ describe('encounter workspace', () => {
     expect(newborn).toHaveTextContent('بيانات الطفل (Newborn Record)');
     expect(newborn).toHaveTextContent('1 min: 8 | 5 min: 9 | 10 min: 10');
     expect(newborn).toHaveTextContent('Birth Weight: 3200 g');
-    expect(within(newborn).getByTestId('footprint-right')).toBeInTheDocument();
+    // No footprint captured yet: the boxes stay blank for the ink print.
+    expect(within(newborn).getByTestId('footprint-right').tagName).toBe('DIV');
+    ui.unmount();
+
+    // Footprint captured: the footprints are drawn as in the prototype's newborn page (10 Dec).
+    renderWithApp(
+      <NewbornPrint
+        delivery={saved}
+        newborn={{ ...saved.newborns[0]!, footprintFileName: 'footprint.png' }}
+        mother={{ nameAr: 'الأم', mrn: '1' }}
+        onClose={() => undefined}
+      />,
+    );
+    const printed = await screen.findByTestId('newborn-print');
+    expect(within(printed).getByTestId('footprint-right').tagName.toLowerCase()).toBe('svg');
+    expect(within(printed).getByTestId('footprint-left').tagName.toLowerCase()).toBe('svg');
   });
 
   it('hides write actions from a user who can only read', async () => {

@@ -51,7 +51,8 @@ export function NewAdmissionPage() {
   const [tierId, setTier] = useState<string | null>(null);
   const [payerName, setPayerName] = useState('');
   const [episode, setEpisode] = useState<Schemas['EpisodeRef'] | null>(null);
-  const [bedId, setBed] = useState('');
+  // The bed board's Admit button preselects the bed (10 Dec).
+  const [bedId, setBed] = useState(params.get('bedId') ?? '');
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [override, setOverride] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
