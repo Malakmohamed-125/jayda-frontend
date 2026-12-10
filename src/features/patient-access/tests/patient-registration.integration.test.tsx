@@ -85,6 +85,13 @@ describe('patient registration (integration)', () => {
     await fillMinimum(user, { name: existing.fullNameAr, phone: existing.phone });
 
     expect(await screen.findByTestId('duplicate-candidates')).toHaveTextContent(existing.mrn);
+    // The warning is at the top of the page, above the first field (Malak, 10 Dec).
+    expect(
+      screen
+        .getByTestId('duplicate-candidates')
+        .compareDocumentPosition(screen.getByLabelText(/الاسم بالعربية/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await submit(user);
     expect(await screen.findByText('يجب تأكيد أن المريض شخص مختلف قبل الحفظ')).toBeInTheDocument();
     expect(db.duplicateOverrides).toHaveLength(0);
