@@ -152,16 +152,6 @@ export const outpatient = {
     waitingCount: 'في الانتظار: {{count}}',
     checkedInAt: 'وصل {{time}}',
   },
-  myDay: {
-    title: 'قائمتي اليوم',
-    description: 'مواعيدك ومرضاك في الطابور اليوم.',
-    notDoctor: 'هذه الصفحة متاحة للأطباء فقط.',
-    queue: 'الطابور',
-    appointments: 'المواعيد',
-    context: 'بيانات المريض الحالي',
-    noCurrent: 'لا يوجد مريض في الكشف حالياً',
-    openRecord: 'فتح ملف المريض',
-  },
   eligibility: {
     sex_female: 'هذه العيادة تستقبل الإناث فقط.',
     sex_male: 'هذه العيادة تستقبل الذكور فقط.',

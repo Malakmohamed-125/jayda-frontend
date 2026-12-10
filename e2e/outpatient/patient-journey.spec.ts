@@ -55,25 +55,24 @@ test.describe('Patient journey @tablet', () => {
     await page.getByTestId('sign-out').click();
     await expect(page.getByText('تم تسجيل الخروج ومسح البيانات المؤقتة')).toBeVisible();
 
-    // Doctor: call, start, see context, finish.
+    // Doctor: call, start, open consultation is offered, finish.
     await page.locator('input[autocomplete="username"]').fill('doctor1');
     await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await expect(page.getByTestId('sign-out')).toBeVisible();
-    // My clinic day is not in the sidebar since 9 Dec: it opens from the overview page.
+    // My clinic day was removed (10 Dec): the doctor works from the waiting queue, filtered to
+    // their own patients, opened from the overview page.
     await page
       .getByRole('navigation', { name: 'القائمة الرئيسية' })
       .getByRole('link', { name: 'نظرة عامة (اليوم)' })
       .click();
-    await page.getByRole('main').getByRole('link', { name: 'افتح قائمتي' }).click();
-    const mine = page
-      .getByTestId('my-queue')
-      .getByRole('listitem')
-      .filter({ hasText: 'هند مصطفى كامل' });
+    await page.getByRole('main').getByRole('link', { name: 'افتح مرضاي في الطابور' }).click();
+    await expect(page).toHaveURL(/\/outpatient\/queue\?doctorId=doc-1/);
+    const mine = page.getByRole('row').filter({ hasText: 'هند مصطفى كامل' });
     await mine.getByRole('button', { name: /^نداء/ }).click();
     await mine.getByRole('button', { name: /^بدء الكشف/ }).click();
-    await expect(page.getByTestId('encounter-context')).toContainText(mrn);
+    await expect(mine.getByTestId('open-consultation')).toBeVisible();
     await mine.getByRole('button', { name: /^إنهاء الكشف/ }).click();
-    await expect(mine).toBeHidden();
+    await expect(mine.getByTestId('open-consultation')).toBeHidden();
   });
 
   test('outpatient pages have no detectable accessibility violations (axe)', async ({ page }) => {

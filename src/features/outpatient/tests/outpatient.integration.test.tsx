@@ -384,8 +384,8 @@ describe('queue', () => {
   });
 });
 
-describe("doctor's day", () => {
-  it("shows the doctor's queue and the current patient context", async () => {
+describe("doctor's work from the waiting queue", () => {
+  it('calls, starts and opens the consultation from the waiting queue', async () => {
     await signInAs('reception1');
     const appointment = todaysBooked().find(
       (a) =>
@@ -403,21 +403,22 @@ describe("doctor's day", () => {
       { to: 'called', rowVersion: result.queueEntry.rowVersion },
       crypto.randomUUID(),
     );
-    const ui = await act(() => renderAt('/outpatient/my-day', 'doctor1'));
-    const queue = await screen.findByTestId('my-queue');
-    expect(await screen.findByText('لا يوجد مريض في الكشف حالياً')).toBeInTheDocument();
-    await ui.user.click(within(queue).getByRole('button', { name: /^بدء الكشف/ }));
-    const context = screen.getByTestId('encounter-context');
-    expect(await within(context).findByText(appointment.patientMrn)).toBeInTheDocument();
+    const ui = await act(() => renderAt('/outpatient/queue?doctorId=doc-1', 'doctor1'));
+    const row = await screen.findByTestId(`queue-${result.queueEntry.id}`);
     expect(called.state).toBe('called');
-    await ui.user.click(within(context).getByTestId('open-consultation'));
+    await ui.user.click(within(row).getByRole('button', { name: /^بدء الكشف/ }));
+    await waitFor(() =>
+      expect(db.queue.find((e) => e.id === result.queueEntry.id)?.state).toBe('in_consultation'),
+    );
+    await ui.user.click(await within(row).findByTestId('open-consultation'));
     expect(
       await screen.findByRole('heading', { name: 'encounter-opened' }, { timeout: 4000 }),
     ).toBeInTheDocument();
   });
 
-  it('is not available to reception users', async () => {
-    await renderAt('/outpatient/my-day', 'reception1');
-    expect(await screen.findByRole('heading', { name: 'غير مصرح' })).toBeInTheDocument();
+  it('has no separate My clinic day page any more', () => {
+    const paths = outpatientRoutes.flatMap((r) => (r.children ?? []).map((c) => c.path));
+    expect(paths).not.toContain('outpatient/my-day');
+    expect(paths).toContain('outpatient/queue');
   });
 });

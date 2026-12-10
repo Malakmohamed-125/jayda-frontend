@@ -157,16 +157,6 @@ export const outpatient: LocaleShape<typeof ar> = {
     waitingCount: 'Waiting: {{count}}',
     checkedInAt: 'Arrived {{time}}',
   },
-  myDay: {
-    title: 'My day',
-    description: 'Your appointments and queued patients today.',
-    notDoctor: 'This page is for doctors only.',
-    queue: 'Queue',
-    appointments: 'Appointments',
-    context: 'Current patient',
-    noCurrent: 'No patient in consultation',
-    openRecord: 'Open patient record',
-  },
   eligibility: {
     sex_female: 'This clinic accepts female patients only.',
     sex_male: 'This clinic accepts male patients only.',

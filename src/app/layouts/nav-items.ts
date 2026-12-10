@@ -4,7 +4,6 @@ import {
   ClipboardList,
   FlaskConical,
   HeartPulse,
-  Stethoscope,
   BedDouble,
   Home,
   LayoutGrid,
@@ -28,7 +27,6 @@ type ItemKey =
   | 'beds'
   | 'dischargeAdmin'
   | 'clinicalOverview'
-  | 'myDay'
   | 'chart'
   | 'history'
   | 'notes'
@@ -80,7 +78,7 @@ const P = PERMISSIONS;
 
 /**
  * Sidebar by module, in the order of the patient's journey (UX-04, layout agreed 9 Dec).
- * Module 2 lists the clinical overview, My clinic day, results, surgical cases and clinical
+ * Module 2 lists the clinical overview, results, surgical cases and clinical
  * discharge (Malak, 10 Dec). Clinical discharge opens the in-patient list with the discharge
  * part preselected. The other parts of a patient's chart (history, notes, vitals, medications,
  * orders, obstetrics, consent forms) open from the clinical overview: patient, then tab. Items, groups and modules the user may not open are hidden
@@ -172,12 +170,6 @@ export const NAV_MODULES: NavModule[] = [
             labelKey: 'common.nav.items.clinicalOverview',
             icon: BedDouble,
             permission: P.clinicalRead,
-          },
-          {
-            to: '/outpatient/my-day',
-            labelKey: 'common.nav.items.myDay',
-            icon: Stethoscope,
-            permission: P.doctorDayRead,
           },
         ],
       },

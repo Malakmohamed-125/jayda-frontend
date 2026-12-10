@@ -33,7 +33,12 @@ describe('Today page', () => {
 
   it('a doctor sees their own day and clinical work, not the front desk', async () => {
     await renderTodayAs('doctor1');
-    expect(await screen.findByTestId('today-doctor')).toBeInTheDocument();
+    const card = await screen.findByTestId('today-doctor');
+    // My clinic day was removed (10 Dec): the doctor's card opens the waiting queue, filtered.
+    expect(within(card).getByRole('link', { name: 'افتح مرضاي في الطابور' })).toHaveAttribute(
+      'href',
+      '/outpatient/queue?doctorId=doc-1',
+    );
     expect(await screen.findByTestId('today-clinical')).toBeInTheDocument();
     expect(screen.queryByTestId('today-front-desk')).not.toBeInTheDocument();
     expect(
@@ -93,7 +98,6 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const name of [
       'نظرة طبية عامة',
-      'قائمتي اليوم (العيادة)',
       'النتائج',
       'العمليات الجراحية',
       'الخروج الطبي',
@@ -105,6 +109,7 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     for (const name of [
       'المرافقون والأزواج',
       'الزيارات والحلقات العلاجية',
+      'قائمتي اليوم (العيادة)',
       'الملف الطبي للمريض',
       'التاريخ المرضي',
       'ملاحظات الطبيب والتمريض',
