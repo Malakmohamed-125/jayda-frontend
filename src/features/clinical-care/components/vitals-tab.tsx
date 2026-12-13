@@ -9,8 +9,9 @@ import {
   OfflineCaptureNotice,
 } from '@/components/feedback/offline-capture-notice';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -19,7 +20,7 @@ import { Table, TBody, THead, Td, Th, Tr } from '@/components/ui/table';
 import type { Schemas } from '@/lib/api/schema';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
-import { vitalFlag, type VitalMeasure } from '@/lib/clinical/vitals';
+import { hasRange, vitalFlag, type VitalMeasure } from '@/lib/clinical/vitals';
 import { formatDateTime } from '@/lib/dates/format';
 import { fromHospitalLocal, nowHospitalLocal } from '@/lib/dates/hospital-time';
 import { useOfflineCommand } from '@/lib/offline/use-offline-command';
@@ -53,6 +54,16 @@ function FlagBadge({ flag }: { flag: 'low' | 'high' | null }) {
   );
 }
 
+/** Shown when reference data has no approved range, so the value is not checked. */
+function NoRange() {
+  const { t } = useTranslation();
+  return (
+    <span className="text-xs font-normal text-amber-800" data-testid="no-range">
+      {t('clinical.vitals.noRange')}
+    </span>
+  );
+}
+
 function defaultContext(type: Schemas['EncounterType']): Schemas['VitalContext'] {
   return type === 'outpatient' ? 'clinic' : 'ward';
 }
@@ -79,7 +90,7 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
     setTakenAt(nowHospitalLocal());
   }
 
-  const validate = () => {
+  const findErrors = () => {
     const next: typeof errors = {};
     ENTRY_MEASURES.forEach((m) => {
       const code = vitalEntryError(m, values[m]);
@@ -99,8 +110,13 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
       Number(values.bpDia) >= Number(values.bpSys)
     )
       next.bpDia = 'mismatch';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+  const validate = () => {
+    const next = findErrors();
     setErrors(next);
-    return Object.keys(next).length === 0 ? iso : null;
+    return Object.keys(next).length === 0 ? fromHospitalLocal(takenAt) : null;
   };
 
   const set = (m: EntryMeasure, v: string) => setValues((prev) => ({ ...prev, [m]: v }));
@@ -126,7 +142,8 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {ENTRY_MEASURES.map((m) => {
           const n = values[m].trim() === '' ? null : Number(values[m]);
-          const flag = m === 'urineMl' ? null : vitalFlag(m, n, ranges);
+          // Every measure, urine output included (13 Dec), is flagged from reference data only.
+          const flag = vitalFlag(m, n, ranges);
           return (
             <FormField
               key={m}
@@ -135,6 +152,7 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
                   {t(`clinical.vitals.measures.${m}`)}
                   <span className="text-xs font-normal text-slate-500">{VITAL_ENTRY[m].unit}</span>
                   <FlagBadge flag={flag} />
+                  {hasRange(m, ranges) ? null : <NoRange />}
                 </span>
               }
               error={errorText(errors[m])}
@@ -195,9 +213,14 @@ function VitalsForm({ encounter, ranges }: { encounter: Schemas['Encounter']; ra
         }
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.vitals.save')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.vitals.save')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -212,12 +235,17 @@ function Cell({
   measure: VitalMeasure;
   ranges: Ranges;
 }) {
+  const { t } = useTranslation();
   const flag = vitalFlag(measure, value, ranges);
   if (value === null) return <Td className="text-slate-400">—</Td>;
   return (
     <Td className={flag ? 'font-semibold text-red-700' : undefined}>
       <span dir="ltr">{value}</span>
-      {flag ? <span className="sr-only"> ({flag})</span> : null}
+      {flag ? (
+        <span className="ms-1 text-xs" data-testid="vital-cell-flag">
+          {flag === 'high' ? '↑' : '↓'} {t(`clinical.vitals.flag.${flag}`)}
+        </span>
+      ) : null}
     </Td>
   );
 }
@@ -264,7 +292,14 @@ export function VitalsTab({ encounter }: { encounter: Schemas['Encounter'] }) {
                     {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
                       <Th key={m}>{t(`clinical.vitals.measures.${m}`)}</Th>
                     ))}
-                    <Th>{t('clinical.vitals.measures.urineMl')}</Th>
+                    <Th>
+                      {t('clinical.vitals.measures.urineMl')}
+                      {hasRange('urineMl', ranges) ? null : (
+                        <span className="block">
+                          <NoRange />
+                        </span>
+                      )}
+                    </Th>
                     <Th>{t('clinical.vitals.recordedBy')}</Th>
                   </Tr>
                 </THead>
@@ -277,7 +312,7 @@ export function VitalsTab({ encounter }: { encounter: Schemas['Encounter'] }) {
                       {(['tempC', 'pulse', 'bpSys', 'bpDia', 'rr', 'spo2'] as const).map((m) => (
                         <Cell key={m} value={v[m]} measure={m} ranges={ranges} />
                       ))}
-                      <Td>{v.urineMl ?? '—'}</Td>
+                      <Cell value={v.urineMl} measure="urineMl" ranges={ranges} />
                       <Td>{i18n.language === 'en' ? v.recordedByNameEn : v.recordedByNameAr}</Td>
                     </Tr>
                   ))}

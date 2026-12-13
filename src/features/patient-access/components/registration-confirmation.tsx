@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Can } from '@/lib/auth/can';
 import { PERMISSIONS } from '@/lib/auth/permissions';
+import { useRelatedPersons } from '../hooks/use-patient-queries';
 import type { Patient } from '../types/patient.types';
 import { patientDisplayName } from '../utils/display';
 
@@ -36,6 +37,7 @@ export function RegistrationConfirmation({
             </p>
           </div>
         </div>
+        <SavedRelatedPersons patientId={patient.id} />
         <div className="flex flex-wrap gap-2">
           <Button asChild>
             <Link to={`/patients/${patient.id}`}>
@@ -58,5 +60,39 @@ export function RegistrationConfirmation({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** The related persons saved with the registration, read back from the server. */
+function SavedRelatedPersons({ patientId }: { patientId: string }) {
+  const { t } = useTranslation();
+  const people = useRelatedPersons(patientId);
+  if (!people.data || people.data.length === 0) return null;
+  return (
+    <div data-testid="registered-related-persons">
+      <h3 className="text-sm font-semibold text-slate-800">
+        {t('patients.registration.sections.relatedPersons')}
+      </h3>
+      <ul className="mt-1 space-y-1 text-sm text-slate-700">
+        {people.data.map((p) => (
+          <li key={p.id}>
+            <span className="font-medium">{t(`patients.related.relations.${p.relation}`)}</span>:{' '}
+            {p.fullName}
+            {p.nationalId ? (
+              <>
+                {' · '}
+                <Ltr>{p.nationalId}</Ltr>
+              </>
+            ) : null}
+            {p.phone ? (
+              <>
+                {' · '}
+                <Ltr>{p.phone}</Ltr>
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Printer, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -18,15 +18,22 @@ import { formatDateTime } from '@/lib/dates/format';
 import { changeCaseStatus } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { CaseMilestones } from '../components/case-milestones';
+import {
+  CaseSafetyCheck,
+  SafetyOverrideHistory,
+  SafetyWarningList,
+} from '../components/case-safety';
 import { ClinicalPatientBanner } from '../components/clinical-patient-banner';
 import { CountSheet } from '../components/count-sheet';
 import { FormsPanel } from '../components/forms-panel';
 import { PacuPanel } from '../components/pacu-panel';
+import { PacuOverdueBanner } from '../components/pacu-reminder';
 import { ReasonDialog } from '../components/reason-dialog';
 import { UsagePanel } from '../components/usage-panel';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { useCase } from '../hooks/use-clinical-queries';
 import { bi, CASE_TONE, patientName } from '../utils/display';
+import { OrConsumablesPrint } from '../components/or-consumables-print';
 
 const TABS = ['overview', 'forms', 'counts', 'pacu', 'usage'] as const;
 type Tab = (typeof TABS)[number];
@@ -41,9 +48,20 @@ export function CasePage() {
   const canManage = usePermission(PERMISSIONS.surgeryManage);
   const canPeriop = usePermission(PERMISSIONS.periopWrite);
   const [cancelling, setCancelling] = useState(false);
-  const finish = useClinicalCommand({
-    run: (_: null, key) =>
-      changeCaseStatus(caseId, { to: 'done', rowVersion: record.data?.rowVersion ?? 0 }, key),
+  const [printingSheet, setPrintingSheet] = useState(false);
+  const [finishWarnings, setFinishWarnings] = useState<{ code: string; detail: string }[] | null>(
+    null,
+  );
+  const finishCase = (overrideReason: string | null, key: string) =>
+    changeCaseStatus(
+      caseId,
+      { to: 'done', rowVersion: record.data?.rowVersion ?? 0, overrideReason },
+      key,
+    );
+  const finish = useClinicalCommand({ run: finishCase, invalidate: [clinicalKeys.cases()] });
+  // Finishing despite safety warnings needs a documented reason (13 Dec, requirements 9-10).
+  const finishOverride = useClinicalCommand({
+    run: (reason: string, key) => finishCase(reason, key),
     invalidate: [clinicalKeys.cases()],
   });
   const cancel = useClinicalCommand({
@@ -75,7 +93,12 @@ export function CasePage() {
             <Badge tone={CASE_TONE[c.status]}>{t(`clinical.surgery.status.${c.status}`)}</Badge>
             {canManage && c.status === 'in_pacu' ? (
               <Button
-                onClick={() => void finish.submit(null)}
+                onClick={() =>
+                  void finish.submit(null).then((r) => {
+                    if (r.status === 'rejected' && r.error.code === 'SAFETY_CHECK_FAILED')
+                      setFinishWarnings(r.error.warnings);
+                  })
+                }
                 disabled={finish.isPending || finish.isBlocked}
                 data-testid="finish-case"
               >
@@ -89,6 +112,15 @@ export function CasePage() {
                 {t('clinical.surgery.cancel')}
               </Button>
             ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPrintingSheet(true)}
+              data-testid="print-or-consumables"
+            >
+              <Printer aria-hidden="true" />
+              {t('clinical.surgery.printConsumables')}
+            </Button>
             <Button asChild variant="ghost" size="sm">
               <Link to="/clinical/or">
                 <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
@@ -99,6 +131,22 @@ export function CasePage() {
         }
       />
       <MutationOutcomeAlert outcome={finish.outcome} onVerify={() => void finish.verify()} />
+      {tab !== 'pacu' ? (
+        // The PACU tab shows its own reminder; one alert at a time (13 Dec, requirement 8).
+        <PacuOverdueBanner
+          record={c}
+          onOpen={() =>
+            setParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                next.set('tab', 'pacu');
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
+      ) : null}
       {c.cancelReason ? (
         <InlineAlert
           tone="info"
@@ -141,6 +189,8 @@ export function CasePage() {
           <Card>
             <CardContent className="space-y-4 pt-6">
               <CaseMilestones record={c} writable={canPeriop && active} />
+              {c.status === 'in_pacu' ? <CaseSafetyCheck caseId={c.id} step="finish" /> : null}
+              <SafetyOverrideHistory record={c} />
               <dl className="grid gap-2 text-sm sm:grid-cols-4">
                 <div>
                   <dt className="text-slate-500">{t('clinical.surgery.anesthesia')}</dt>
@@ -170,7 +220,46 @@ export function CasePage() {
                     </ul>
                   </dd>
                 </div>
+                {c.sterilityIndicatorLot ? (
+                  <div>
+                    <dt className="text-slate-500">{t('clinical.surgery.sterilityLot')}</dt>
+                    <dd dir="ltr" className="text-start">
+                      {c.sterilityIndicatorLot}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
+              {c.pacuHandover ? (
+                <div className="rounded-lg border border-slate-200 p-3" data-testid="pacu-handover">
+                  <h3 className="font-semibold">{t('clinical.surgery.handover.title')}</h3>
+                  <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-slate-500">
+                        {t('clinical.surgery.handover.consciousness')}
+                      </dt>
+                      <dd>{c.pacuHandover.consciousness}</dd>
+                    </div>
+                    {(['hasPacking', 'hasDrain', 'labsHanded', 'imagingHanded'] as const).map(
+                      (k) => (
+                        <div key={k}>
+                          <dt className="text-slate-500">{t(`clinical.surgery.handover.${k}`)}</dt>
+                          <dd>{c.pacuHandover?.[k] ? t('common.yes') : t('common.no')}</dd>
+                        </div>
+                      ),
+                    )}
+                    <div>
+                      <dt className="text-slate-500">{t('clinical.surgery.handover.orNurse')}</dt>
+                      <dd>{c.pacuHandover.orNurseNameAr}</dd>
+                    </div>
+                    {c.pacuHandover.notes ? (
+                      <div className="sm:col-span-3">
+                        <dt className="text-slate-500">{t('clinical.surgery.handover.notes')}</dt>
+                        <dd>{c.pacuHandover.notes}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </TabsContent>
@@ -200,6 +289,19 @@ export function CasePage() {
           />
         </TabsContent>
       </Tabs>
+      {printingSheet ? (
+        <OrConsumablesPrint record={c} onClose={() => setPrintingSheet(false)} />
+      ) : null}
+      {finishWarnings ? (
+        <ReasonDialog
+          title={t('clinical.safety.overrideTitle')}
+          details={<SafetyWarningList warnings={finishWarnings} />}
+          label={t('clinical.safety.overrideLabel')}
+          submitLabel={t('clinical.safety.proceed')}
+          command={finishOverride}
+          onClose={() => setFinishWarnings(null)}
+        />
+      ) : null}
       {cancelling ? (
         <ReasonDialog
           title={t('clinical.surgery.cancelTitle')}

@@ -1,3 +1,5 @@
+import type { Schemas } from '@/lib/api/schema';
+
 /** Query-key factory for Clinical Care. Every key carries its scope (patient, encounter, case, date). */
 export const clinicalKeys = {
   all: ['clinical'] as const,
@@ -25,11 +27,17 @@ export const clinicalKeys = {
   medicationChart: (encounterId: string, date: string) =>
     [...clinicalKeys.all, 'medication-chart', encounterId, date] as const,
   cases: () => [...clinicalKeys.all, 'cases'] as const,
-  caseList: (f: { date?: string; orRoom?: number; patientId?: string }) =>
-    [...clinicalKeys.cases(), 'list', f] as const,
+  caseList: (f: {
+    date?: string;
+    orRoom?: number;
+    patientId?: string;
+    status?: Schemas['SurgicalCase']['status'];
+  }) => [...clinicalKeys.cases(), 'list', f] as const,
   case: (caseId: string) => [...clinicalKeys.cases(), 'detail', caseId] as const,
   counts: (caseId: string) => [...clinicalKeys.cases(), 'counts', caseId] as const,
   pacu: (caseId: string) => [...clinicalKeys.cases(), 'pacu', caseId] as const,
+  safety: (caseId: string, step: 'in_or' | 'finish') =>
+    [...clinicalKeys.cases(), 'safety', caseId, step] as const,
   forms: (scope: { patientId?: string; encounterId?: string; caseId?: string }) =>
     [...clinicalKeys.all, 'forms', scope] as const,
   form: (formId: string) => [...clinicalKeys.all, 'form', formId] as const,

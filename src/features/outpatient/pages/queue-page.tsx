@@ -15,6 +15,7 @@ import { Can } from '@/lib/auth/can';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatTime, hospitalDate } from '@/lib/dates/format';
 import { pollIntervals } from '@/lib/query/query-client';
+import { OpenConsultationButton } from '@/features/clinical-care/public';
 import { ClinicDoctorSelects, FreshnessBar } from '../components/day-filters';
 import { QueueEntryActions } from '../components/queue-entry-actions';
 import { WalkInDialog } from '../components/walk-in-dialog';
@@ -133,9 +134,14 @@ export function QueuePage() {
                         </Badge>
                       </Td>
                       <Td>
-                        <Can permission={PERMISSIONS.queueTransition}>
-                          <QueueEntryActions entry={entry} />
-                        </Can>
+                        <div className="flex flex-wrap items-start gap-2">
+                          <Can permission={PERMISSIONS.queueTransition}>
+                            <QueueEntryActions entry={entry} />
+                          </Can>
+                          {entry.state === 'called' || entry.state === 'in_consultation' ? (
+                            <OpenConsultationButton queueEntryId={entry.id} />
+                          ) : null}
+                        </div>
                       </Td>
                     </Tr>
                   ))}

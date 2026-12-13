@@ -1,12 +1,12 @@
 import { BellRing } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,8 +18,9 @@ import { fromHospitalLocal, nowHospitalLocal } from '@/lib/dates/hospital-time';
 import { recordPacu } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
+import { useNow } from '../hooks/use-now';
 import { useClinicalReference, usePacu } from '../hooks/use-clinical-queries';
-import { isInFuture, minutesUntilNextAssessment } from '../utils/clinical-rules';
+import { isInFuture, pacuMinutesUntilDue } from '../utils/clinical-rules';
 import { ProvisionalNote } from './provisional-note';
 
 const ITEMS: (keyof AldreteItems)[] = [
@@ -38,15 +39,6 @@ const LIMIT: Record<(typeof VITALS)[number], number> = {
   rr: 100,
   painScore: 10,
 };
-
-function useNow(intervalMs = 30_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
 
 /** Recovery room: Modified Aldrete every N minutes (C-51), discharge threshold from reference data. */
 export function PacuPanel({
@@ -73,7 +65,8 @@ export function PacuPanel({
   const [error, setError] = useState(false);
   const command = useClinicalCommand({
     run: (body: Schemas['PacuAssessmentCreate'], key) => recordPacu(record.id, body, key),
-    invalidate: [clinicalKeys.pacu(record.id)],
+    // The case carries the latest assessment time (OR board and home reminders): refresh it too.
+    invalidate: [clinicalKeys.cases()],
     onDone: () => {
       setScores({});
       setVitals({ pulse: '', bpSys: '', bpDia: '', spo2: '', rr: '', painScore: '' });
@@ -84,8 +77,25 @@ export function PacuPanel({
   const threshold = reference.data?.aldreteDischargeMin ?? 9;
   const rows = [...(pacu.data ?? [])].sort((a, b) => a.assessedAt.localeCompare(b.assessedAt));
   const last = rows.at(-1);
-  const due = minutesUntilNextAssessment(last?.assessedAt, interval, now);
+  const due = pacuMinutesUntilDue(
+    { ...record, lastPacuAssessedAt: last?.assessedAt ?? record.lastPacuAssessedAt },
+    interval,
+    now,
+  );
   const complete = ITEMS.every((k) => typeof scores[k] === 'number');
+  // Grey Save until every Aldrete item is scored, vitals are in range and the time is valid.
+  const readiness = (() => {
+    const iso = fromHospitalLocal(at);
+    const missing =
+      ITEMS.filter((k) => typeof scores[k] !== 'number').length +
+      VITALS.filter((k) => {
+        const raw = vitals[k].trim();
+        const n = raw === '' ? null : Number(raw);
+        return n !== null && (!Number.isInteger(n) || n < 0 || n > LIMIT[k]);
+      }).length +
+      (!iso || isInFuture(iso) ? 1 : 0);
+    return { ready: missing === 0, missing };
+  })();
   const total = complete ? aldreteTotal(scores as AldreteItems) : null;
   const inPacu = record.status === 'in_pacu';
   return (
@@ -93,9 +103,11 @@ export function PacuPanel({
       <ProvisionalNote assumption="C-51" />
       {inPacu && due !== null ? (
         due <= 0 ? (
-          <InlineAlert tone="warning" title={t('clinical.pacu.overdue', { minutes: -due })}>
-            <BellRing aria-hidden="true" className="inline size-4" />
-          </InlineAlert>
+          <div data-testid="pacu-overdue">
+            <InlineAlert tone="warning" title={t('clinical.pacu.overdue', { minutes: -due })}>
+              <BellRing aria-hidden="true" className="inline size-4" />
+            </InlineAlert>
+          </div>
         ) : (
           <p className="text-sm text-slate-600" role="status">
             {t('clinical.pacu.nextIn', { minutes: due })}
@@ -130,6 +142,9 @@ export function PacuPanel({
               <Th>{t('clinical.pacu.bp')}</Th>
               <Th>{t('clinical.vitals.measures.spo2')}</Th>
               <Th>{t('clinical.pacu.pain')}</Th>
+              {rows.some((r) => r.painIntervention) ? (
+                <Th>{t('clinical.pacu.painIntervention')}</Th>
+              ) : null}
             </Tr>
           </THead>
           <TBody>
@@ -144,6 +159,7 @@ export function PacuPanel({
                 <Td dir="ltr">{r.bpSys !== null ? `${r.bpSys}/${r.bpDia ?? '—'}` : '—'}</Td>
                 <Td>{r.spo2 ?? '—'}</Td>
                 <Td>{r.painScore ?? '—'}</Td>
+                {rows.some((x) => x.painIntervention) ? <Td>{r.painIntervention ?? '—'}</Td> : null}
               </Tr>
             ))}
           </TBody>
@@ -231,9 +247,14 @@ export function PacuPanel({
             hideKinds={['validation']}
           />
           <div className="flex justify-end">
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.pacu.save')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.pacu.save')}
+            </SubmitButton>
           </div>
         </form>
       ) : null}

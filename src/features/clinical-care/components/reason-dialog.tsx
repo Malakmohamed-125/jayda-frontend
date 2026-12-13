@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,11 +18,14 @@ export function ReasonDialog({
   label,
   submitLabel,
   destructive = false,
+  details,
   command,
   onClose,
 }: {
   title: string;
   description?: string;
+  /** Shown above the reason, e.g. the warnings being overridden. */
+  details?: ReactNode;
   label: string;
   submitLabel: string;
   destructive?: boolean;
@@ -54,6 +58,7 @@ export function ReasonDialog({
             });
           }}
         >
+          {details}
           <FormField
             label={label}
             required
@@ -74,14 +79,16 @@ export function ReasonDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={reason.trim().length >= 3}
+              missing={reason.trim().length >= 3 ? 0 : 1}
               variant={destructive ? 'danger' : 'primary'}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={command.isPending || command.isBlocked}
-              aria-busy={command.isPending}
             >
-              {command.isPending ? t('common.states.saving') : submitLabel}
-            </Button>
+              {submitLabel}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

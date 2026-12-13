@@ -1,11 +1,16 @@
 export const patients = {
   registration: {
+    relatedHint:
+      'الزوج أو الزوجة، الضامن، ولي الأمر، أو المفوض بالتوقيع على الإقرارات. يمكن إضافة المزيد لاحقاً من ملف المريض.',
+    addRelated: 'إضافة شخص مرتبط',
+    removeRelated: 'حذف الشخص المرتبط {{index}}',
     title: 'تسجيل مريض جديد',
     description:
       'تسجيل المريض في الفهرس الموحد. يُستخرج تاريخ الميلاد والنوع والمحافظة تلقائياً من الرقم القومي.',
     submit: 'حفظ في الفهرس',
     submitting: 'جارٍ الحفظ…',
     sections: {
+      relatedPersons: 'الأشخاص المرتبطون بالمريض',
       identity: 'الهوية',
       demographics: 'البيانات الشخصية',
       contact: 'بيانات الاتصال',
@@ -16,6 +21,7 @@ export const patients = {
     noNidHint: 'أدخل الرقم القومي (14 رقماً): يُملأ منه تاريخ الميلاد والنوع والمحافظة.',
     addIdentifier: 'إضافة رقم',
     removeIdentifier: 'حذف الرقم {{index}}',
+    passportHint: '{{count}} حروف أو أرقام بالضبط',
     confirmed: {
       title: 'تم تسجيل المريض (تأكيد من الخادم التجريبي)',
       description: 'رقم الملف الطبي الجديد:',
@@ -78,6 +84,11 @@ export const patients = {
     divorced: 'مطلق / مطلقة',
     widowed: 'أرمل / أرملة',
   },
+  identifierPhoto: {
+    alt: 'صورة مستند الرقم {{index}}',
+    altFor: 'صورة مستند {{system}}',
+  },
+
   identifierSystems: {
     BLUESOFT_CARD: 'كارت مريض (BlueSoft)',
     PAPER_FILE: 'رقم الملف الورقي',
@@ -171,6 +182,7 @@ export const patients = {
     isGuarantor: 'ضامن مالي',
     isConsentSignatory: 'مخوّل بالتوقيع على الموافقات',
     relations: {
+      consent_signatory: 'مفوض بالتوقيع على الإقرارات',
       spouse: 'الزوج / الزوجة',
       guarantor: 'ضامن',
       guardian: 'ولي أمر',
@@ -180,6 +192,14 @@ export const patients = {
     dialogEdit: 'تعديل شخص مرتبط',
     saved: 'تم الحفظ',
     removed: 'تم الحذف',
+  },
+  episodes: {
+    label: 'ربط بدورة حقن مجهري أو حمل (اختياري)',
+    none: 'بدون',
+    pregnancy: 'حمل · آخر دورة {{detail}}',
+    ivf_cycle: 'دورة حقن مجهري · {{detail}}',
+    hint: 'ربط فقط. وحدتا الحقن المجهري والحمل ليستا ضمن المرحلة الأولى.',
+    column: 'الحالة المرتبطة',
   },
   couples: {
     title: 'سجل الزوجين',
@@ -277,6 +297,7 @@ export const patients = {
     invalid_phone: 'رقم الموبايل غير صحيح (مثال: 01012345678)',
     future_date: 'التاريخ لا يمكن أن يكون في المستقبل',
     duplicate_identifier: 'هذا الرقم مكرر',
+    passport_length: 'رقم جواز السفر 9 حروف أو أرقام بالضبط (بدون مسافات)',
     nid_invalid_length: 'الرقم القومي يجب أن يكون 14 رقماً',
     nid_invalid_characters: 'الرقم القومي يحتوي على أرقام فقط',
     nid_invalid_century: 'أول رقم في الرقم القومي يجب أن يكون 2 أو 3',

@@ -3,12 +3,17 @@ import type { LocaleShape } from '../shape';
 
 export const patients: LocaleShape<typeof ar> = {
   registration: {
+    relatedHint:
+      'Spouse, guarantor, guardian or consent signatory. More can be added later from the profile.',
+    addRelated: 'Add related person',
+    removeRelated: 'Remove related person {{index}}',
     title: 'Register new patient',
     description:
       'Register the patient in the master index. Birth date, sex and governorate are derived from the national ID.',
     submit: 'Save to index',
     submitting: 'Saving…',
     sections: {
+      relatedPersons: 'People related to the patient',
       identity: 'Identity',
       demographics: 'Personal details',
       contact: 'Contact',
@@ -19,6 +24,7 @@ export const patients: LocaleShape<typeof ar> = {
       'Enter the 14-digit national ID: birth date, sex and governorate are filled in from it.',
     addIdentifier: 'Add identifier',
     removeIdentifier: 'Remove identifier {{index}}',
+    passportHint: 'Exactly {{count}} letters or digits',
     confirmed: {
       title: 'Patient registered (confirmed by the demo server)',
       description: 'New medical record number:',
@@ -79,6 +85,11 @@ export const patients: LocaleShape<typeof ar> = {
   },
   sex: { female: 'Female', male: 'Male' },
   maritalStatus: { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed' },
+  identifierPhoto: {
+    alt: 'Photo of the document for identifier {{index}}',
+    altFor: 'Photo of the {{system}} document',
+  },
+
   identifierSystems: {
     BLUESOFT_CARD: 'Patient card (BlueSoft)',
     PAPER_FILE: 'Paper file number',
@@ -173,6 +184,7 @@ export const patients: LocaleShape<typeof ar> = {
     isGuarantor: 'Financial guarantor',
     isConsentSignatory: 'Authorised to sign consents',
     relations: {
+      consent_signatory: 'Consent signatory',
       spouse: 'Spouse',
       guarantor: 'Guarantor',
       guardian: 'Guardian',
@@ -182,6 +194,14 @@ export const patients: LocaleShape<typeof ar> = {
     dialogEdit: 'Edit related person',
     saved: 'Saved',
     removed: 'Removed',
+  },
+  episodes: {
+    label: 'Link to an IVF cycle or pregnancy (optional)',
+    none: 'None',
+    pregnancy: 'Pregnancy · LMP {{detail}}',
+    ivf_cycle: 'IVF cycle · {{detail}}',
+    hint: 'Links only. The IVF and pregnancy modules are not part of Phase 1.',
+    column: 'Episode',
   },
   couples: {
     title: 'Couple record',
@@ -279,6 +299,7 @@ export const patients: LocaleShape<typeof ar> = {
     invalid_phone: 'Invalid mobile number (e.g. 01012345678)',
     future_date: 'Date cannot be in the future',
     duplicate_identifier: 'This identifier is duplicated',
+    passport_length: 'A passport number is exactly 9 letters or digits (no spaces)',
     nid_invalid_length: 'National ID must be 14 digits',
     nid_invalid_characters: 'National ID must contain digits only',
     nid_invalid_century: 'National ID must start with 2 or 3',

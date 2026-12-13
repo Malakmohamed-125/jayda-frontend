@@ -48,7 +48,7 @@ describe('surgical case registration', () => {
     await ui.user.selectOptions(within(form).getByLabelText(/^درجة العملية/), 'major');
     await ui.user.selectOptions(within(form).getByLabelText(/^نوع التخدير/), 'general');
     const staff = within(form).getAllByRole('combobox', { name: 'الاسم' });
-    await within(staff[0]!).findAllByRole('option', { name: /د\./ });
+    await within(staff[0]!).findAllByRole('option', { name: /د[./]/ });
     await ui.user.selectOptions(staff[0]!, within(staff[0]!).getAllByRole('option')[1]!);
     await ui.user.click(within(form).getByRole('button', { name: 'إضافة عضو' }));
     await ui.user.click(within(form).getByRole('button', { name: 'إضافة عضو' }));
@@ -86,7 +86,7 @@ describe('outpatient consultation', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=notes`, 'nurse1'));
     const form = await screen.findByTestId('new-note-form');
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الملاحظة' }));
-    expect(await within(form).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(form).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.type(within(form).getByLabelText(/^نص الملاحظة/), 'قياس الضغط قبل الكشف');
     await ui.user.type(within(form).getByLabelText(/^ملاحظات إضافية/), 'الرحم متماسك');
     await ui.user.click(within(form).getByRole('button', { name: 'حفظ الملاحظة' }));

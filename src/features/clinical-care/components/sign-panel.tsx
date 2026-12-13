@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import type { Schemas } from '@/lib/api/schema';
@@ -62,6 +63,14 @@ export function SignPanel({
   });
   if (choices.length === 0) return null;
   const current = choices.includes(role as Role) ? (role as Role) : choices[0];
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (name.trim().length < 2) next.signerName = 'required';
+    if (current === 'relative' && relation.trim().length === 0) next.signerRelation = 'required';
+    if (!image) next.signatureImage = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -69,11 +78,7 @@ export function SignPanel({
       data-testid="sign-panel"
       onSubmit={(e) => {
         e.preventDefault();
-        const next: Record<string, string> = {};
-        if (name.trim().length < 2) next.signerName = 'required';
-        if (current === 'relative' && relation.trim().length === 0)
-          next.signerRelation = 'required';
-        if (!image) next.signatureImage = 'required';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length || !current) return;
         void command.submit({ role: current });
@@ -121,9 +126,14 @@ export function SignPanel({
         hideKinds={['validation']}
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.forms.sign')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.forms.sign')}
+        </SubmitButton>
       </div>
     </form>
   );

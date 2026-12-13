@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { useFormReadiness } from '@/components/forms/use-form-readiness';
 import { JaydaLogo } from '@/components/layout/jayda-logo';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,7 @@ export function SignInPage() {
     resolver: zodResolver(signInSchema),
     defaultValues: { username: '' },
   });
+  const readiness = useFormReadiness(signInSchema, form.control);
   const returnTo = safeReturnTo(params.get('returnTo'));
 
   if (status === 'authenticated') return <Navigate to={returnTo} replace />;
@@ -84,9 +87,14 @@ export function SignInPage() {
             >
               <Input autoComplete="username" dir="ltr" {...form.register('username')} />
             </FormField>
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+            <SubmitButton
+              {...readiness}
+              className="w-full"
+              pending={form.formState.isSubmitting}
+              disabled={form.formState.isSubmitting}
+            >
               {t('auth.signIn.submit')}
-            </Button>
+            </SubmitButton>
           </form>
           {env.mocksEnabled ? (
             <Button

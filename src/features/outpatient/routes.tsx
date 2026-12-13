@@ -35,13 +35,4 @@ export const outpatientRoutes: RouteObject[] = [
       },
     ],
   },
-  {
-    element: <RequirePermission permission={PERMISSIONS.doctorDayRead} />,
-    children: [
-      {
-        path: 'outpatient/my-day',
-        lazy: async () => ({ Component: (await import('./pages/my-day-page')).MyDayPage }),
-      },
-    ],
-  },
 ];

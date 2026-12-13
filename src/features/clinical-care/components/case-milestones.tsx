@@ -14,6 +14,7 @@ import { recordMilestone } from '../api/clinical.api';
 import { clinicalKeys } from '../api/clinical-query-keys';
 import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { MILESTONE_ORDER, MILESTONE_TIME, nextMilestones } from '../utils/clinical-rules';
+import { CaseSafetyCheck, SafetyWarningList } from './case-safety';
 import { ProvisionalNote } from './provisional-note';
 
 type Milestone = Schemas['CaseMilestone'];
@@ -28,14 +29,19 @@ export function CaseMilestones({
   const { t, i18n } = useTranslation();
   const [at, setAt] = useState(nowHospitalLocal());
   const [override, setOverride] = useState('');
-  const [needsOverride, setNeedsOverride] = useState(false);
+  // A documented override is asked for after the server answers with a warning: the count at
+  // closure (C-50), or the safety checks before entering the OR (13 Dec, requirement 10).
+  const [pending, setPending] = useState<{
+    milestone: 'closure' | 'inOr';
+    warnings: { code: string; detail: string }[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const command = useClinicalCommand({
     run: (vars: { milestone: Milestone; at: string; overrideReason: string | null }, key) =>
       recordMilestone(record.id, { ...vars, rowVersion: record.rowVersion }, key),
     invalidate: [clinicalKeys.cases()],
     onDone: () => {
-      setNeedsOverride(false);
+      setPending(null);
       setOverride('');
       setAt(nowHospitalLocal());
     },
@@ -47,7 +53,8 @@ export function CaseMilestones({
       setError('invalid_format');
       return;
     }
-    if (needsOverride && milestone === 'closure' && override.trim().length < 3) {
+    const overriding = pending?.milestone === milestone;
+    if (overriding && override.trim().length < 3) {
       setError('override');
       return;
     }
@@ -55,10 +62,12 @@ export function CaseMilestones({
     const result = await command.submit({
       milestone,
       at: iso,
-      overrideReason: needsOverride ? override.trim() : null,
+      overrideReason: overriding ? override.trim() : null,
     });
     if (result.status === 'rejected' && result.error.code === 'COUNT_NOT_RECONCILED')
-      setNeedsOverride(true);
+      setPending({ milestone: 'closure', warnings: [] });
+    if (result.status === 'rejected' && result.error.code === 'SAFETY_CHECK_FAILED')
+      setPending({ milestone: 'inOr', warnings: result.error.warnings });
     if (result.status === 'rejected' && result.error.fieldErrors.some((f) => f.field === 'at'))
       setError('out_of_range');
   };
@@ -85,6 +94,7 @@ export function CaseMilestones({
           {record.closureOverrideReason}
         </InlineAlert>
       ) : null}
+      {candidates.includes('inOr') ? <CaseSafetyCheck caseId={record.id} step="in_or" /> : null}
       {candidates.length ? (
         <div className="flex flex-wrap items-end gap-2">
           <FormField
@@ -111,7 +121,26 @@ export function CaseMilestones({
           ))}
         </div>
       ) : null}
-      {needsOverride ? (
+      {pending?.milestone === 'inOr' ? (
+        <div className="space-y-2" data-testid="inor-override">
+          <InlineAlert tone="danger" title={t('clinical.safety.overrideTitle')}>
+            <SafetyWarningList warnings={pending.warnings} />
+          </InlineAlert>
+          <FormField
+            label={t('clinical.safety.overrideLabel')}
+            required
+            error={error === 'override' ? t('clinical.common.reasonRequired') : undefined}
+          >
+            <Textarea
+              rows={2}
+              maxLength={500}
+              value={override}
+              onChange={(e) => setOverride(e.target.value)}
+            />
+          </FormField>
+        </div>
+      ) : null}
+      {pending?.milestone === 'closure' ? (
         <div className="space-y-2" data-testid="closure-override">
           <InlineAlert tone="danger" title={t('clinical.surgery.countNotReconciled')} />
           <FormField

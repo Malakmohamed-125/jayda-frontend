@@ -96,9 +96,8 @@ export function loadContract(path = 'src/contracts/openapi.provisional.yaml') {
       if (!found) return [`${input.method} ${input.pathname}: not in contract`];
       const { op, template } = found;
       const label = `${op.operationId} (${input.method} ${template} → ${String(input.status)})`;
-      const reqSchema = op.requestBody
-        ? Object.values(op.requestBody.content)[0]?.schema
-        : undefined;
+      // Only JSON request bodies are validated; multipart uploads are checked by the handlers.
+      const reqSchema = op.requestBody?.content['application/json']?.schema;
       // Deliberately invalid requests (answered 400) are not expected to match the request schema.
       if (reqSchema && input.requestBody !== undefined && input.status !== 400) {
         const validate = compile(`${op.operationId}:req`, reqSchema);
@@ -114,6 +113,11 @@ export function loadContract(path = 'src/contracts/openapi.provisional.yaml') {
           errors.push(`${label} response: ${ajv.errorsText(validate.errors)}`);
       }
       return errors;
+    },
+    /** Validates a value against a named component schema (e.g. an event payload). */
+    validateSchema(name: string, value: unknown): string[] {
+      const validate = compile(`schema:${name}`, { $ref: `#/components/schemas/${name}` });
+      return validate(value) ? [] : [`${name}: ${ajv.errorsText(validate.errors)}`];
     },
     operationIdFor(method: string, pathname: string): string | null {
       return findOperation(method, pathname)?.op.operationId ?? null;

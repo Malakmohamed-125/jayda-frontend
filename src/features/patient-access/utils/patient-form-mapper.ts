@@ -1,6 +1,6 @@
 import { normalizeDigits } from '@/lib/validation/egyptian-national-id';
 import type { PatientFormInput, PatientFormValues } from '../schemas/patient.schema';
-import type { Patient, PatientCreate } from '../types/patient.types';
+import type { Patient, PatientCreate, RelatedPersonInput } from '../types/patient.types';
 
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
@@ -25,8 +25,25 @@ export function toPatientFields(
     governorate: values.governorate === '' ? null : values.governorate,
     occupation: orNull(values.occupation),
     referralSource: orNull(values.referralSource),
-    identifiers: values.identifiers.map((i) => ({ system: i.system, value: i.value.trim() })),
+    identifiers: values.identifiers.map((i) => ({
+      system: i.system,
+      value: i.value.trim(),
+      documentImage: i.documentImage ?? null,
+    })),
   };
+}
+
+/** Related persons entered on Register patient → API input (10 Dec). */
+export function toRelatedPersonInputs(values: PatientFormValues): RelatedPersonInput[] {
+  return values.relatedPersons.map((p) => ({
+    relation: p.relation,
+    fullName: p.fullName.trim().replace(/\s+/g, ' '),
+    nationalId: orNull(normalizeDigits(p.nationalId)),
+    phone: orNull(normalizeDigits(p.phone)),
+    isGuarantor: p.relation === 'guarantor',
+    isConsentSignatory: p.relation === 'consent_signatory',
+    linkedPatientId: null,
+  }));
 }
 
 export function toVerificationStatus(
@@ -56,8 +73,12 @@ export function toPatientFormValues(patient: Patient): PatientFormInput {
     referralSource: patient.referralSource ?? '',
     // MERGED_MRN identifiers are server-managed (kept by the server on update) and not editable.
     identifiers: patient.identifiers.flatMap((i) =>
-      i.system === 'MERGED_MRN' ? [] : [{ system: i.system, value: i.value }],
+      i.system === 'MERGED_MRN'
+        ? []
+        : [{ system: i.system, value: i.value, documentImage: i.documentImage ?? null }],
     ),
+    // Related persons are managed on the profile after registration.
+    relatedPersons: [],
     identityVerified: patient.verificationStatus === 'verified',
   };
 }

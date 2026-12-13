@@ -7,6 +7,7 @@ import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Badge } from '@/components/ui/badge';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -47,6 +48,7 @@ function Footer({
   submitLabel,
   destructive = false,
   disabled = false,
+  missing = 0,
 }: {
   pending: boolean;
   blocked: boolean;
@@ -54,6 +56,8 @@ function Footer({
   submitLabel: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** Fields still needed: the button stays grey until this is 0 (CL-16). */
+  missing?: number;
 }) {
   const { t } = useTranslation();
   return (
@@ -61,14 +65,16 @@ function Footer({
       <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
         {t('common.actions.close')}
       </Button>
-      <Button
-        type="submit"
+      <SubmitButton
+        ready={missing === 0}
+        missing={missing}
         variant={destructive ? 'danger' : 'primary'}
+        pending={pending}
+        pendingLabel={t('common.states.saving')}
         disabled={pending || blocked || disabled}
-        aria-busy={pending}
       >
-        {pending ? t('common.states.saving') : submitLabel}
-      </Button>
+        {submitLabel}
+      </SubmitButton>
     </div>
   );
 }
@@ -161,6 +167,7 @@ export function CheckInDialog({ appointment, onClose }: DialogProps) {
             onClose={onClose}
             submitLabel={t('outpatient.checkIn.submit')}
             disabled={unverified}
+            missing={confirmed ? 0 : 1}
           />
         </form>
       </DialogContent>
@@ -252,6 +259,7 @@ export function CancelDialog({ appointment, onClose }: DialogProps) {
             onClose={onClose}
             submitLabel={t('outpatient.appointments.cancel.submit')}
             destructive
+            missing={(reasonCode === '' ? 1 : 0) + (reasonValid ? 0 : 1)}
           />
         </form>
       </DialogContent>
@@ -367,7 +375,7 @@ export function RescheduleDialog({ appointment, onClose }: DialogProps) {
             blocked={reschedule.isBlocked}
             onClose={onClose}
             submitLabel={t('outpatient.appointments.reschedule.submit')}
-            disabled={choice === null}
+            missing={choice === null ? 1 : 0}
           />
         </form>
       </DialogContent>

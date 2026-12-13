@@ -50,7 +50,7 @@ test.describe('Admissions and beds @tablet', () => {
 
     await page.getByTestId('print-packet').click();
     const packet = page.getByTestId('packet-print');
-    await expect(packet).toContainText('تصريح الدخول');
+    await expect(packet).toContainText('إذن دخول رقم');
     await expect(packet).toContainText('-W');
     await page.getByRole('button', { name: 'إغلاق' }).first().click();
 
@@ -58,8 +58,10 @@ test.describe('Admissions and beds @tablet', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByText('عنبر 401 · 401-B').click();
     await dialog.getByLabel(/^سبب النقل/).fill('قرب محطة التمريض');
+    await dialog.getByTestId('transfer-requested-by').fill('د/ هبة النجار');
     await dialog.getByTestId('confirm-transfer').click();
     await expect(page.getByTestId('bed-history').getByRole('row')).toHaveCount(3);
+    await expect(page.getByTestId('requested-by')).toContainText('د/ هبة النجار');
 
     await navLink(page, 'الغرف ولوحة الأسرّة').click();
     const oldBed = page.getByTestId('bed-401-A');

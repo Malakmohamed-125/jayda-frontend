@@ -2,13 +2,27 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { useCriticalMutation } from '@/lib/query/use-critical-mutation';
-import { listPatientAdmissions, listPatientCouples, listPatientMerges } from '../api/patients.api';
+import {
+  listPatientAdmissions,
+  listPatientCouples,
+  listPatientEpisodes,
+  listPatientMerges,
+} from '../api/patients.api';
 import { patientKeys } from '../api/patient-query-keys';
 
 export function usePatientCouples(patientId: string) {
   return useQuery({
     queryKey: patientKeys.couples(patientId),
     queryFn: ({ signal }) => listPatientCouples(patientId, signal),
+  });
+}
+
+/** Episodes (active pregnancy, IVF cycle) a new visit may be linked to. Null id = disabled. */
+export function usePatientEpisodes(patientId: string | null) {
+  return useQuery({
+    queryKey: patientKeys.episodes(patientId ?? ''),
+    queryFn: ({ signal }) => listPatientEpisodes(patientId ?? '', signal),
+    enabled: Boolean(patientId),
   });
 }
 

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   quality:
     name: Typecheck, lint, unit/component/integration/contract tests, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -48,7 +48,8 @@ jobs:
 
   e2e:
     name: Playwright E2E (MSW mocks)
-    runs-on: ubuntu-latest
+    # Pinned: on the ubuntu-26.04 image, `playwright install --with-deps` cannot find its font packages.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5

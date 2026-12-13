@@ -4,7 +4,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -38,6 +39,7 @@ function OrderForm({ encounterId }: { encounterId: string }) {
       setPriority('routine');
     },
   });
+  const readiness = formReadiness(testCode ? {} : { testCode: 'required' });
   return (
     <form
       noValidate
@@ -102,9 +104,14 @@ function OrderForm({ encounterId }: { encounterId: string }) {
         hideKinds={['validation']}
       />
       <div className="flex justify-end">
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.orders.add')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.orders.add')}
+        </SubmitButton>
       </div>
     </form>
   );

@@ -115,3 +115,9 @@ export function bump<T extends { rowVersion: number }>(record: T, changes: Parti
   Object.assign(record, changes, { rowVersion: record.rowVersion + 1 });
   return record;
 }
+
+/** Next clinical id with a prefix (shared counter of the clinical mock data). */
+export function nextIdOf(prefix: string): string {
+  db.clinical.seq += 1;
+  return `${prefix}-${String(db.clinical.seq).padStart(5, '0')}`;
+}

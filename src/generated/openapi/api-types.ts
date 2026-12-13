@@ -225,6 +225,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/outpatient/payers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Contract clients and price tiers for an outpatient visit (PROVISIONAL, 10 Dec) */
+    get: operations['listOutpatientPayers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/patients/{patientId}/episodes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Episodes a visit can be linked to (PROVISIONAL, 10 Dec)
+     * @description The patient's active pregnancy episodes and IVF cycles, as references only. The IVF module is not built: its cycles are listed here so that a visit can carry the link.
+     */
+    get: operations['listPatientEpisodes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/outpatient/slots': {
     parameters: {
       query?: never;
@@ -908,6 +945,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/clinical/surgical-cases/{caseId}/safety-check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** PROVISIONAL (13 Dec). What is incomplete before a step (permission `clinical.read`). in_or checks the signed surgical consent, the signed pre-op checklist and the signed pre-anesthesia assessment for this case; finish checks the latest Aldrete total against ClinicalReference.aldreteDischargeMin. The same checks run on the milestone and status writes, which answer 409 SAFETY_CHECK_FAILED with the warnings unless overrideReason is given. */
+    get: operations['getCaseSafetyCheck'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/clinical/surgical-cases/{caseId}/milestones': {
     parameters: {
       query?: never;
@@ -1107,6 +1161,74 @@ export interface paths {
     };
     /** Form instance (permission `clinical.read`) */
     get: operations['getForm'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/clinical/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** PROVISIONAL (13 Dec). Upload a result file (lab or imaging report) or a newborn footprint image, tied to a patient and, for results, to the order (permission `clinical.result.write` for results, `clinical.obstetrics.write` for footprints). Type and size rules come from ClinicalReference.fileRules. 400 VALIDATION_FAILED with field `file` code `type_not_allowed` or `too_large`. In the MOCK the bytes are held in browser memory only and are lost on reload (ClinicalFile.storage `mock_browser_memory`); the backend must store them permanently. */
+    post: operations['uploadClinicalFile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/clinical/files/{fileId}/content': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** PROVISIONAL (13 Dec). The uploaded file's bytes for preview or download (permission `clinical.read`). 410 FILE_CONTENT_UNAVAILABLE in the mock after a page reload, because the mock keeps bytes in memory only. */
+    get: operations['getClinicalFileContent'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/clinical/newborns/{newbornId}/footprints': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** PROVISIONAL (13 Dec). Attach an uploaded footprint image (purpose newborn_footprint, same mother) to a newborn already recorded, for the right or left foot (permission `clinical.obstetrics.write`). Returns the delivery. 409 INVALID_TRANSITION when that foot already has an image. */
+    post: operations['attachNewbornFootprint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/clinical/forms/{formId}/document': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** PROVISIONAL (10 Dec). The archived PDF of a fully signed form, rendered by the document service after DocumentRenderRequested, with the signatures and the audit record. 409 INVALID_TRANSITION while the form is not signed (permission `clinical.read`) */
+    get: operations['getSignedFormDocument'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1391,6 +1513,25 @@ export interface paths {
     put?: never;
     /** Request the admission packet again (permit, wristband, door card) from the document service (permission `admission.manage`) */
     post: operations['requestAdmissionPacket'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/admissions/{admissionId}/packet/prints': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record that the admission packet was printed or reprinted from the browser (permission `admission.read`). PROVISIONAL (13 Dec): this is a print-request record only. No rendered document is stored until the document service exists (storedDocumentId stays null). */
+    post: operations['recordPacketPrint'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1689,7 +1830,9 @@ export interface components {
       | 'MERGE_NOT_ALLOWED'
       | 'COUPLE_CONFLICT'
       | 'CLINIC_NOT_ELIGIBLE'
-      | 'NEWBORN_ALREADY_REGISTERED';
+      | 'NEWBORN_ALREADY_REGISTERED'
+      | 'FILE_CONTENT_UNAVAILABLE'
+      | 'SAFETY_CHECK_FAILED';
     FieldError: {
       /** @description JSON pointer-like dotted path, e.g. identifiers.0.value */
       field: string;
@@ -1705,7 +1848,9 @@ export interface components {
         | 'latin_only'
         | 'same_as_patient'
         | 'mismatch'
-        | 'invalid';
+        | 'invalid'
+        | 'type_not_allowed'
+        | 'too_large';
       message?: string;
     };
     CursorPageMeta: {
@@ -1760,7 +1905,10 @@ export interface components {
     IdentifierSystem: 'BLUESOFT_CARD' | 'PAPER_FILE' | 'PASSPORT' | 'OTHER' | 'MERGED_MRN';
     PatientIdentifier: {
       system: components['schemas']['IdentifierSystem'];
+      /** @description PROVISIONAL (CL-05, 9 Dec): a PASSPORT value is exactly 9 letters or digits; the server answers 400 VALIDATION_FAILED with identifiers.N.value / invalid_format otherwise. */
       value: string;
+      /** @description PROVISIONAL (CL-05): photo of the identifying document (passport page, BlueSoft card, paper file cover) as a JPEG, PNG or WebP data URL, downscaled by the client. Where the real system stores document images (and for how long) is an open decision. */
+      documentImage?: string | null;
     };
     PatientFields: {
       fullNameAr: string;
@@ -1788,6 +1936,8 @@ export interface components {
     /** @description PROVISIONAL (change log 6-7 Dec, CL-03, CL-04, CL-09): fullNameEn, nationalId and email are required on create and must not be cleared on update (the fields stay nullable in Patient for migrated legacy records). fullNameAr accepts Arabic letters only and fullNameEn Latin letters only. Violations return 400 VALIDATION_FAILED with field codes required, arabic_only or latin_only. */
     PatientCreate: components['schemas']['PatientFields'] & {
       verificationStatus: components['schemas']['VerificationStatus'];
+      /** @description PROVISIONAL (10 Dec, Malak): people related to the patient (spouse, guarantor, guardian, consent signatory), recorded during registration. Saved with the patient in the same request and returned by GET /v1/patients/{id}/related-persons. Validation errors use the field path relatedPersons.N.<field>; the same rules as POST related-persons apply (CL-12: not the patient's own national ID). */
+      relatedPersons?: components['schemas']['RelatedPersonInput'][];
       /** @description Present when the user confirmed a WARN-level candidate is a different person (audited). */
       duplicateOverride?: {
         /** @constant */
@@ -1847,8 +1997,11 @@ export interface components {
     DuplicateCheckResponse: {
       candidates: components['schemas']['DuplicateCandidate'][];
     };
-    /** @enum {string} */
-    Relation: 'spouse' | 'guarantor' | 'guardian' | 'relative';
+    /**
+     * @description consent_signatory added 10 Dec (Malak): a person who may sign consent forms for the patient. PROVISIONAL.
+     * @enum {string}
+     */
+    Relation: 'spouse' | 'guarantor' | 'guardian' | 'consent_signatory' | 'relative';
     RelatedPersonInput: {
       relation: components['schemas']['Relation'];
       fullName: string;
@@ -1880,6 +2033,8 @@ export interface components {
       contractClientNameEn?: string | null;
       priceTierNameAr?: string | null;
       priceTierNameEn?: string | null;
+      /** @description PROVISIONAL company name for an insurer or company payer. */
+      payerName?: string | null;
       episode?: components['schemas']['EpisodeRef'] | null;
       /** @enum {string} */
       status: 'open' | 'closed';
@@ -1975,6 +2130,16 @@ export interface components {
       queueNo?: number | null;
       visitId?: string | null;
       notes?: string | null;
+      /** @description PROVISIONAL (10 Dec, Malak): photo attached when booking (for example a referral letter or a previous report), as a JPEG, PNG or WebP data URL downscaled by the client. Storage and retention are an open decision, as for identifier photos (CL-05). */
+      attachmentImage?: string | null;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
       /** Format: date-time */
       bookedAt: string;
       bookedByName: string;
@@ -2002,6 +2167,16 @@ export interface components {
       source: components['schemas']['AppointmentSource'];
       overbook?: boolean;
       notes?: string | null;
+      /** @description PROVISIONAL photo attached when booking (see Appointment.attachmentImage). */
+      attachmentImage?: string | null;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
     };
     RowVersionRequest: {
       rowVersion: number;
@@ -2069,6 +2244,14 @@ export interface components {
       doctorId: string;
       /** @constant */
       identityVerified: true;
+      /** @description PROVISIONAL (10 Dec): who pays for the visit. null means the default (self-pay). Copied to the visit at check-in. */
+      contractClientId?: string | null;
+      /** @description PROVISIONAL price tier for the visit. */
+      priceTierId?: string | null;
+      /** @description Company name, required when the contract client is an insurer or a company. */
+      payerName?: string | null;
+      /** @description PROVISIONAL optional link to a pregnancy episode or IVF cycle (GET /v1/patients/{id}/episodes). */
+      episode?: components['schemas']['EpisodeRef'] | null;
     };
     CheckInResult: {
       appointment?: components['schemas']['Appointment'] | null;
@@ -2105,7 +2288,7 @@ export interface components {
       )[];
     };
     /** @enum {string} */
-    VitalMeasure: 'tempC' | 'pulse' | 'bpSys' | 'bpDia' | 'rr' | 'spo2';
+    VitalMeasure: 'tempC' | 'pulse' | 'bpSys' | 'bpDia' | 'rr' | 'spo2' | 'urineMl';
     VitalRange: {
       measure: components['schemas']['VitalMeasure'];
       low: number | null;
@@ -2166,9 +2349,44 @@ export interface components {
       labelAr: string;
       labelEn: string;
     };
+    /** @enum {string} */
+    ClinicalFilePurpose: 'result' | 'newborn_footprint';
+    ClinicalFileRule: {
+      maxBytes: number;
+      mediaTypes: string[];
+    };
+    /** @description Metadata of an uploaded clinical file (13 Dec). The bytes are read from /content. */
+    ClinicalFile: {
+      id: string;
+      /** @description The patient (for a footprint, the mother) */
+      patientId: string;
+      purpose: components['schemas']['ClinicalFilePurpose'];
+      orderId: string | null;
+      /** @description Set when the footprint is attached */
+      newbornId: string | null;
+      fileName: string;
+      mediaType: string;
+      sizeBytes: number;
+      sha256: string;
+      /** Format: date-time */
+      uploadedAt: string;
+      uploadedByNameAr: string;
+      uploadedByNameEn: string;
+      /**
+       * @description `mock_browser_memory`: the mock keeps the bytes in this browser tab only (lost on reload); not permanent storage. `server`: stored by the backend.
+       * @enum {string}
+       */
+      storage: 'mock_browser_memory' | 'server';
+    };
     ClinicalReference: {
+      /** @description Upload rules per purpose (13 Dec, configurable; IT settings, not clinical values) */
+      fileRules: {
+        result: components['schemas']['ClinicalFileRule'];
+        newborn_footprint: components['schemas']['ClinicalFileRule'];
+      };
       /** @description Always true until the hospital's clinical lead approves the values (C-xx). */
       provisional: boolean;
+      /** @description PROVISIONAL ranges for out-of-range highlighting (C-01). A measure without an entry is not flagged. urineMl (13 Dec) is flagged only once the hospital approves a range for it; none is configured, so the screens say "no approved range". */
       vitalRanges: components['schemas']['VitalRange'][];
       tests: components['schemas']['TestCatalogItem'][];
       medications: components['schemas']['MedicationItem'][];
@@ -2277,6 +2495,8 @@ export interface components {
     HistoryCreate: {
       reasonForVisit?: string | null;
       conditions: components['schemas']['HistoryConditions'];
+      /** @description PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when conditions.allergy is true. */
+      allergyDetails?: string | null;
       regularMedication?: string | null;
       previousSurgeries?: string | null;
       previousGeneralAnesthesia?: boolean | null;
@@ -2291,6 +2511,8 @@ export interface components {
     HistoryQuestionnaire: {
       reasonForVisit: string | null;
       conditions: components['schemas']['HistoryConditions'];
+      /** @description PROVISIONAL (10 Dec). What the patient is allergic to and the reaction. Required when conditions.allergy is true. */
+      allergyDetails?: string | null;
       regularMedication: string | null;
       previousSurgeries: string | null;
       previousGeneralAnesthesia: boolean | null;
@@ -2400,6 +2622,8 @@ export interface components {
       unit: string | null;
       reportText: string | null;
       fileName: string | null;
+      /** @description The uploaded result file (13 Dec); null for typed results and older records */
+      file: components['schemas']['ClinicalFile'] | null;
       /** Format: date-time */
       resultedAt: string;
       resultedByNameAr: string;
@@ -2446,7 +2670,10 @@ export interface components {
       value?: number | null;
       valueText?: string | null;
       reportText?: string | null;
+      /** @description DEPRECATED (13 Dec). A typed file name only; use fileId. */
       fileName?: string | null;
+      /** @description An uploaded ClinicalFile (purpose result, same patient and order) */
+      fileId?: string | null;
       /** @description Resulter flags a critical value the catalogue thresholds did not catch */
       markCritical?: boolean;
     };
@@ -2575,6 +2802,27 @@ export interface components {
       outOrAt: string | null;
     };
     SurgicalCase: {
+      /**
+       * Format: date-time
+       * @description PROVISIONAL (13 Dec). Time of the latest recovery (PACU) assessment. The next one is due ClinicalReference.pacuIntervalMinutes after it, or after leaving the OR when none.
+       */
+      lastPacuAssessedAt: string | null;
+      /** @description PROVISIONAL (13 Dec). Modified Aldrete total of the latest PACU assessment. */
+      lastAldreteTotal: number | null;
+      /** @description PROVISIONAL (13 Dec). Documented overrides of safety warnings for this case, oldest first. Append-only audit trail; the original warnings are kept with each entry. */
+      safetyOverrides: components['schemas']['SafetyOverride'][];
+      /** @description PROVISIONAL (10 Dec, Malak's prototype): lot number of the steam sterility indicator used for the case. Read-only in Phase 1; how it is captured is an open decision. */
+      sterilityIndicatorLot?: string | null;
+      /** @description PROVISIONAL (10 Dec, Malak's prototype): OR nurse's handover to recovery. Read-only in Phase 1; the capture screen is an open decision. */
+      pacuHandover?: null | {
+        consciousness: string;
+        hasPacking: boolean;
+        hasDrain: boolean;
+        labsHanded: boolean;
+        imagingHanded: boolean;
+        notes: string | null;
+        orNurseNameAr: string;
+      };
       id: string;
       patientId: string;
       patientNameAr: string;
@@ -2622,7 +2870,7 @@ export interface components {
       /** Format: date-time */
       at: string;
       rowVersion: number;
-      /** @description Documented override when the count is not reconciled at closure */
+      /** @description Documented override when the count is not reconciled at closure, or (13 Dec) when the safety checks before entering the OR are incomplete (409 SAFETY_CHECK_FAILED) */
       overrideReason?: string | null;
     };
     CaseStatusChange: {
@@ -2630,6 +2878,41 @@ export interface components {
       to: 'done' | 'cancelled';
       rowVersion: number;
       reason?: string | null;
+      /** @description PROVISIONAL (13 Dec). Documented reason to finish the case despite safety warnings (e.g. Aldrete below the discharge threshold); at least 3 characters. */
+      overrideReason?: string | null;
+    };
+    /**
+     * @description PROVISIONAL (13 Dec). Safety warnings before entering the OR and before finishing a case. Warnings, not hard blocks; each can be overridden with a documented reason.
+     * @enum {string}
+     */
+    SafetyWarningCode:
+      | 'CONSENT_NOT_SIGNED'
+      | 'PREOP_CHECKLIST_INCOMPLETE'
+      | 'PRE_ANESTHESIA_INCOMPLETE'
+      | 'ALDRETE_NOT_RECORDED'
+      | 'ALDRETE_BELOW_THRESHOLD'
+      | 'COUNT_NOT_RECONCILED';
+    SafetyWarning: {
+      code: components['schemas']['SafetyWarningCode'];
+      /** @description Short English explanation for logs and audit */
+      detail: string;
+    };
+    SafetyCheck: {
+      caseId: string;
+      /** @enum {string} */
+      step: 'in_or' | 'finish';
+      warnings: components['schemas']['SafetyWarning'][];
+    };
+    SafetyOverride: {
+      id: string;
+      /** @enum {string} */
+      step: 'in_or' | 'finish' | 'closure';
+      warnings: components['schemas']['SafetyWarning'][];
+      reason: string;
+      /** Format: date-time */
+      at: string;
+      byNameAr: string;
+      byNameEn: string;
     };
     CaseList: {
       items: components['schemas']['SurgicalCase'][];
@@ -2688,6 +2971,8 @@ export interface components {
       assessedAt: string;
     };
     PacuAssessment: {
+      /** @description PROVISIONAL (Malak's prototype) action taken for pain at this assessment. Read-only in Phase 1. */
+      painIntervention?: string | null;
       activity: number;
       respiration: number;
       circulation: number;
@@ -2749,10 +3034,19 @@ export interface components {
         intubation: boolean;
       };
       anomalies?: string | null;
+      /** @description DEPRECATED (13 Dec). Use footprintRightFileId and footprintLeftFileId. */
       footprintFileName?: string | null;
+      /** @description Uploaded footprint image of the right foot (purpose newborn_footprint) */
+      footprintRightFileId?: string | null;
+      /** @description Uploaded footprint image of the left foot (purpose newborn_footprint) */
+      footprintLeftFileId?: string | null;
       pediatricianStaffId?: string | null;
     };
     Newborn: {
+      /** @description This newborn's own right-foot image (13 Dec); null means not captured */
+      footprintRight: components['schemas']['ClinicalFile'] | null;
+      /** @description This newborn's own left-foot image (13 Dec); null means not captured */
+      footprintLeft: components['schemas']['ClinicalFile'] | null;
       /** Format: date-time */
       bornAt: string;
       /** @enum {string} */
@@ -2767,6 +3061,7 @@ export interface components {
         intubation: boolean;
       };
       anomalies: string | null;
+      /** @description DEPRECATED (13 Dec). Only says that a paper footprint was taken (prototype data); it is not an image. The printed page uses footprintRight and footprintLeft. */
       footprintFileName: string | null;
       id: string;
       deliveryId: string;
@@ -2791,6 +3086,8 @@ export interface components {
       newborns: components['schemas']['NewbornInput'][];
     };
     Delivery: {
+      /** @description PROVISIONAL (Malak's prototype) diagnosis or indication notes for the delivery. Read-only in Phase 1. */
+      indicationNotes?: string | null;
       /** Format: date-time */
       deliveredAt: string;
       /** @enum {string} */
@@ -2882,6 +3179,10 @@ export interface components {
       signedAt: string | null;
       signatures: components['schemas']['FormSignature'][];
       amendsFormId: string | null;
+      /** @description PROVISIONAL (10 Dec). Who did what to this form, oldest first. */
+      audit?: components['schemas']['FormAuditEntry'][];
+      /** @description PROVISIONAL (10 Dec). The archived PDF once the document service has rendered it; null before the form is fully signed or while rendering is pending. */
+      signedDocument?: components['schemas']['SignedFormDocument'] | null;
       rowVersion: number;
     };
     FormCreate: {
@@ -2894,6 +3195,25 @@ export interface components {
         [key: string]: unknown;
       };
       amendsFormId?: string | null;
+    };
+    FormAuditEntry: {
+      /** @enum {string} */
+      action: 'created' | 'draft_saved' | 'signed' | 'document_archived' | 'superseded';
+      /** Format: date-time */
+      at: string;
+      byNameAr: string;
+      byNameEn: string;
+      detail: string | null;
+    };
+    SignedFormDocument: {
+      fileName: string;
+      /** @enum {string} */
+      mediaType: 'application/pdf';
+      sizeBytes: number;
+      sha256: string;
+      payloadHash: string;
+      /** Format: date-time */
+      archivedAt: string;
     };
     FormDraftSave: {
       payload: {
@@ -3045,6 +3365,8 @@ export interface components {
       roomNameAr: string;
       roomNameEn: string;
       roomType: components['schemas']['RoomType'];
+      /** @description room_type.price_tier_code; null until configured by the hospital and Module 5 */
+      roomPriceTierCode: string | null;
       status: components['schemas']['BedStatus'];
       admissionId: string | null;
       patientId: string | null;
@@ -3096,6 +3418,12 @@ export interface components {
     AdmissionStatus: 'admitted' | 'discharge_pending' | 'discharged';
     /** @enum {string} */
     DischargeType: 'routine' | 'against_medical_advice' | 'absconded';
+    PayerReference: {
+      contractClients: components['schemas']['ContractClient'][];
+      priceTiers: components['schemas']['PriceTier'][];
+      defaultContractClientId: string;
+      defaultPriceTierId: string;
+    };
     EpisodeRef: {
       /** @enum {string} */
       type: 'pregnancy' | 'ivf_cycle';
@@ -3136,6 +3464,8 @@ export interface components {
       endedByNameAr: string | null;
       endedByNameEn: string | null;
       reason: string | null;
+      /** @description Who asked for this bed (transfers, 13 Dec); null for the first bed of an admission */
+      requestedByName: string | null;
     };
     PacketDocument: {
       /** @enum {string} */
@@ -3147,12 +3477,97 @@ export interface components {
       status: 'requested' | 'rendered';
       barcode: string;
     };
+    PacketPrintInput: {
+      documents: ('admission_permit' | 'wristband' | 'door_card')[];
+      /** @description Optional reason for a reprint */
+      reason: string | null;
+    };
+    PacketPrintRecord: {
+      id: string;
+      /** Format: date-time */
+      at: string;
+      byNameAr: string;
+      byNameEn: string;
+      documents: ('admission_permit' | 'wristband' | 'door_card')[];
+      /** @description True when the packet was printed before */
+      isReprint: boolean;
+      reason: string | null;
+      /** @description The barcode values printed, so a scanned band can be traced to this print */
+      barcodes: string[];
+      /** @description Always null in Phase 1: the browser printed the page and nothing was rendered or stored. The document service will return the stored PDF's id here. */
+      storedDocumentId: string | null;
+    };
+    /** @description A clearance timestamp. Clinical clearance comes from clinical-service (ClinicalDischargeCompleted). Financial clearance comes ONLY from billing (Module 5) through the AccountCleared event (schema AccountClearedEvent), consumed by patient-access. Until Module 5 exists, the testing-only simulate endpoint produces a simulated AccountCleared event through the same consumer (source `simulation`, simulated true). */
     Clearance: {
       /** Format: date-time */
       at: string;
       byNameAr: string;
       byNameEn: string;
       simulated: boolean;
+      /**
+       * @description Where the clearance came from. `simulation` is the testing-only button.
+       * @enum {string}
+       */
+      source: 'clinical_service' | 'billing_event' | 'simulation';
+      /** @description Id of the integration event that set it (ClinicalDischargeCompleted or AccountCleared). */
+      sourceEventId: string | null;
+    };
+    /** @description PROVISIONAL integration contract (13 Dec): the event billing-service (Module 5) publishes when a patient's account is settled; patient-access consumes it and sets Admission.financialClearance (source `billing_event`). Carries no amounts: prices, deposits and payments stay in Module 5. Not built in Phase 1. */
+    AccountClearedEvent: {
+      eventId: string;
+      admissionId: string;
+      /** @description Billing account id (null in the simulation) */
+      accountId: string | null;
+      /** Format: date-time */
+      clearedAt: string;
+      clearedByNameAr: string;
+      clearedByNameEn: string;
+    };
+    /** @description Bed and room reference carried by admission, transfer and departure events (13 Dec), so that Module 5 can price room nights later. No prices here. */
+    BedRef: {
+      /** @description The BedAssignment opened or closed */
+      assignmentId: string;
+      bedId: string;
+      bedCode: string;
+      roomId: string;
+      roomCode: string;
+      roomType: components['schemas']['RoomType'];
+      wardId: string;
+      /** @description room_type.price_tier_code (FAP data model). Null until the hospital and Module 5 configure room types; the frontend never invents it. */
+      roomPriceTierCode: string | null;
+    };
+    PatientAdmittedPayload: {
+      admissionId: string;
+      admissionNo: string;
+      visitId: string;
+      patientId: string;
+      admissionType: components['schemas']['AdmissionType'];
+      /** Format: date-time */
+      admittedAt: string;
+      contractClientId: string;
+      payerName: string | null;
+      /** @description The visit's price tier (identifier only) */
+      priceTierId: string;
+      bed: components['schemas']['BedRef'];
+    };
+    PatientTransferredPayload: {
+      admissionId: string;
+      patientId: string;
+      /** Format: date-time */
+      transferredAt: string;
+      reason: string;
+      priceTierId: string;
+      from: components['schemas']['BedRef'] | null;
+      to: components['schemas']['BedRef'];
+    };
+    PatientDischargedPayload: {
+      admissionId: string;
+      patientId: string;
+      dischargeType: components['schemas']['DischargeType'];
+      /** Format: date-time */
+      at: string;
+      /** @description The bed assignment closed at departure (null if none was open) */
+      bed: components['schemas']['BedRef'] | null;
     };
     Admission: {
       id: string;
@@ -3180,6 +3595,8 @@ export interface components {
       contractClientId: string;
       contractClientNameAr: string;
       contractClientNameEn: string;
+      /** @description Insurance or contract company name typed at admission (null for self-pay). */
+      payerName?: string | null;
       priceTierId: string;
       priceTierNameAr: string;
       priceTierNameEn: string;
@@ -3194,12 +3611,16 @@ export interface components {
       packet: components['schemas']['PacketDocument'][];
       /** Format: date-time */
       packetRequestedAt: string;
+      /** @description Print and reprint records of the packet, oldest first (13 Dec) */
+      packetPrints: components['schemas']['PacketPrintRecord'][];
       clinicalClearance: components['schemas']['Clearance'] | null;
       financialClearance: components['schemas']['Clearance'] | null;
       /** Format: date-time */
       dischargedAt: string | null;
       dischargeType: components['schemas']['DischargeType'] | null;
       dischargeReason: string | null;
+      /** @description PROVISIONAL (10 Dec). Condition at discharge, set at exit. */
+      dischargeCondition?: components['schemas']['DischargeCondition'] | null;
       guardianOverrideReason: string | null;
       rowVersion: number;
     };
@@ -3212,6 +3633,8 @@ export interface components {
       expectedDischargeDate: string;
       contractClientId: string;
       priceTierId: string;
+      /** @description PROVISIONAL (9 Dec, Malak): name of the insurance or contract company, typed by the admission office. Required when the chosen contract client is not self-pay; the server answers 400 payerName / required otherwise. Ignored for self-pay. */
+      payerName?: string | null;
       episode: components['schemas']['EpisodeRef'] | null;
       bedId: string;
       companions: components['schemas']['CompanionInput'][];
@@ -3220,13 +3643,19 @@ export interface components {
     TransferInput: {
       toBedId: string;
       reason: string;
+      /** @description PROVISIONAL (13 Dec, Malak's request). Name of the person who asked for the move (e.g. the doctor or charge nurse), which may differ from the signed-in user who records it. */
+      requestedByName: string;
       rowVersion: number;
     };
     ExitInput: {
       dischargeType: components['schemas']['DischargeType'];
       reason: string | null;
+      /** @description PROVISIONAL (10 Dec). Patient's condition at discharge. Routine exit: optional, taken from the doctor's signed discharge summary when omitted. Against medical advice: required. Absconded: ignored (stored as null). "deceased" is not accepted here; a death needs its own workflow (open question). */
+      conditionAtDischarge?: components['schemas']['DischargeCondition'] | null;
       rowVersion: number;
     };
+    /** @enum {string} */
+    DischargeCondition: 'improved' | 'stable' | 'referred' | 'against_advice' | 'deceased';
     Couple: {
       id: string;
       wifePatientId: string;
@@ -3802,6 +4231,55 @@ export interface operations {
         };
       };
       401: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listOutpatientPayers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The same lists as the admission reference */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PayerReference'];
+        };
+      };
+      401: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  listPatientEpisodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        patientId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Linkable episodes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['EpisodeRef'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      404: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };
@@ -5161,6 +5639,8 @@ export interface operations {
         date?: string;
         orRoom?: number;
         patientId?: string;
+        /** @description PROVISIONAL (13 Dec). e.g. in_pacu for the recovery reminder on the home page */
+        status?: 'planned' | 'in_or' | 'in_pacu' | 'done' | 'cancelled';
       };
       header?: never;
       path?: never;
@@ -5231,6 +5711,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SurgicalCase'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getCaseSafetyCheck: {
+    parameters: {
+      query: {
+        step: 'in_or' | 'finish';
+      };
+      header?: never;
+      path: {
+        caseId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SafetyCheck'];
         };
       };
       401: components['responses']['Problem'];
@@ -5696,6 +6204,136 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  uploadClinicalFile: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** Format: binary */
+          file: string;
+          purpose: components['schemas']['ClinicalFilePurpose'];
+          patientId: string;
+          /** @description Required when purpose is result */
+          orderId?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Stored */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClinicalFile'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getClinicalFileContent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fileId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      410: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  attachNewbornFootprint: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        newbornId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          side: 'right' | 'left';
+          fileId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Delivery'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  getSignedFormDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        formId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The PDF */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };
@@ -6249,6 +6887,39 @@ export interface operations {
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
       409: components['responses']['Problem'];
+      default: components['responses']['Problem'];
+    };
+  };
+  recordPacketPrint: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        admissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PacketPrintInput'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PacketPrintRecord'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
       default: components['responses']['Problem'];
     };
   };

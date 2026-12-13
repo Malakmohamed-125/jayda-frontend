@@ -33,7 +33,12 @@ describe('Today page', () => {
 
   it('a doctor sees their own day and clinical work, not the front desk', async () => {
     await renderTodayAs('doctor1');
-    expect(await screen.findByTestId('today-doctor')).toBeInTheDocument();
+    const card = await screen.findByTestId('today-doctor');
+    // My clinic day was removed (10 Dec): the doctor's card opens the waiting queue, filtered.
+    expect(within(card).getByRole('link', { name: 'افتح مرضاي في الطابور' })).toHaveAttribute(
+      'href',
+      '/outpatient/queue?doctorId=doc-1',
+    );
     expect(await screen.findByTestId('today-clinical')).toBeInTheDocument();
     expect(screen.queryByTestId('today-front-desk')).not.toBeInTheDocument();
     expect(
@@ -92,32 +97,49 @@ describe('sidebar by module (agreed 9 Dec)', () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const name of [
-      'العلامات الحيوية',
-      'إعطاء الأدوية',
+      'نظرة طبية عامة',
+      'النتائج',
       'العمليات الجراحية',
+      'الخروج الطبي',
       'ملف الدخول (للطباعة)',
     ]) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
     }
+    // Opened from the clinical overview (choose the patient, then the tab) since 9 Dec.
+    for (const name of [
+      'المرافقون والأزواج',
+      'الزيارات والحلقات العلاجية',
+      'قائمتي اليوم (العيادة)',
+      'الملف الطبي للمريض',
+      'التاريخ المرضي',
+      'ملاحظات الطبيب والتمريض',
+      'العلامات الحيوية',
+      'إعطاء الأدوية',
+      'طلبات الفحوصات',
+      'التوليد',
+      'نماذج الإقرار والموافقة',
+    ]) {
+      expect(within(nav).queryByRole('link', { name })).toBeNull();
+    }
   });
 
-  it('a chart item opens the patient list, then the chosen patient on that part', async () => {
+  it('obstetrics and consent forms open from the clinical overview: patient, then tab', async () => {
     const { user, router } = await renderTodayAs('demo');
     const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' });
-    await user.click(within(nav).getByRole('link', { name: 'العلامات الحيوية' }));
-    expect(await screen.findByTestId('pick-patient-notice')).toHaveTextContent(
-      'اختر المريض لفتح: العلامات الحيوية',
-    );
-    expect(within(nav).getByRole('link', { name: 'العلامات الحيوية' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(within(nav).getByRole('link', { name: 'نظرة طبية عامة' })).not.toHaveAttribute(
-      'aria-current',
+    await user.click(within(nav).getByRole('link', { name: 'نظرة طبية عامة' }));
+    await waitFor(() =>
+      expect(within(nav).getByRole('link', { name: 'نظرة طبية عامة' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
     const table = await screen.findByTestId('ward-table');
     await user.click(within(table).getAllByRole('link')[0]!);
-    await waitFor(() => expect(router.state.location.search).toBe('?tab=vitals'));
-    expect(await screen.findByTestId('vitals-form')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/clinical\/encounters\//),
+    );
+    await user.click(await screen.findByRole('tab', { name: 'الإقرارات والنماذج' }));
+    expect(await screen.findByTestId('new-form')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'الخروج' })).toBeInTheDocument();
   });
 });

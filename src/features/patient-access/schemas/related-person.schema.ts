@@ -3,7 +3,21 @@ import { normalizeDigits, parseNationalId } from '@/lib/validation/egyptian-nati
 import { EGYPT_MOBILE } from './patient.schema';
 
 /** Related person (spouse, guarantor, guardian, relative). PROVISIONAL rules (A-01, A-11). */
-export const RELATIONS = ['spouse', 'guarantor', 'guardian', 'relative'] as const;
+export const RELATIONS = [
+  'spouse',
+  'guarantor',
+  'guardian',
+  'consent_signatory',
+  'relative',
+] as const;
+
+/** The relationships offered on Register patient (Malak, 10 Dec). */
+export const REGISTRATION_RELATIONS = [
+  'spouse',
+  'guarantor',
+  'guardian',
+  'consent_signatory',
+] as const;
 
 /**
  * @param patientNationalId the patient's own national ID: a relative or guarantor may not reuse

@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,6 +21,7 @@ import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { useClinicalReference } from '../hooks/use-clinical-queries';
 import { patientName } from '../utils/display';
 import { useFieldErrorText } from '../utils/form-errors';
+import { ClinicalFileField, ClinicalFileLine } from './clinical-files';
 import { ReasonDialog } from './reason-dialog';
 
 type Order = Schemas['ClinicalOrder'];
@@ -32,7 +35,8 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
   const [value, setValue] = useState('');
   const [valueText, setValueText] = useState('');
   const [reportText, setReportText] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [file, setFile] = useState<Schemas['ClinicalFile'] | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [markCritical, setMarkCritical] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const command = useClinicalCommand({
@@ -40,6 +44,14 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
     invalidate: [clinicalKeys.orders(), clinicalKeys.patient(order.patientId)],
     onDone: onClose,
   });
+  const entered = value.trim() === '' ? null : Number(value);
+  const readiness = formReadiness(
+    entered !== null && !Number.isFinite(entered)
+      ? { value: 'invalid_format' }
+      : entered === null && !valueText.trim() && !reportText.trim() && !file
+        ? { value: 'required' }
+        : {},
+  );
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent
@@ -57,7 +69,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
               setError('invalid_format');
               return;
             }
-            if (n === null && !valueText.trim() && !reportText.trim() && !fileName.trim()) {
+            if (n === null && !valueText.trim() && !reportText.trim() && !file) {
               setError('required');
               return;
             }
@@ -67,7 +79,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
               value: n,
               valueText: valueText.trim() || null,
               reportText: reportText.trim() || null,
-              fileName: fileName.trim() || null,
+              fileId: file?.id ?? null,
               markCritical,
             });
           }}
@@ -110,7 +122,15 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
             />
           </FormField>
           <FormField label={t('clinical.orders.fileName')} hint={t('clinical.orders.fileHint')}>
-            <Input value={fileName} maxLength={200} onChange={(e) => setFileName(e.target.value)} />
+            <ClinicalFileField
+              purpose="result"
+              patientId={order.patientId}
+              orderId={order.id}
+              value={file}
+              onChange={setFile}
+              onBusyChange={setUploading}
+              testId="result-file"
+            />
           </FormField>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={markCritical} onCheckedChange={(c) => setMarkCritical(c === true)} />
@@ -125,9 +145,14 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.actions.close')}
             </Button>
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.orders.saveResult')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked || uploading}
+            >
+              {t('clinical.orders.saveResult')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>
@@ -275,7 +300,9 @@ export function OrderList({
                   {r.reportText ? (
                     <p className="whitespace-pre-wrap text-slate-700">{r.reportText}</p>
                   ) : null}
-                  {r.fileName ? (
+                  {r.file ? (
+                    <ClinicalFileLine file={r.file} />
+                  ) : r.fileName ? (
                     <p className="text-xs text-slate-500">
                       {t('clinical.orders.attachment', { name: r.fileName })}
                     </p>

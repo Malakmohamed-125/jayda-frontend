@@ -6,7 +6,8 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { InlineAlert } from '@/components/feedback/inline-alert';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { PageHeader } from '@/components/feedback/page-header';
-import { Button } from '@/components/ui/button';
+import { PhotoCapture } from '@/components/forms/photo-capture';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -18,6 +19,12 @@ import { PatientPicker, usePatient } from '@/features/patient-access/public';
 import { BookingConfirmation } from '../components/booking-confirmation';
 import { ClinicEligibilityNotice } from '../components/clinic-eligibility-notice';
 import { SlotPicker, type SlotChoice } from '../components/slot-picker';
+import { VisitBillingFields } from '../components/visit-billing-fields';
+import {
+  emptyVisitBilling,
+  useVisitBilling,
+  type VisitBillingValue,
+} from '../hooks/use-visit-billing';
 import { useBookAppointment } from '../hooks/use-outpatient-mutations';
 import { useOutpatientReference } from '../hooks/use-outpatient-queries';
 import type { Appointment } from '../types/outpatient.types';
@@ -36,7 +43,6 @@ export function BookAppointmentPage() {
   const today = hospitalDate();
   const ids = {
     specialty: useId(),
-    clinic: useId(),
     doctor: useId(),
     type: useId(),
     source: useId(),
@@ -44,38 +50,60 @@ export function BookAppointmentPage() {
   };
 
   const [specialtyId, setSpecialtyId] = useState('');
-  const [clinicId, setClinicId] = useState('');
   const [doctorId, setDoctorId] = useState('');
+  const [attachment, setAttachment] = useState<string | null>(null);
   const [typeId, setTypeId] = useState('');
   const [from, setFrom] = useState(today);
   const [choice, setChoice] = useState<SlotChoice | null>(null);
   const [source, setSource] = useState<(typeof SOURCES)[number]>('reception');
   const [notes, setNotes] = useState('');
+  const [billingValue, setBilling] = useState<VisitBillingValue>(emptyVisitBilling);
   const [booked, setBooked] = useState<Appointment | null>(null);
   const [slotTaken, setSlotTaken] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
   const patient = usePatient(patientId ?? '');
   const patientOk = patientId !== null && patient.data?.status === 'active';
+  // 10 Dec (Malak): specialty, doctor, type and time stay locked until a patient is chosen.
+  const locked = !patientOk;
   const book = useBookAppointment(setBooked);
 
-  const clinics = ref.clinics.filter((c) => !specialtyId || c.specialtyId === specialtyId);
-  const clinic = ref.clinics.find((c) => c.id === clinicId);
-  // CL-07, CL-17: a clinic that does not accept this patient shows no doctors and no slots.
-  const eligibility: EligibilityResult =
+  // There is no clinic list (10 Dec): each doctor works in one clinic, so choosing the doctor
+  // chooses the clinic. The specialty only narrows the doctor list.
+  const clinicOf = (d: (typeof ref.doctors)[number]) =>
+    ref.clinics.find((c) => d.clinicIds.includes(c.id));
+  const accepts = (clinic: (typeof ref.clinics)[number] | undefined): EligibilityResult =>
     clinic && patient.data
       ? checkClinicEligibility(clinic.eligibility, patient.data, today)
       : { ok: true };
+  const specialtyClinics = ref.clinics.filter((c) => c.specialtyId === specialtyId);
+  // CL-07, CL-17: a specialty whose clinic does not accept this patient shows only the reason.
+  const eligibility: EligibilityResult =
+    specialtyId !== '' && specialtyClinics.length > 0
+      ? (specialtyClinics.map(accepts).find((r) => r.ok) ?? accepts(specialtyClinics[0]))
+      : { ok: true };
   const doctors = eligibility.ok
-    ? ref.doctors.filter((d) => clinicId !== '' && d.clinicIds.includes(clinicId))
+    ? ref.doctors.filter((d) => {
+        const clinic = clinicOf(d);
+        return (
+          clinic !== undefined &&
+          (specialtyId === '' || clinic.specialtyId === specialtyId) &&
+          accepts(clinic).ok
+        );
+      })
     : [];
-  const ready =
-    patientOk &&
-    eligibility.ok &&
-    clinicId !== '' &&
-    doctorId !== '' &&
-    typeId !== '' &&
-    choice !== null;
+  const doctor = doctors.find((d) => d.id === doctorId);
+  const clinicId = doctor ? (clinicOf(doctor)?.id ?? '') : '';
+  const billing = useVisitBilling(billingValue);
+  const checks = [
+    patientOk,
+    doctorId !== '' && clinicId !== '',
+    typeId !== '',
+    choice !== null,
+    !billing.payerNameMissing,
+  ];
+  const ready = eligibility.ok && checks.every(Boolean);
+  const missingCount = checks.filter((ok) => !ok).length;
 
   const setPatient = (id: string | null) => {
     setParams(
@@ -83,6 +111,10 @@ export function BookAppointmentPage() {
         const next = new URLSearchParams(prev);
         if (id) next.set('patientId', id);
         else next.delete('patientId');
+        if (!id) {
+          setChoice(null);
+          setSlotTaken(false);
+        }
         return next;
       },
       { replace: true },
@@ -91,7 +123,7 @@ export function BookAppointmentPage() {
 
   const submit = async () => {
     setShowErrors(true);
-    if (!ready || !patientId) return;
+    if (!ready || !patientId || !choice) return;
     setSlotTaken(false);
     const result = await book.submit({
       patientId,
@@ -100,6 +132,8 @@ export function BookAppointmentPage() {
       source,
       overbook: choice.overbook,
       notes: notes.trim() || null,
+      attachmentImage: attachment,
+      ...billing.body,
     });
     if (result.status === 'rejected' && result.error.code === 'SLOT_UNAVAILABLE') {
       setSlotTaken(true);
@@ -117,6 +151,7 @@ export function BookAppointmentPage() {
             setBooked(null);
             setChoice(null);
             setNotes('');
+            setAttachment(null);
             setShowErrors(false);
             book.reset();
             setPatient(null);
@@ -164,16 +199,21 @@ export function BookAppointmentPage() {
         <CardHeader>
           <CardTitle>2. {t('outpatient.book.steps.clinic')}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-4">
+        <CardContent className="grid gap-3 md:grid-cols-3">
+          {locked ? (
+            <p className="text-sm text-slate-500 md:col-span-3" data-testid="patient-first">
+              {t('outpatient.book.patientFirst')}
+            </p>
+          ) : null}
           <div>
             <Label htmlFor={ids.specialty}>{t('outpatient.common.specialty')}</Label>
             <NativeSelect
               id={ids.specialty}
               className="mt-1"
+              disabled={locked}
               value={specialtyId}
               onChange={(e) => {
                 setSpecialtyId(e.target.value);
-                setClinicId('');
                 setDoctorId('');
                 setChoice(null);
               }}
@@ -187,35 +227,13 @@ export function BookAppointmentPage() {
             </NativeSelect>
           </div>
           <div>
-            <Label htmlFor={ids.clinic}>{t('outpatient.common.clinic')} *</Label>
-            <NativeSelect
-              id={ids.clinic}
-              className="mt-1"
-              required
-              aria-invalid={missing(clinicId !== '') || undefined}
-              value={clinicId}
-              onChange={(e) => {
-                setClinicId(e.target.value);
-                setDoctorId('');
-                setChoice(null);
-              }}
-            >
-              <option value="">{t('outpatient.common.select')}</option>
-              {clinics.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {localName(c, lang)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div>
             <Label htmlFor={ids.doctor}>{t('outpatient.common.doctor')} *</Label>
             <NativeSelect
               id={ids.doctor}
               className="mt-1"
               required
-              disabled={clinicId === '' || !eligibility.ok}
-              aria-invalid={missing(doctorId !== '') || undefined}
+              disabled={locked || !eligibility.ok}
+              aria-invalid={(!locked && missing(doctorId !== '')) || undefined}
               value={doctorId}
               onChange={(e) => {
                 setDoctorId(e.target.value);
@@ -223,11 +241,15 @@ export function BookAppointmentPage() {
               }}
             >
               <option value="">{t('outpatient.common.select')}</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {doctorName(d, lang)}
-                </option>
-              ))}
+              {doctors.map((d) => {
+                const clinic = clinicOf(d);
+                return (
+                  <option key={d.id} value={d.id}>
+                    {doctorName(d, lang)}
+                    {clinic ? ` · ${localName(clinic, lang)}` : ''}
+                  </option>
+                );
+              })}
             </NativeSelect>
           </div>
           <div>
@@ -236,7 +258,8 @@ export function BookAppointmentPage() {
               id={ids.type}
               className="mt-1"
               required
-              aria-invalid={missing(typeId !== '') || undefined}
+              disabled={locked}
+              aria-invalid={(!locked && missing(typeId !== '')) || undefined}
               value={typeId}
               onChange={(e) => {
                 setTypeId(e.target.value);
@@ -259,8 +282,8 @@ export function BookAppointmentPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {slotTaken ? <InlineAlert tone="warning" title={t('outpatient.book.slotTaken')} /> : null}
-          <ClinicEligibilityNotice result={eligibility} />
-          {clinicId && doctorId && eligibility.ok ? (
+          {locked ? null : <ClinicEligibilityNotice result={eligibility} />}
+          {!locked && clinicId && doctorId && eligibility.ok ? (
             <SlotPicker
               clinicId={clinicId}
               doctorId={doctorId}
@@ -277,12 +300,14 @@ export function BookAppointmentPage() {
               canOverbook={canOverbook}
             />
           ) : (
-            <p className="text-sm text-slate-500">{t('outpatient.book.chooseSlot')}</p>
+            <p className="text-sm text-slate-500">
+              {locked ? t('outpatient.book.patientFirst') : t('outpatient.book.chooseSlot')}
+            </p>
           )}
           {canOverbook ? (
             <p className="text-xs text-slate-500">{t('outpatient.book.overbookHint')}</p>
           ) : null}
-          {missing(choice !== null) && clinicId && doctorId ? (
+          {!locked && missing(choice !== null) && clinicId ? (
             <p className="text-danger text-sm">{t('outpatient.book.chooseSlot')}</p>
           ) : null}
         </CardContent>
@@ -325,6 +350,26 @@ export function BookAppointmentPage() {
               />
             </div>
           </div>
+          <div>
+            <p className="text-sm font-medium text-slate-700">{t('outpatient.billing.title')}</p>
+            <p className="mb-2 text-xs text-slate-600">{t('outpatient.billing.hint')}</p>
+            <VisitBillingFields
+              patientId={patientId}
+              value={billingValue}
+              onChange={setBilling}
+              showErrors={showErrors}
+            />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-700">{t('outpatient.book.attachment')}</p>
+            <p className="mb-2 text-xs text-slate-600">{t('outpatient.book.attachmentHint')}</p>
+            <PhotoCapture
+              value={attachment}
+              onChange={setAttachment}
+              alt={t('outpatient.book.attachmentAlt')}
+              testId="booking-photo"
+            />
+          </div>
           {choice ? (
             <p className="text-sm" data-testid="booking-summary">
               <span className="font-semibold">{t('outpatient.book.summary')}:</span>{' '}
@@ -338,15 +383,18 @@ export function BookAppointmentPage() {
             hideKinds={slotTaken ? ['conflict'] : []}
           />
           <div className="flex justify-end">
-            <Button
+            <SubmitButton
               size="lg"
+              ready={ready}
+              missing={missingCount}
+              pending={book.isPending}
+              pendingLabel={t('outpatient.book.submitting')}
+              icon={<CalendarCheck aria-hidden="true" />}
               onClick={() => void submit()}
               disabled={book.isPending || book.isBlocked}
-              aria-busy={book.isPending}
             >
-              <CalendarCheck aria-hidden="true" />
-              {book.isPending ? t('outpatient.book.submitting') : t('outpatient.book.submit')}
-            </Button>
+              {t('outpatient.book.submit')}
+            </SubmitButton>
           </div>
         </CardContent>
       </Card>

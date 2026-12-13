@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -146,13 +147,16 @@ function AddCoupleDialog({ patient, onClose }: { patient: Patient; onClose: () =
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={partnerId !== null}
+              missing={partnerId !== null ? 0 : 1}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={command.isPending || command.isBlocked}
               data-testid="confirm-couple"
             >
-              {command.isPending ? t('common.states.saving') : t('patients.couples.save')}
-            </Button>
+              {t('patients.couples.save')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>
@@ -195,13 +199,15 @@ function EndCoupleDialog({ couple, onClose }: { couple: Schemas['Couple']; onClo
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={reason.trim().length >= 3}
+              missing={reason.trim().length >= 3 ? 0 : 1}
               variant="danger"
+              pending={command.isPending}
               disabled={command.isPending || command.isBlocked}
             >
               {t('patients.couples.end')}
-            </Button>
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

@@ -151,3 +151,9 @@ export const registerNewborn = (body: Schemas['NewbornRegistrationInput'], key: 
   unwrap(
     apiClient.POST('/v1/patients/newborn-registrations', { params: { header: idem(key) }, body }),
   );
+
+/** Active pregnancy episodes and IVF cycles a visit may be linked to (PROVISIONAL, 10 Dec). */
+export const listPatientEpisodes = (patientId: string, signal?: AbortSignal) =>
+  unwrap(
+    apiClient.GET('/v1/patients/{patientId}/episodes', { params: { path: { patientId } }, signal }),
+  );

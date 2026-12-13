@@ -22,6 +22,8 @@ import { FORM_TONE, labelOf } from '../utils/display';
 import { readUiSchema, requiredFields, scoreTotal, validatePayload } from '../utils/form-template';
 import { TemplateField } from './form-fields';
 import { ProvisionalNote } from './provisional-note';
+import { FormPrint } from './form-print';
+import { FormAuditTrail, SignedDocumentPanel } from './form-record';
 import { SignPanel } from './sign-panel';
 
 /**
@@ -43,6 +45,7 @@ export function FormEditor({
   const required = useMemo(() => requiredFields(template), [template]);
   const [payload, setPayload] = useState<Record<string, unknown>>(form.payload);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [printing, setPrinting] = useState(false);
   const editable = canWrite && form.status === 'draft';
   const dirty = canonicalJson(payload) !== canonicalJson(form.payload);
   const save = useClinicalCommand({
@@ -68,7 +71,8 @@ export function FormEditor({
           size="sm"
           variant="ghost"
           className="ms-auto print:hidden"
-          onClick={() => window.print()}
+          onClick={() => setPrinting(true)}
+          data-testid="open-form-print"
         >
           <Printer aria-hidden="true" />
           {t('clinical.forms.print')}
@@ -205,6 +209,11 @@ export function FormEditor({
           )
         ) : null}
       </section>
+      <SignedDocumentPanel form={form} />
+      {printing ? (
+        <FormPrint form={form} template={template} onClose={() => setPrinting(false)} />
+      ) : null}
+      <FormAuditTrail form={form} />
     </div>
   );
 }

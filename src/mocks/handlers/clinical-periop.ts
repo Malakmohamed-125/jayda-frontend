@@ -4,7 +4,7 @@ import { robsonGroup } from '@/lib/clinical/robson';
 import { aldreteTotal, eddFromLmp } from '@/lib/clinical/scores';
 import { hospitalDate } from '@/lib/dates/format';
 import { db } from '../db';
-import { clinicalStaff } from '../fixtures/clinical-reference';
+import { clinicalReference, clinicalStaff } from '../fixtures/clinical-reference';
 import { actor, authorizeAny, bump, isTrue, Checker, now, patientExists } from './clinical-helpers';
 import { authorize, json, problem, route, withIdempotency } from './http-helpers';
 
@@ -60,7 +60,86 @@ function lockedCase(record: S['SurgicalCase']): Response | null {
     : null;
 }
 
+type Warning = S['SafetyWarning'];
+
+/** The latest form of a template for this case (or its encounter), ignoring superseded ones. */
+function caseFormSigned(record: S['SurgicalCase'], templateCode: string): boolean {
+  return db.clinical.forms.some(
+    (f) =>
+      f.templateCode === templateCode &&
+      f.patientId === record.patientId &&
+      f.status === 'signed' &&
+      (f.caseId === record.id ||
+        (f.caseId === null && record.encounterId !== null && f.encounterId === record.encounterId)),
+  );
+}
+
+/**
+ * Safety checks (13 Dec, requirement 9). Warnings, not hard blocks: each can be overridden with
+ * a documented reason. Thresholds come from the clinical reference data.
+ */
+function safetyWarnings(record: S['SurgicalCase'], step: 'in_or' | 'finish'): Warning[] {
+  const warnings: Warning[] = [];
+  if (step === 'in_or') {
+    if (!caseFormSigned(record, 'consent_surgical'))
+      warnings.push({ code: 'CONSENT_NOT_SIGNED', detail: 'Surgical consent is not signed' });
+    if (!caseFormSigned(record, 'preop_checklist'))
+      warnings.push({
+        code: 'PREOP_CHECKLIST_INCOMPLETE',
+        detail: 'Pre-operative checklist is not completed and signed',
+      });
+    if (!caseFormSigned(record, 'pre_anesthesia'))
+      warnings.push({
+        code: 'PRE_ANESTHESIA_INCOMPLETE',
+        detail: 'Pre-anesthesia assessment is not completed and signed',
+      });
+  } else {
+    const min = clinicalReference.aldreteDischargeMin;
+    if (record.lastAldreteTotal === null)
+      warnings.push({ code: 'ALDRETE_NOT_RECORDED', detail: 'No Aldrete score recorded in PACU' });
+    else if (record.lastAldreteTotal < min)
+      warnings.push({
+        code: 'ALDRETE_BELOW_THRESHOLD',
+        detail: `Latest Aldrete ${record.lastAldreteTotal} is below the discharge minimum ${min}`,
+      });
+  }
+  return warnings;
+}
+
+function overrideEntry(
+  auth: Parameters<typeof actor>[0],
+  step: S['SafetyOverride']['step'],
+  warnings: Warning[],
+  reason: string,
+): S['SafetyOverride'] {
+  const who = actor(auth);
+  return {
+    id: id('ovr'),
+    step,
+    warnings,
+    reason,
+    at: now(),
+    byNameAr: who.nameAr,
+    byNameEn: who.nameEn,
+  };
+}
+
 export const clinicalPeriopHandlers = [
+  route<{ caseId: string }>(
+    'get',
+    '/v1/clinical/surgical-cases/:caseId/safety-check',
+    ({ request, params }) => {
+      const auth = authorize(P.clinicalRead);
+      if (auth instanceof Response) return auth;
+      const record = caseById(params.caseId);
+      if (!record) return problem(404, 'NOT_FOUND');
+      const step = new URL(request.url).searchParams.get('step');
+      if (step !== 'in_or' && step !== 'finish')
+        return problem(400, 'VALIDATION_FAILED', { errors: [{ field: 'step', code: 'invalid' }] });
+      return json({ caseId: record.id, step, warnings: safetyWarnings(record, step) });
+    },
+  ),
+
   route('get', '/v1/clinical/surgical-cases', ({ request }) => {
     const auth = authorize(P.clinicalRead);
     if (auth instanceof Response) return auth;
@@ -68,12 +147,14 @@ export const clinicalPeriopHandlers = [
     const date = url.searchParams.get('date');
     const room = url.searchParams.get('orRoom');
     const patientId = url.searchParams.get('patientId');
+    const status = url.searchParams.get('status');
     const items = db.clinical.cases
       .filter(
         (c) =>
           (!date || hospitalDate(new Date(c.plannedStart)) === date) &&
           (!room || c.orRoom === Number(room)) &&
-          (!patientId || c.patientId === patientId),
+          (!patientId || c.patientId === patientId) &&
+          (!status || c.status === status),
       )
       .sort((a, b) => a.orRoom - b.orRoom || a.plannedStart.localeCompare(b.plannedStart));
     return json({ items });
@@ -140,6 +221,9 @@ export const clinicalPeriopHandlers = [
           };
         }),
         closureOverrideReason: null,
+        lastPacuAssessedAt: null,
+        lastAldreteTotal: null,
+        safetyOverrides: [],
         cancelReason: null,
         rowVersion: 1,
       };
@@ -193,12 +277,38 @@ export const clinicalPeriopHandlers = [
         const changes: Partial<S['SurgicalCase']> = {
           times: { ...record.times, [TIME_KEY[body.milestone]]: body.at },
         };
+        const override = body.overrideReason?.trim() ?? '';
+        if (body.milestone === 'inOr') {
+          // Safety checks before entering the OR (13 Dec): warn, allow a documented override.
+          const warnings = safetyWarnings(record, 'in_or');
+          if (warnings.length && override.length < 3)
+            return problem(409, 'SAFETY_CHECK_FAILED', { warnings });
+          if (warnings.length)
+            changes.safetyOverrides = [
+              ...record.safetyOverrides,
+              overrideEntry(auth, 'in_or', warnings, override),
+            ];
+        }
         if (body.milestone === 'closure') {
           const sheet = countSheet(record.id);
-          const override = body.overrideReason?.trim() ?? '';
           if (!(sheet.reconciled && sheet.signOff) && override.length < 3)
             return problem(409, 'COUNT_NOT_RECONCILED');
           changes.closureOverrideReason = sheet.reconciled && sheet.signOff ? null : override;
+          if (changes.closureOverrideReason)
+            changes.safetyOverrides = [
+              ...record.safetyOverrides,
+              overrideEntry(
+                auth,
+                'closure',
+                [
+                  {
+                    code: 'COUNT_NOT_RECONCILED',
+                    detail: 'Count not reconciled or not signed off at closure',
+                  },
+                ],
+                override,
+              ),
+            ];
         }
         if (body.milestone === 'inOr') changes.status = 'in_or';
         if (body.milestone === 'outOr') changes.status = 'in_pacu';
@@ -220,6 +330,7 @@ export const clinicalPeriopHandlers = [
         const invalid = new Checker(body)
           .oneOf('to', ['done', 'cancelled'])
           .text('reason', { min: 3, max: 500, required: body.to === 'cancelled' })
+          .text('overrideReason', { max: 500 })
           .response();
         if (invalid) return invalid;
         if (body.rowVersion !== record.rowVersion) return problem(409, 'VERSION_CONFLICT');
@@ -227,10 +338,24 @@ export const clinicalPeriopHandlers = [
           return problem(409, 'INVALID_TRANSITION');
         if (body.to === 'cancelled' && record.status !== 'planned')
           return problem(409, 'INVALID_TRANSITION');
+        let safetyOverrides = record.safetyOverrides;
+        if (body.to === 'done') {
+          // Aldrete below the configured discharge minimum (13 Dec): warn, allow an override.
+          const warnings = safetyWarnings(record, 'finish');
+          const override = body.overrideReason?.trim() ?? '';
+          if (warnings.length && override.length < 3)
+            return problem(409, 'SAFETY_CHECK_FAILED', { warnings });
+          if (warnings.length)
+            safetyOverrides = [
+              ...safetyOverrides,
+              overrideEntry(auth, 'finish', warnings, override),
+            ];
+        }
         return json(
           bump(record, {
             status: body.to,
             cancelReason: body.to === 'cancelled' ? (body.reason?.trim() ?? null) : null,
+            safetyOverrides,
           }),
         );
       });
@@ -405,6 +530,13 @@ export const clinicalPeriopHandlers = [
           assessedByNameEn: who.nameEn,
         };
         db.clinical.pacu.push(assessment);
+        // The case carries the latest assessment, so the OR board and home page can show the
+        // 15-minute reminder without loading every PACU record (13 Dec, requirement 8).
+        if (!record.lastPacuAssessedAt || assessment.assessedAt >= record.lastPacuAssessedAt)
+          bump(record, {
+            lastPacuAssessedAt: assessment.assessedAt,
+            lastAldreteTotal: assessment.total,
+          });
         return json(assessment, 201);
       });
     },
@@ -496,6 +628,7 @@ export const clinicalPeriopHandlers = [
           !['cs_elective', 'cs_emergency'].includes(body.mode)
         )
           check.errors.push({ field: 'mode', code: 'mismatch' });
+        const usedFileIds = new Set<string>();
         newborns.forEach((n, i) => {
           const nb = new Checker(n)
             .oneOf('sex', ['male', 'female', 'undetermined'])
@@ -506,6 +639,15 @@ export const clinicalPeriopHandlers = [
             .dateTime('bornAt', { required: true, notFuture: true })
             .text('anomalies', { max: 500 });
           nb.errors.forEach((e) => check.errors.push({ ...e, field: `newborns.${i}.${e.field}` }));
+          // Footprint images (13 Dec): the mother's uploads, not yet attached to another baby,
+          // and each image used for one foot of one baby only.
+          (['footprintRightFileId', 'footprintLeftFileId'] as const).forEach((k) => {
+            const fileId = n[k];
+            if (!fileId) return;
+            if (!footprintFile(fileId, episode.patientId) || usedFileIds.has(fileId))
+              check.errors.push({ field: `newborns.${i}.${k}`, code: 'invalid' });
+            usedFileIds.add(fileId);
+          });
         });
         const invalid = check.response();
         if (invalid) return invalid;
@@ -556,15 +698,72 @@ export const clinicalPeriopHandlers = [
               },
               anomalies: n.anomalies?.trim() || null,
               footprintFileName: n.footprintFileName?.trim() || null,
+              footprintRight: null,
+              footprintLeft: null,
               pediatricianNameAr: pediatrician?.nameAr ?? null,
               pediatricianNameEn: pediatrician?.nameEn ?? null,
             };
           }),
         };
+        newborns.forEach((n, i) => {
+          const baby = delivery.newborns[i];
+          if (!baby) return;
+          baby.footprintRight = attachFootprint(n.footprintRightFileId, baby.id);
+          baby.footprintLeft = attachFootprint(n.footprintLeftFileId, baby.id);
+        });
         db.clinical.deliveries.push(delivery);
         bump(episode, { status: 'delivered', outcome: 'delivered' });
         return json(delivery, 201);
       });
     },
   ),
+
+  route<{ newbornId: string }>(
+    'post',
+    '/v1/clinical/newborns/:newbornId/footprints',
+    async ({ request, params }) => {
+      const auth = authorize(P.obstetricsWrite);
+      if (auth instanceof Response) return auth;
+      return withIdempotency(request, 'delivery', async () => {
+        const body = (await request.json()) as { side?: unknown; fileId?: unknown };
+        const delivery = db.clinical.deliveries.find((d) =>
+          d.newborns.some((n) => n.id === params.newbornId),
+        );
+        const baby = delivery?.newborns.find((n) => n.id === params.newbornId);
+        if (!delivery || !baby) return problem(404, 'NOT_FOUND');
+        const side = body.side === 'right' || body.side === 'left' ? body.side : null;
+        const fileId = typeof body.fileId === 'string' ? body.fileId : '';
+        if (!side || !footprintFile(fileId, delivery.patientId))
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: side ? 'fileId' : 'side', code: 'invalid' }],
+          });
+        const key = side === 'right' ? 'footprintRight' : 'footprintLeft';
+        if (baby[key]) return problem(409, 'INVALID_TRANSITION');
+        baby[key] = attachFootprint(fileId, baby.id);
+        return json(delivery);
+      });
+    },
+  ),
 ];
+
+/** An uploaded footprint image of this mother that no baby uses yet. */
+function footprintFile(fileId: string, motherId: string): S['ClinicalFile'] | undefined {
+  return db.clinical.files.find(
+    (f) =>
+      f.id === fileId &&
+      f.purpose === 'newborn_footprint' &&
+      f.patientId === motherId &&
+      f.newbornId === null,
+  );
+}
+
+/** Ties the file to the newborn, so it can never be reused for another baby. */
+function attachFootprint(
+  fileId: string | null | undefined,
+  newbornId: string,
+): S['ClinicalFile'] | null {
+  const file = fileId ? db.clinical.files.find((f) => f.id === fileId) : undefined;
+  if (!file) return null;
+  file.newbornId = newbornId;
+  return { ...file };
+}

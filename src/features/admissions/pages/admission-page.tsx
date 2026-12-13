@@ -17,6 +17,7 @@ import { Can } from '@/lib/auth/can';
 import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatDate, formatDateTime } from '@/lib/dates/format';
+import { useEpisodeText } from '@/features/patient-access/public';
 import { endCompanion, requestPacket, simulateFinancialClearance } from '../api/admissions.api';
 import { CompanionDialog, ExitDialog, TransferDialog } from '../components/admission-dialogs';
 import { PacketPrint } from '../components/packet-print';
@@ -29,9 +30,13 @@ type Dialog = 'transfer' | 'companion' | 'exit' | 'print' | null;
 export function AdmissionPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const episodeText = useEpisodeText();
   const { admissionId = '' } = useParams();
   const query = useAdmission(admissionId);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const { hash } = useLocation();
+  // Opened from Discharge administration › Process discharge (#exit): start with the exit dialog.
+  const [dialog, setDialog] = useState<Dialog>(() => (hash === '#exit' ? 'exit' : null));
+  const canManage = usePermission(PERMISSIONS.admissionManage);
   const canSeeClinical = usePermission(PERMISSIONS.clinicalRead);
   const packet = useAdmissionCommand({
     run: (rowVersion: number, key) => requestPacket(admissionId, rowVersion, key),
@@ -43,7 +48,6 @@ export function AdmissionPage() {
     run: (v: { id: string; rowVersion: number }, key) =>
       endCompanion(admissionId, v.id, v.rowVersion, key),
   });
-  const { hash } = useLocation();
   const loaded = query.isSuccess;
   // Opened from Documents › Admission packet: bring the packet card into view.
   useEffect(() => {
@@ -64,7 +68,11 @@ export function AdmissionPage() {
             by: who(c.byNameAr, c.byNameEn),
           })}
         </Badge>
-        {c.simulated ? <Badge tone="warning">{t('admissions.detail.simulated')}</Badge> : null}
+        {c.simulated ? (
+          <Badge tone="warning" data-testid="clearance-simulated">
+            {t('admissions.detail.simulatedClearance')}
+          </Badge>
+        ) : null}
       </span>
     ) : (
       <Badge tone="neutral">{t('admissions.detail.pending')}</Badge>
@@ -157,15 +165,30 @@ export function AdmissionPage() {
               <Row label={t('admissions.columns.expected')}>
                 {formatDate(a.expectedDischargeDate, lang)}
               </Row>
+              <Row label={t('admissions.detail.actualDischarge')}>
+                <span data-testid="actual-discharge">
+                  {a.dischargedAt
+                    ? formatDateTime(a.dischargedAt, lang)
+                    : t('admissions.detail.notDischarged')}
+                </span>
+              </Row>
+              {a.dischargeCondition ? (
+                <Row label={t('admissions.detail.condition')}>
+                  <span data-testid="discharge-condition">
+                    {t(`admissions.dischargeConditions.${a.dischargeCondition}`)}
+                  </span>
+                </Row>
+              ) : null}
               <Row label={t('admissions.form.contractClient')}>
                 {bi(a.contractClientNameAr, a.contractClientNameEn, lang)}
+                {a.payerName ? ` · ${a.payerName}` : ''}
               </Row>
               <Row label={t('admissions.form.priceTier')}>
                 {bi(a.priceTierNameAr, a.priceTierNameEn, lang)}
               </Row>
               {a.episode ? (
-                <Row label={t('admissions.form.episode')}>
-                  <Ltr>{a.episode.id}</Ltr>
+                <Row label={t('patients.episodes.column')}>
+                  <span data-testid="admission-episode">{episodeText(a.episode)}</span>
                 </Row>
               ) : null}
               {a.guardianOverrideReason ? (
@@ -261,7 +284,14 @@ export function AdmissionPage() {
                       </span>
                     ) : null}
                   </Td>
-                  <Td>{b.reason ?? '—'}</Td>
+                  <Td>
+                    {b.reason ?? '—'}
+                    {b.requestedByName ? (
+                      <span className="block text-xs text-slate-500" data-testid="requested-by">
+                        {t('admissions.detail.requestedByShort', { name: b.requestedByName })}
+                      </span>
+                    ) : null}
+                  </Td>
                 </Tr>
               ))}
             </TBody>
@@ -341,6 +371,28 @@ export function AdmissionPage() {
                 </li>
               ))}
             </ul>
+            <div data-testid="packet-prints">
+              <h3 className="text-sm font-semibold">{t('admissions.detail.printHistory')}</h3>
+              {a.packetPrints.length === 0 ? (
+                <p className="text-xs text-slate-500">{t('admissions.detail.notPrinted')}</p>
+              ) : (
+                <ul className="text-xs text-slate-700">
+                  {a.packetPrints.map((p) => (
+                    <li key={p.id} className="py-0.5" data-testid="packet-print-record">
+                      {t(
+                        p.isReprint ? 'admissions.detail.reprinted' : 'admissions.detail.printed',
+                        {
+                          at: formatDateTime(p.at, lang),
+                          by: who(p.byNameAr, p.byNameEn),
+                        },
+                      )}
+                      {p.reason ? ` · ${p.reason}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-xs text-slate-500">{t('admissions.detail.printNotStored')}</p>
+            </div>
             <MutationOutcomeAlert outcome={packet.outcome} onVerify={() => void packet.verify()} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => setDialog('print')} data-testid="print-packet">
@@ -370,7 +422,9 @@ export function AdmissionPage() {
       {dialog === 'companion' ? (
         <CompanionDialog admission={a} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog === 'exit' ? <ExitDialog admission={a} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'exit' && active && canManage ? (
+        <ExitDialog admission={a} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog === 'print' ? <PacketPrint admission={a} onClose={() => setDialog(null)} /> : null}
     </div>
   );

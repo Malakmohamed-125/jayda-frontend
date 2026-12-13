@@ -41,7 +41,8 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(TEST_NOW);
   mockClock.set(TEST_NOW);
-  resetMockDb();
+  // Tests are written against the synthetic dataset, not the prototype's demo data.
+  resetMockDb('test');
   scenarios.reset(0);
   authActions.reset();
   await resetOfflineDbForTests();

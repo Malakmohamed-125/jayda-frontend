@@ -16,6 +16,8 @@ import {
   now,
   writableEncounter,
 } from './clinical-helpers';
+import { HttpResponse } from 'msw';
+import { fromBase64, renderSignedFormPdf, sha256Hex, toBase64 } from '../document-service';
 import { authorize, json, problem, route, withIdempotency } from './http-helpers';
 
 type S = Schemas;
@@ -24,6 +26,56 @@ const id = (prefix: string) => {
   db.clinical.seq += 1;
   return `${prefix}-${String(db.clinical.seq).padStart(5, '0')}`;
 };
+
+type Who = { nameAr: string; nameEn: string };
+
+/** Appends to the form's audit record (provisional, 10 Dec). */
+function audit(
+  form: S['FormInstance'],
+  action: S['FormAuditEntry']['action'],
+  who: Who,
+  detail: string | null = null,
+) {
+  form.audit = [
+    ...(form.audit ?? []),
+    { action, at: now(), byNameAr: who.nameAr, byNameEn: who.nameEn, detail },
+  ];
+}
+
+const DOCUMENT_SERVICE: Who = {
+  nameAr: 'خدمة المستندات (محاكاة)',
+  nameEn: 'Document service (simulated)',
+};
+
+/** SIMULATED document service: renders, hashes and archives the signed form's PDF. */
+async function archiveSignedForm(form: S['FormInstance']): Promise<Uint8Array> {
+  const patient = db.patients.find((p) => p.id === form.patientId);
+  const template = templateFor(form.templateCode, form.templateVersion);
+  const existing = db.clinical.formDocuments[form.id];
+  if (existing && form.signedDocument) return fromBase64(existing);
+  const archivedAt = now();
+  // The audit line is part of the archived record, so it is written before rendering.
+  audit(form, 'document_archived', DOCUMENT_SERVICE, `${form.templateCode}-${form.id}.pdf`);
+  const bytes = await renderSignedFormPdf(form, template, {
+    nameAr: patient?.fullNameAr ?? '—',
+    mrn: patient?.mrn ?? '—',
+    nationalId: patient?.nationalId ?? null,
+  });
+  const digest = await sha256Hex(bytes);
+  db.clinical.formDocuments[form.id] = toBase64(bytes);
+  form.signedDocument = {
+    fileName: `${form.templateCode}-${form.id}.pdf`,
+    mediaType: 'application/pdf',
+    sizeBytes: bytes.length,
+    sha256: digest,
+    payloadHash: form.payloadHash,
+    archivedAt,
+  };
+  const last = form.audit?.at(-1);
+  if (last?.action === 'document_archived')
+    last.detail = `${form.signedDocument.fileName} · SHA-256 ${digest.slice(0, 16)}…`;
+  return bytes;
+}
 
 function templateFor(code: string, version: number) {
   return formTemplates.find((t) => t.code === code && t.version === version);
@@ -177,8 +229,11 @@ export const clinicalFormHandlers = [
         signedAt: null,
         signatures: [],
         amendsFormId: amended?.id ?? null,
+        audit: [],
+        signedDocument: null,
         rowVersion: 1,
       };
+      audit(form, 'created', who, amended ? `amends ${amended.id}` : null);
       db.clinical.forms.push(form);
       return json(form, 201);
     });
@@ -189,6 +244,23 @@ export const clinicalFormHandlers = [
     if (auth instanceof Response) return auth;
     const form = db.clinical.forms.find((f) => f.id === params.formId);
     return form ? json(form) : problem(404, 'NOT_FOUND');
+  }),
+
+  route<{ formId: string }>('get', '/v1/clinical/forms/:formId/document', async ({ params }) => {
+    const auth = authorize(P.clinicalRead);
+    if (auth instanceof Response) return auth;
+    const form = db.clinical.forms.find((f) => f.id === params.formId);
+    if (!form) return problem(404, 'NOT_FOUND');
+    if (form.status !== 'signed' && form.status !== 'superseded')
+      return problem(409, 'INVALID_TRANSITION');
+    const bytes = await archiveSignedForm(form);
+    return new HttpResponse(bytes as BodyInit, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${form.signedDocument?.fileName ?? 'form.pdf'}"`,
+      },
+    });
   }),
 
   route<{ formId: string }>(
@@ -208,6 +280,7 @@ export const clinicalFormHandlers = [
             errors: [{ field: 'payload', code: 'required' }],
           });
         const payload = body.payload;
+        audit(form, 'draft_saved', actor(auth));
         return json(
           bump(form, { payload, payloadHash: await payloadHash(payload), updatedAt: now() }),
         );
@@ -263,6 +336,12 @@ export const clinicalFormHandlers = [
           recordedByNameAr: who.nameAr,
           recordedByNameEn: who.nameEn,
         });
+        audit(
+          form,
+          'signed',
+          who,
+          `${body.signerRole}: ${body.signerName.trim()}${body.signerRelation?.trim() ? ` (${body.signerRelation.trim()})` : ''}`,
+        );
         const complete = missingSigners(form, template).length === 0;
         bump(form, {
           status: complete ? 'signed' : 'partially_signed',
@@ -286,8 +365,12 @@ export const clinicalFormHandlers = [
         }
         if (complete && form.amendsFormId) {
           const previous = db.clinical.forms.find((f) => f.id === form.amendsFormId);
-          if (previous) bump(previous, { status: 'superseded' });
+          if (previous) {
+            audit(previous, 'superseded', who, `by ${form.id}`);
+            bump(previous, { status: 'superseded' });
+          }
         }
+        if (complete) await archiveSignedForm(form);
         return json(form, 201);
       });
     },

@@ -85,7 +85,7 @@ export function EncounterPage() {
               <CompleteEncounterButton encounter={e} />
             ) : null}
             <Button asChild variant="ghost" size="sm">
-              <Link to={e.encounterType === 'outpatient' ? '/outpatient/my-day' : '/clinical/ward'}>
+              <Link to={e.encounterType === 'outpatient' ? '/outpatient/queue' : '/clinical/ward'}>
                 <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
                 {t('common.actions.back')}
               </Link>

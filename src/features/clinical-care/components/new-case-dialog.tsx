@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -76,6 +78,20 @@ export function NewCaseDialog({
       else onClose();
     },
   });
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!patientId) next.patientId = 'required';
+    if (procedureText.trim().length < 3)
+      next.procedureText = procedureText.trim() ? 'too_short' : 'required';
+    const start = fromHospitalLocal(plannedStart);
+    if (!start) next.plannedStart = 'invalid_format';
+    const a = asa === '' ? null : Number(asa);
+    if (a !== null && (!Number.isInteger(a) || a < 1 || a > 6)) next.asaClass = 'out_of_range';
+    const members = team.filter((m) => m.staffId);
+    if (!members.some((m) => m.role === 'surgeon')) next.team = 'required';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <Dialog open onOpenChange={(o) => !o && !command.isPending && onClose()}>
       <DialogContent title={t('clinical.surgery.newCase')} className="max-w-2xl">
@@ -85,17 +101,10 @@ export function NewCaseDialog({
           data-testid="new-case-form"
           onSubmit={(e) => {
             e.preventDefault();
-            const next: Record<string, string> = {};
-            if (!patientId) next.patientId = 'required';
-            if (procedureText.trim().length < 3)
-              next.procedureText = procedureText.trim() ? 'too_short' : 'required';
             const start = fromHospitalLocal(plannedStart);
-            if (!start) next.plannedStart = 'invalid_format';
             const a = asa === '' ? null : Number(asa);
-            if (a !== null && (!Number.isInteger(a) || a < 1 || a > 6))
-              next.asaClass = 'out_of_range';
             const members = team.filter((m) => m.staffId);
-            if (!members.some((m) => m.role === 'surgeon')) next.team = 'required';
+            const next = findErrors();
             setErrors(next);
             if (Object.keys(next).length || !patientId || !start) return;
             void command
@@ -276,9 +285,14 @@ export function NewCaseDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.actions.cancel')}
             </Button>
-            <Button type="submit" disabled={command.isPending || command.isBlocked}>
-              {command.isPending ? t('common.states.saving') : t('clinical.surgery.create')}
-            </Button>
+            <SubmitButton
+              {...readiness}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
+              disabled={command.isPending || command.isBlocked}
+            >
+              {t('clinical.surgery.create')}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

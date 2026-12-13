@@ -29,7 +29,6 @@ test.describe('documentation screenshots', () => {
   test('outpatient', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-07T07:00:00Z'));
     await signIn(page, 'reception1', '/outpatient/book?patientId=pat-0001');
-    await page.getByLabel(/^العيادة/).selectOption('cl-gyn');
     await page.getByLabel(/^الطبيب/).selectOption('doc-1');
     await page.getByLabel(/^نوع الموعد/).selectOption('type-fu');
     await page.getByTestId('slot-picker').getByRole('button', { name: /متاح/ }).first().waitFor();

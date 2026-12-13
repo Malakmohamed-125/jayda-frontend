@@ -3,7 +3,7 @@ import type { AppointmentFilters, QueueFilters } from '../types/outpatient.types
 /** Query-key factory for Outpatient. Keys include every filter (no cross-day/clinic leakage). */
 export const outpatientKeys = {
   all: ['outpatient'] as const,
-  reference: (kind: 'specialties' | 'clinics' | 'doctors' | 'types') =>
+  reference: (kind: 'specialties' | 'clinics' | 'doctors' | 'types' | 'payers') =>
     [...outpatientKeys.all, 'reference', kind] as const,
   slots: () => [...outpatientKeys.all, 'slots'] as const,
   slotRange: (q: { clinicId: string; doctorId?: string | undefined; from: string; to: string }) =>

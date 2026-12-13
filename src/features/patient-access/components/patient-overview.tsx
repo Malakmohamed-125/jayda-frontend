@@ -47,6 +47,15 @@ export function PatientOverview({ patient }: { patient: Patient }) {
           label={t(`patients.identifierSystems.${identifier.system}`)}
         >
           <Ltr>{identifier.value}</Ltr>
+          {identifier.documentImage ? (
+            <img
+              src={identifier.documentImage}
+              alt={t('patients.identifierPhoto.altFor', {
+                system: t(`patients.identifierSystems.${identifier.system}`),
+              })}
+              className="mt-1 block h-24 max-w-[12rem] rounded-md border border-slate-300 object-contain"
+            />
+          ) : null}
         </Item>
       ))}
       <Item label={t('patients.profile.registeredAt')}>

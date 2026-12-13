@@ -6,6 +6,7 @@ import { i18n } from '@/lib/i18n/i18n';
 import { db } from '@/mocks/db';
 import { renderWithApp, signInAs, type MockUsername } from '@/test/render';
 import * as api from '../api/clinical.api';
+import { ClinicalToday } from '../components/today-section';
 import { clinicalRoutes } from '../routes';
 
 /** More Clinical Care workflows (allergies, problems, forms, counts, recovery). Synthetic data only. */
@@ -58,7 +59,8 @@ async function caseToRecovery() {
     new Date(Date.parse('2026-12-07T06:00:00.000Z') + m * 60_000).toISOString();
   let r = await api.recordMilestone(
     c.id,
-    { milestone: 'inOr', at: at(0), rowVersion: c.rowVersion },
+    // No signed consent/checklist in the fixtures: entering the OR needs a documented override.
+    { milestone: 'inOr', at: at(0), rowVersion: c.rowVersion, overrideReason: 'اختبار' },
     key(),
   );
   r = await api.recordMilestone(
@@ -90,7 +92,7 @@ describe('allergies and problems', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=allergies`, 'doctor1'));
     const allergyForm = await screen.findByTestId('allergy-form');
     await ui.user.click(within(allergyForm).getByRole('button', { name: 'إضافة حساسية' }));
-    expect(await within(allergyForm).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(allergyForm).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.type(within(allergyForm).getByLabelText(/^المادة/), 'Latex');
     await ui.user.type(within(allergyForm).getByLabelText(/^رد الفعل/), 'حكة');
     await ui.user.selectOptions(within(allergyForm).getByLabelText(/^الشدة/), 'moderate');
@@ -136,7 +138,7 @@ describe('orders and summary', () => {
     const ui = await act(() => renderAt(`/clinical/encounters/${e.id}?tab=orders`, 'doctor1'));
     const form = await screen.findByTestId('order-form');
     await ui.user.click(within(form).getByRole('button', { name: 'إرسال الطلب' }));
-    expect(await within(form).findByText(/مطلوب|required/i)).toBeInTheDocument();
+    expect(await within(form).findAllByText(/مطلوب|required/i)).not.toHaveLength(0);
     await ui.user.selectOptions(within(form).getByLabelText(/^النوع/), 'imaging');
     const test = within(form).getByLabelText(/^الفحص/);
     await ui.user.selectOptions(test, within(test).getAllByRole('option')[1]!);
@@ -203,6 +205,27 @@ describe('consent and peri-operative forms', () => {
         ),
       ).toBe(true),
     );
+    // Requirement 7: the signed form is archived as a PDF with its signatures and audit record.
+    const signedPdf = await screen.findByTestId('signed-pdf');
+    await waitFor(() =>
+      expect(within(signedPdf).getByTestId('signed-pdf-sha')).toBeInTheDocument(),
+    );
+    const archived = db.clinical.forms.find(
+      (f) => f.templateCode === 'preop_checklist' && f.status === 'signed',
+    )!;
+    expect(archived.signedDocument).toMatchObject({ mediaType: 'application/pdf' });
+    expect(archived.signedDocument!.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(atob(db.clinical.formDocuments[archived.id]!).startsWith('%PDF-')).toBe(true);
+    const audit = screen.getByTestId('form-audit');
+    for (const action of ['إنشاء', 'حفظ مسودة', 'توقيع', 'أرشفة PDF'])
+      expect(audit).toHaveTextContent(action);
+    const createUrl = vi.fn(() => 'blob:signed-pdf');
+    URL.createObjectURL = createUrl;
+    URL.revokeObjectURL = vi.fn();
+    await ui.user.click(within(signedPdf).getByTestId('download-signed-pdf'));
+    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+    const blob = (createUrl.mock.calls[0] as unknown as [Blob])[0];
+    expect(new TextDecoder().decode(await blob.arrayBuffer()).startsWith('%PDF-')).toBe(true);
     await ui.user.click(await screen.findByRole('button', { name: 'تعديل بنسخة جديدة' }));
     await waitFor(() =>
       expect(db.clinical.forms.filter((f) => f.templateCode === 'preop_checklist')).toHaveLength(2),
@@ -248,6 +271,16 @@ describe('consent and peri-operative forms', () => {
     await waitFor(() => expect(screen.getByTestId('signature')).toHaveTextContent('الزوج'));
     const form = db.clinical.forms.find((f) => f.templateCode === 'consent_surgical')!;
     expect(form.status).toBe('partially_signed');
+    // Printed in the layout of the hospital's paper consent (prototype print template).
+    await ui.user.click(screen.getByTestId('open-form-print'));
+    const sheet = await screen.findByTestId('form-print');
+    expect(sheet).toHaveTextContent('نموذج الموافقة المستنيرة للتدخل الجراحي');
+    expect(sheet).toHaveTextContent('مركز جايدا للنساء والتوليد والحقن المجهري');
+    expect(sheet).toHaveTextContent('ولادة قيصرية');
+    expect(sheet).toHaveTextContent('أحمد علي');
+    expect(sheet).toHaveTextContent(`HASH: ${form.payloadHash}`);
+    expect(within(sheet).getByAltText('توقيع المقر')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'طباعة / تصدير PDF' })).toBeInTheDocument();
   });
 });
 
@@ -303,6 +336,97 @@ describe('count sheet and recovery', () => {
     await waitFor(() =>
       expect(db.clinical.cases.find((c) => c.id === caseId)?.status).toBe('done'),
     );
+  });
+
+  it('shows the overdue PACU reminder on the OR board, the case page and the home page', async () => {
+    const caseId = await caseToRecovery();
+    // Out of the OR at 06:20, no assessment yet: at 07:00 the first one is 25 minutes late.
+    db.clinical.cases.find((c) => c.id === caseId)!.times.outOrAt = '2026-12-07T06:20:00.000Z';
+    const board = await act(() => renderAt('/clinical/or', 'nurse1'));
+    const badge = await screen.findByTestId('pacu-due-badge');
+    expect(badge).toHaveAttribute('data-overdue', 'true');
+    expect(badge).toHaveTextContent('تقييم الإفاقة متأخر 25 دقيقة');
+    board.unmount();
+
+    // Case page: one banner outside the PACU tab, and only the panel's alert inside it.
+    const page = await act(() => renderAt(`/clinical/surgery/${caseId}`, 'nurse1'));
+    expect(await screen.findByTestId('pacu-overdue-banner')).toHaveTextContent('25 دقيقة');
+    await page.user.click(screen.getByRole('button', { name: 'تسجيل التقييم' }));
+    expect(await screen.findByTestId('pacu-overdue')).toBeInTheDocument();
+    expect(screen.queryByTestId('pacu-overdue-banner')).not.toBeInTheDocument();
+    page.unmount();
+
+    // Home page: the patient is listed once, with a link to the recovery tab.
+    await signInAs('nurse1');
+    const home = renderWithApp(<ClinicalToday />);
+    const list = await screen.findByTestId('pacu-overdue-list');
+    expect(within(list).getAllByTestId('pacu-overdue-item')).toHaveLength(1);
+    expect(within(list).getByRole('link')).toHaveAttribute(
+      'href',
+      `/clinical/surgery/${caseId}?tab=pacu`,
+    );
+
+    // Recording the assessment clears the reminder everywhere.
+    const record = db.clinical.cases.find((c) => c.id === caseId)!;
+    await api.recordPacu(
+      caseId,
+      {
+        assessedAt: '2026-12-07T07:00:00.000Z',
+        activity: 2,
+        respiration: 2,
+        circulation: 2,
+        consciousness: 2,
+        oxygenSaturation: 2,
+      },
+      key(),
+    );
+    expect(record.lastPacuAssessedAt).toBe('2026-12-07T07:00:00.000Z');
+    home.unmount();
+    renderWithApp(<ClinicalToday />);
+    const card = await screen.findByTestId('today-clinical');
+    await waitFor(() => expect(card.querySelector('[aria-busy="true"]')).toBeNull());
+    expect(screen.queryByTestId('pacu-overdue-list')).not.toBeInTheDocument();
+  });
+
+  it('warns before finishing with a low Aldrete score and records the documented override', async () => {
+    const caseId = await caseToRecovery();
+    await signInAs('nurse1');
+    await api.recordPacu(
+      caseId,
+      {
+        assessedAt: '2026-12-07T06:55:00.000Z',
+        activity: 1,
+        respiration: 1,
+        circulation: 1,
+        consciousness: 1,
+        oxygenSaturation: 1,
+      },
+      key(),
+    );
+    const ui = await act(() => renderAt(`/clinical/surgery/${caseId}`, 'doctor1'));
+    const check = await screen.findByTestId('safety-check-finish');
+    expect(check).toHaveAttribute('data-state', 'incomplete');
+    expect(check).toHaveTextContent('آخر درجة ألدريت أقل من حد الخروج');
+    await ui.user.click(screen.getByTestId('finish-case'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('safety-warnings')).toHaveTextContent(
+      'آخر درجة ألدريت أقل من حد الخروج',
+    );
+    expect(db.clinical.cases.find((c) => c.id === caseId)?.status).toBe('in_pacu');
+    await ui.user.type(within(dialog).getByRole('textbox'), 'نقل للعناية المركزة بقرار الاستشاري');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'متابعة بسبب موثق' }));
+    await waitFor(() =>
+      expect(db.clinical.cases.find((c) => c.id === caseId)?.status).toBe('done'),
+    );
+    const overrides = db.clinical.cases.find((c) => c.id === caseId)!.safetyOverrides;
+    expect(overrides.map((o) => o.step)).toEqual(['in_or', 'closure', 'finish']);
+    expect(overrides.at(-1)).toMatchObject({
+      reason: 'نقل للعناية المركزة بقرار الاستشاري',
+      warnings: [expect.objectContaining({ code: 'ALDRETE_BELOW_THRESHOLD' })],
+    });
+    const history = await screen.findByTestId('safety-overrides');
+    expect(within(history).getAllByTestId('safety-override')).toHaveLength(3);
+    expect(history).toHaveTextContent('نقل للعناية المركزة بقرار الاستشاري');
   });
 
   it('cancels a planned case with a reason', async () => {

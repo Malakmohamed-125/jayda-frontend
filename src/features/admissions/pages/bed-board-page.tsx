@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { PageHeader } from '@/components/feedback/page-header';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
 import { Ltr } from '@/components/patient/bidi-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,13 +39,17 @@ export function BedBoardPage() {
   const lang = i18n.language;
   const beds = useBeds();
   const [ward, setWard] = useState('');
+  // Pressing a status shows only the beds in that status (10 Dec); pressing it again shows all.
+  const [statusFilter, setStatusFilter] = useState<Schemas['BedStatus'] | null>(null);
   const [editing, setEditing] = useState<{ bed: Bed; to: Target } | null>(null);
   const canManage = usePermission(PERMISSIONS.bedStatusManage);
+  const canAdmit = usePermission(PERMISSIONS.admissionManage);
   if (beds.isPending) return <Skeleton className="h-64" />;
   if (beds.isError) return <ErrorState error={beds.error} onRetry={() => void beds.refetch()} />;
   const wards = [...new Map(beds.data.map((b) => [b.wardId, b])).values()];
-  const shown = beds.data.filter((b) => !ward || b.wardId === ward);
-  const vacant = shown.filter((b) => b.status === 'vacant').length;
+  const inWardFilter = beds.data.filter((b) => !ward || b.wardId === ward);
+  const vacant = inWardFilter.filter((b) => b.status === 'vacant').length;
+  const shown = inWardFilter.filter((b) => !statusFilter || b.status === statusFilter);
   const label = (to: Target) =>
     to === 'vacant'
       ? t('admissions.beds.markClean')
@@ -72,18 +77,57 @@ export function BedBoardPage() {
           ))}
         </NativeSelect>
         <p className="text-sm text-slate-700" data-testid="bed-summary">
-          {t('admissions.beds.summary', { vacant, total: shown.length })}
+          {t('admissions.beds.summary', { vacant, total: inWardFilter.length })}
         </p>
-        <ul className="flex flex-wrap gap-1" aria-label={t('admissions.beds.legend')}>
-          {BED_STATUSES.map((s) => (
-            <li key={s}>
-              <Badge tone={BED_TONE[s]}>{t(`admissions.beds.status.${s}`)}</Badge>
-            </li>
-          ))}
-        </ul>
+        <div
+          className="flex flex-wrap gap-1"
+          role="group"
+          aria-label={t('admissions.beds.legend')}
+          data-testid="bed-status-filter"
+        >
+          <button
+            type="button"
+            aria-pressed={statusFilter === null}
+            onClick={() => setStatusFilter(null)}
+            data-testid="bed-filter-all"
+            className={cn(
+              'rounded-full border px-3 py-1 text-xs font-semibold',
+              statusFilter === null
+                ? 'border-teal-700 bg-teal-700 text-white'
+                : 'border-slate-300 bg-white text-slate-700',
+            )}
+          >
+            {t('admissions.beds.filterAll', { count: inWardFilter.length })}
+          </button>
+          {BED_STATUSES.map((s) => {
+            const count = inWardFilter.filter((b) => b.status === s).length;
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={statusFilter === s}
+                onClick={() => setStatusFilter(statusFilter === s ? null : s)}
+                data-testid={`bed-filter-${s}`}
+                className={cn(
+                  'rounded-full ring-offset-1',
+                  statusFilter === s && 'ring-2 ring-teal-700',
+                )}
+              >
+                <Badge tone={BED_TONE[s]}>
+                  {t(`admissions.beds.status.${s}`)} ({count})
+                </Badge>
+              </button>
+            );
+          })}
+        </div>
       </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-slate-600" data-testid="bed-filter-empty">
+          {t('admissions.beds.filterEmpty')}
+        </p>
+      ) : null}
       {wards
-        .filter((w) => !ward || w.wardId === ward)
+        .filter((w) => (!ward || w.wardId === ward) && shown.some((b) => b.wardId === w.wardId))
         .map((w) => {
           const inWard = shown.filter((b) => b.wardId === w.wardId);
           const rooms = [...new Map(inWard.map((b) => [b.roomId, b])).values()];
@@ -133,6 +177,13 @@ export function BedBoardPage() {
                                 <Button asChild size="sm" variant="link" className="px-0">
                                   <Link to={`/admissions/${b.admissionId}`}>
                                     {t('admissions.beds.openAdmission')}
+                                  </Link>
+                                </Button>
+                              ) : null}
+                              {canAdmit && b.status === 'vacant' ? (
+                                <Button asChild size="sm" data-testid={`bed-${b.code}-admit`}>
+                                  <Link to={`/admissions/new?bedId=${encodeURIComponent(b.id)}`}>
+                                    {t('admissions.beds.admitHere')}
                                   </Link>
                                 </Button>
                               ) : null}
@@ -227,13 +278,16 @@ function BedStatusDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={command.isPending}>
               {t('common.actions.close')}
             </Button>
-            <Button
-              type="submit"
+            <SubmitButton
+              ready={!needsReason || reason.trim().length >= 3}
+              missing={needsReason && reason.trim().length < 3 ? 1 : 0}
+              pending={command.isPending}
+              pendingLabel={t('common.states.saving')}
               disabled={command.isPending || command.isBlocked}
               data-testid="confirm-bed-status"
             >
-              {command.isPending ? t('common.states.saving') : title}
-            </Button>
+              {title}
+            </SubmitButton>
           </div>
         </form>
       </DialogContent>

@@ -107,10 +107,23 @@ describe('patient form schema (provisional rules A-01, A-02, A-11)', () => {
       identifiers: [
         { system: 'PAPER_FILE', value: '123' },
         { system: 'PAPER_FILE', value: ' 123 ' },
-        { system: 'PASSPORT', value: '123' },
+        { system: 'PASSPORT', value: 'A12345678' },
       ],
     });
     expect(result).toEqual(['identifiers.1.value:duplicate_identifier']);
+  });
+
+  it('accepts a passport number of exactly 9 letters or digits, no more, no less (CL-05)', () => {
+    const passport = (value: string) =>
+      issues({ ...valid, identifiers: [{ system: 'PASSPORT', value }] });
+    expect(passport('A12345678')).toEqual([]);
+    expect(passport('123456789')).toEqual([]);
+    expect(passport(' A12345678 ')).toEqual([]);
+    for (const wrong of ['A1234567', 'A123456789', 'A1234 678', 'A1234-678']) {
+      expect(passport(wrong)).toEqual(['identifiers.0.value:passport_length']);
+    }
+    // The rule is for passports only: other numbers keep their own length.
+    expect(issues({ ...valid, identifiers: [{ system: 'PAPER_FILE', value: '123' }] })).toEqual([]);
   });
 
   it('rejects a relative who reuses the patient’s own national ID (CL-12)', () => {

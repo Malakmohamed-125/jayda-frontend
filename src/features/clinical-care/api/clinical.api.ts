@@ -1,3 +1,4 @@
+import { normalizeApiError } from '@/lib/api/api-error';
 import { apiClient, unwrap } from '@/lib/api/api-client';
 import type { Schemas } from '@/lib/api/schema';
 
@@ -238,12 +239,28 @@ export const givePrnDose = (orderId: string, body: S['PrnDoseCreate'], key: stri
 
 // Surgery
 export const listCases = (
-  query: { date?: string; orRoom?: number; patientId?: string },
+  query: {
+    date?: string;
+    orRoom?: number;
+    patientId?: string;
+    status?: S['SurgicalCase']['status'];
+  },
   signal?: AbortSignal,
 ) => unwrap(apiClient.GET('/v1/clinical/surgical-cases', { params: { query }, signal }));
 export const getCase = (caseId: string, signal?: AbortSignal) =>
   unwrap(
     apiClient.GET('/v1/clinical/surgical-cases/{caseId}', { params: { path: { caseId } }, signal }),
+  );
+export const getCaseSafetyCheck = (
+  caseId: string,
+  step: 'in_or' | 'finish',
+  signal?: AbortSignal,
+) =>
+  unwrap(
+    apiClient.GET('/v1/clinical/surgical-cases/{caseId}/safety-check', {
+      params: { path: { caseId }, query: { step } },
+      signal,
+    }),
   );
 export const createCase = (body: S['CaseCreate'], key: string) =>
   unwrap(apiClient.POST('/v1/clinical/surgical-cases', { params: { header: idem(key) }, body }));
@@ -339,6 +356,15 @@ export const listForms = (
 ) => unwrap(apiClient.GET('/v1/clinical/forms', { params: { query }, signal }));
 export const getForm = (formId: string, signal?: AbortSignal) =>
   unwrap(apiClient.GET('/v1/clinical/forms/{formId}', { params: { path: { formId } }, signal }));
+/** Archived PDF of a signed form (document service; simulated in mock mode). */
+export async function getSignedFormDocument(formId: string): Promise<Blob> {
+  const { data, error, response } = await apiClient.GET('/v1/clinical/forms/{formId}/document', {
+    params: { path: { formId } },
+    parseAs: 'blob',
+  });
+  if (!response.ok || error !== undefined) throw normalizeApiError(error, response);
+  return data;
+}
 export const createForm = (body: S['FormCreate'], key: string) =>
   unwrap(apiClient.POST('/v1/clinical/forms', { params: { header: idem(key) }, body }));
 export const saveFormDraft = (formId: string, body: S['FormDraftSave'], key: string) =>
@@ -405,5 +431,43 @@ export const completeClinicalDischarge = (encounterId: string, key: string) =>
   unwrap(
     apiClient.POST('/v1/clinical/encounters/{encounterId}/discharge/complete', {
       params: { path: { encounterId }, header: idem(key) },
+    }),
+  );
+
+// Clinical files (13 Dec): result files and newborn footprints. The mock keeps bytes in memory.
+export function uploadClinicalFile(
+  input: { file: File; purpose: S['ClinicalFilePurpose']; patientId: string; orderId?: string },
+  key: string,
+) {
+  const form = new FormData();
+  form.append('file', input.file, input.file.name);
+  form.append('purpose', input.purpose);
+  form.append('patientId', input.patientId);
+  if (input.orderId) form.append('orderId', input.orderId);
+  return unwrap(
+    apiClient.POST('/v1/clinical/files', {
+      params: { header: idem(key) },
+      // openapi-fetch passes FormData through unchanged and lets the browser set the boundary.
+      body: form as never,
+    }),
+  );
+}
+export async function getClinicalFileContent(fileId: string): Promise<Blob> {
+  const { data, error, response } = await apiClient.GET('/v1/clinical/files/{fileId}/content', {
+    params: { path: { fileId } },
+    parseAs: 'blob',
+  });
+  if (!response.ok || error !== undefined) throw normalizeApiError(error, response);
+  return data;
+}
+export const attachNewbornFootprint = (
+  newbornId: string,
+  body: { side: 'right' | 'left'; fileId: string },
+  key: string,
+) =>
+  unwrap(
+    apiClient.POST('/v1/clinical/newborns/{newbornId}/footprints', {
+      params: { path: { newbornId }, header: idem(key) },
+      body,
     }),
   );

@@ -1,4 +1,4 @@
-import { Baby } from 'lucide-react';
+import { Baby, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RegisterNewbornButton } from '@/features/patient-access/public';
@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
+import { SubmitButton } from '@/components/forms/submit-readiness';
+import { formReadiness } from '@/components/forms/use-form-readiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,13 +29,17 @@ import { useClinicalReference, usePregnancies } from '../hooks/use-clinical-quer
 import { bi } from '../utils/display';
 import { isInFuture } from '../utils/clinical-rules';
 import { useFieldErrorText } from '../utils/form-errors';
+import { ClinicalFileField } from './clinical-files';
+import { NewbornFootprints } from './newborn-footprints';
 import { ProvisionalNote } from './provisional-note';
+import { NewbornPrint, RobsonPrint } from './delivery-print';
 
 type Episode = Schemas['PregnancyEpisode'];
 type DeliveryMode = Schemas['DeliveryCreate']['mode'];
 type Presentation = Schemas['DeliveryCreate']['presentation'];
 type LaborOnset = Schemas['DeliveryCreate']['laborOnset'];
 
+const RESUS = ['tactile', 'ambu', 'intubation'] as const;
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : NaN);
 
 function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
@@ -50,6 +56,24 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
     invalidate: [clinicalKeys.patient(patientId)],
     onDone: onClose,
   });
+  const g = int(gravida);
+  const p = int(para);
+  const c = int(cs);
+  const findErrors = () => {
+    const next: Record<string, string> = {};
+    if (!lmp && !edd) next.lmp = 'required';
+    if (lmp && !isIsoDate(lmp)) next.lmp = 'invalid_format';
+    else if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
+    if (edd && !isIsoDate(edd)) next.edd = 'invalid_format';
+    if (!Number.isInteger(g) || g < 1 || g > 30)
+      next.gravida = gravida ? 'out_of_range' : 'required';
+    if (!Number.isInteger(p) || p < 0 || p > 30) next.para = para ? 'out_of_range' : 'required';
+    else if (Number.isInteger(g) && p >= g) next.para = 'out_of_range';
+    if (!Number.isInteger(c) || c < 0 || c > 10 || (Number.isInteger(p) && c > p))
+      next.previousCsCount = 'out_of_range';
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
   return (
     <form
       noValidate
@@ -57,20 +81,7 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
       data-testid="pregnancy-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const g = int(gravida);
-        const p = int(para);
-        const c = int(cs);
-        const next: Record<string, string> = {};
-        if (!lmp && !edd) next.lmp = 'required';
-        if (lmp && !isIsoDate(lmp)) next.lmp = 'invalid_format';
-        else if (lmp && lmp > hospitalDate()) next.lmp = 'out_of_range';
-        if (edd && !isIsoDate(edd)) next.edd = 'invalid_format';
-        if (!Number.isInteger(g) || g < 1 || g > 30)
-          next.gravida = gravida ? 'out_of_range' : 'required';
-        if (!Number.isInteger(p) || p < 0 || p > 30) next.para = para ? 'out_of_range' : 'required';
-        else if (Number.isInteger(g) && p >= g) next.para = 'out_of_range';
-        if (!Number.isInteger(c) || c < 0 || c > 10 || (Number.isInteger(p) && c > p))
-          next.previousCsCount = 'out_of_range';
+        const next = findErrors();
         setErrors(next);
         if (Object.keys(next).length) return;
         void command
@@ -141,9 +152,14 @@ function PregnancyForm({ patientId, onClose }: { patientId: string; onClose: () 
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.obstetrics.savePregnancy')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked}
+        >
+          {t('clinical.obstetrics.savePregnancy')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -160,6 +176,8 @@ interface NewbornDraft {
   intubation: boolean;
   anomalies: string;
   pediatricianStaffId: string;
+  footprintRight: Schemas['ClinicalFile'] | null;
+  footprintLeft: Schemas['ClinicalFile'] | null;
 }
 const emptyNewborn = (): NewbornDraft => ({
   sex: 'undetermined',
@@ -172,6 +190,8 @@ const emptyNewborn = (): NewbornDraft => ({
   intubation: false,
   anomalies: '',
   pediatricianStaffId: '',
+  footprintRight: null,
+  footprintLeft: null,
 });
 
 function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => void }) {
@@ -191,6 +211,7 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
   const [fetusCount, setFetusCount] = useState(1);
   const [newborns, setNewborns] = useState<NewbornDraft[]>([emptyNewborn()]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploads, setUploads] = useState(0);
   const command = useClinicalCommand({
     run: (body: Schemas['DeliveryCreate'], key) => recordDelivery(episode.id, body, key),
     invalidate: [clinicalKeys.patient(episode.patientId)],
@@ -209,7 +230,7 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
     : null;
   const setBaby = (i: number, patch: Partial<NewbornDraft>) =>
     setNewborns((list) => list.map((n, j) => (i === j ? { ...n, ...patch } : n)));
-  const submit = () => {
+  const findErrors = () => {
     const next: Record<string, string> = {};
     const at = fromHospitalLocal(deliveredAt);
     if (!at) next.deliveredAt = 'invalid_format';
@@ -229,6 +250,12 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
       if (n.apgar10 && (!Number.isInteger(int(n.apgar10)) || int(n.apgar10) > 10))
         next[`newborns.${i}.apgar10`] = 'out_of_range';
     });
+    return next;
+  };
+  const readiness = formReadiness(findErrors());
+  const submit = () => {
+    const next = findErrors();
+    const at = fromHospitalLocal(deliveredAt);
     setErrors(next);
     if (Object.keys(next).length || !at) return;
     void command
@@ -249,6 +276,8 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
           resuscitation: { tactile: n.tactile, ambu: n.ambu, intubation: n.intubation },
           anomalies: n.anomalies.trim() || null,
           pediatricianStaffId: n.pediatricianStaffId || null,
+          footprintRightFileId: n.footprintRight?.id ?? null,
+          footprintLeftFileId: n.footprintLeft?.id ?? null,
         })),
       })
       .then((r) => {
@@ -433,6 +462,24 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
               onChange={(e) => setBaby(i, { anomalies: e.target.value })}
             />
           </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(['right', 'left'] as const).map((side) => {
+              const key = side === 'right' ? 'footprintRight' : 'footprintLeft';
+              return (
+                <FormField key={side} label={t(`clinical.obstetrics.footprint.${side}`)}>
+                  <ClinicalFileField
+                    purpose="newborn_footprint"
+                    patientId={episode.patientId}
+                    value={n[key]}
+                    onChange={(file) => setBaby(i, { [key]: file })}
+                    onBusyChange={(busy) => setUploads((c) => c + (busy ? 1 : -1))}
+                    capture
+                    testId={`newborn-${i}-footprint-${side}`}
+                  />
+                </FormField>
+              );
+            })}
+          </div>
         </fieldset>
       ))}
       <p className="text-xs text-slate-500">{t('clinical.obstetrics.newbornRegistrationDep')}</p>
@@ -445,9 +492,14 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button type="submit" disabled={command.isPending || command.isBlocked}>
-          {command.isPending ? t('common.states.saving') : t('clinical.obstetrics.saveDelivery')}
-        </Button>
+        <SubmitButton
+          {...readiness}
+          pending={command.isPending}
+          pendingLabel={t('common.states.saving')}
+          disabled={command.isPending || command.isBlocked || uploads > 0}
+        >
+          {t('clinical.obstetrics.saveDelivery')}
+        </SubmitButton>
       </div>
     </form>
   );
@@ -458,6 +510,12 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
   const canWrite = usePermission(PERMISSIONS.obstetricsWrite) && encounter.status === 'open';
   const pregnancies = usePregnancies(encounter.patientId);
   const [mode, setMode] = useState<string>('none');
+  const [printing, setPrinting] = useState<
+    | { kind: 'robson'; delivery: Schemas['Delivery'] }
+    | { kind: 'newborn'; delivery: Schemas['Delivery']; newborn: Schemas['Newborn'] }
+    | null
+  >(null);
+  const mother = { nameAr: encounter.patientNameAr, mrn: encounter.patientMrn };
   const list = pregnancies.data ?? [];
   const hasActive = list.some((p) => p.episode.status === 'active');
   return (
@@ -533,6 +591,28 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                       {t('clinical.obstetrics.robsonGroup', { group: d.robsonGroup })}
                     </Badge>
                   </p>
+                  <p className="text-sm text-slate-600">
+                    {t('clinical.obstetrics.presentation')}:{' '}
+                    {t(`clinical.obstetrics.presentations.${d.presentation}`)} ·{' '}
+                    {t('clinical.obstetrics.laborOnset')}:{' '}
+                    {t(`clinical.obstetrics.onsets.${d.laborOnset}`)} · {d.recordedByNameAr}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-2 print:hidden">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      data-testid="print-robson"
+                      onClick={() => setPrinting({ kind: 'robson', delivery: d })}
+                    >
+                      <Printer aria-hidden="true" />
+                      {t('clinical.obstetrics.printRobson')}
+                    </Button>
+                  </div>
+                  {d.indicationNotes ? (
+                    <p className="text-sm" data-testid="delivery-indication">
+                      {t('clinical.obstetrics.indicationNotes')}: {d.indicationNotes}
+                    </p>
+                  ) : null}
                   <ul className="mt-2 space-y-1">
                     {d.newborns.map((n, i) => (
                       <li key={n.id} className="flex flex-wrap items-center gap-x-2">
@@ -544,12 +624,39 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                             {n.apgar1}/{n.apgar5}
                             {n.apgar10 !== null ? `/${n.apgar10}` : ''}
                           </span>
-                          {n.anomalies ? ` · ${n.anomalies}` : ''}
+                          {n.anomalies
+                            ? ` · ${t('clinical.obstetrics.anomalies')}: ${n.anomalies}`
+                            : ''}
+                          {RESUS.some((k) => n.resuscitation[k])
+                            ? ` · ${t('clinical.obstetrics.resuscitation')}: ${RESUS.filter(
+                                (k) => n.resuscitation[k],
+                              )
+                                .map((k) => t(`clinical.obstetrics.resus.${k}`))
+                                .join('، ')}`
+                            : ''}
+                          {n.pediatricianNameAr
+                            ? ` · ${t('clinical.obstetrics.pediatrician')}: ${n.pediatricianNameAr}`
+                            : ''}
                         </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="print:hidden"
+                          data-testid="print-newborn"
+                          onClick={() => setPrinting({ kind: 'newborn', delivery: d, newborn: n })}
+                        >
+                          <Printer aria-hidden="true" />
+                          {t('clinical.obstetrics.printNewborn')}
+                        </Button>
                         <RegisterNewbornButton
                           deliveryId={d.id}
                           newbornId={n.id}
                           newbornPatientId={n.newbornPatientId}
+                        />
+                        <NewbornFootprints
+                          newborn={n}
+                          motherId={episode.patientId}
+                          canWrite={canWrite}
                         />
                       </li>
                     ))}
@@ -560,6 +667,21 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
           </Card>
         ))
       )}
+      {printing?.kind === 'robson' ? (
+        <RobsonPrint
+          delivery={printing.delivery}
+          mother={mother}
+          onClose={() => setPrinting(null)}
+        />
+      ) : null}
+      {printing?.kind === 'newborn' ? (
+        <NewbornPrint
+          delivery={printing.delivery}
+          newborn={printing.newborn}
+          mother={mother}
+          onClose={() => setPrinting(null)}
+        />
+      ) : null}
     </div>
   );
 }
