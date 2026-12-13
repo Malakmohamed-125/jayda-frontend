@@ -76,3 +76,18 @@ export function nextMilestones(times: Schemas['CaseTimes']): Milestone[] {
     ? ['anesthesiaStart', next]
     : [next];
 }
+
+/**
+ * PACU reminder for a case in recovery (13 Dec, requirement 8): minutes until the next Aldrete
+ * assessment, counted from the latest one, or from leaving the OR when none is recorded yet.
+ * Negative when overdue; null when the case is not in recovery.
+ */
+export function pacuMinutesUntilDue(
+  record: Pick<Schemas['SurgicalCase'], 'status' | 'lastPacuAssessedAt' | 'times'>,
+  intervalMinutes: number,
+  now = Date.now(),
+): number | null {
+  if (record.status !== 'in_pacu') return null;
+  const anchor = record.lastPacuAssessedAt ?? record.times.outOrAt;
+  return minutesUntilNextAssessment(anchor ?? undefined, intervalMinutes, now);
+}

@@ -68,7 +68,11 @@ export function AdmissionPage() {
             by: who(c.byNameAr, c.byNameEn),
           })}
         </Badge>
-        {c.simulated ? <Badge tone="warning">{t('admissions.detail.simulated')}</Badge> : null}
+        {c.simulated ? (
+          <Badge tone="warning" data-testid="clearance-simulated">
+            {t('admissions.detail.simulatedClearance')}
+          </Badge>
+        ) : null}
       </span>
     ) : (
       <Badge tone="neutral">{t('admissions.detail.pending')}</Badge>
@@ -360,6 +364,28 @@ export function AdmissionPage() {
                 </li>
               ))}
             </ul>
+            <div data-testid="packet-prints">
+              <h3 className="text-sm font-semibold">{t('admissions.detail.printHistory')}</h3>
+              {a.packetPrints.length === 0 ? (
+                <p className="text-xs text-slate-500">{t('admissions.detail.notPrinted')}</p>
+              ) : (
+                <ul className="text-xs text-slate-700">
+                  {a.packetPrints.map((p) => (
+                    <li key={p.id} className="py-0.5" data-testid="packet-print-record">
+                      {t(
+                        p.isReprint ? 'admissions.detail.reprinted' : 'admissions.detail.printed',
+                        {
+                          at: formatDateTime(p.at, lang),
+                          by: who(p.byNameAr, p.byNameEn),
+                        },
+                      )}
+                      {p.reason ? ` · ${p.reason}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-xs text-slate-500">{t('admissions.detail.printNotStored')}</p>
+            </div>
             <MutationOutcomeAlert outcome={packet.outcome} onVerify={() => void packet.verify()} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => setDialog('print')} data-testid="print-packet">

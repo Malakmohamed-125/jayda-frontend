@@ -57,4 +57,22 @@ test.describe('Printed documents @desktop', () => {
     await expect(page.getByTestId('door-card')).toBeVisible();
     await expect(page.getByTestId('wristband')).toBeVisible();
   });
+
+  test('prints the admission packet on two A4 pages: the permit, then door card and wristband', async ({
+    page,
+  }) => {
+    await page.goto('/admissions');
+    await page.locator('a[href^="/admissions/adm"]').first().click();
+    await page.getByTestId('print-packet').click();
+    await expect(page.getByTestId('packet-print')).toContainText('إذن دخول رقم');
+    await page.emulateMedia({ media: 'print' });
+    const pdf = await page.pdf({ format: 'A4', printBackground: true });
+    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? [];
+    expect(pages).toHaveLength(2);
+    if (process.env.PACKET_DEBUG) {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync('/tmp/packet.pdf', pdf);
+      await page.screenshot({ path: '/tmp/packet-print.png', fullPage: true });
+    }
+  });
 });

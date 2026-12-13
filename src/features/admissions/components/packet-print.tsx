@@ -1,9 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PrintDocumentDialog } from '@/components/print/print-document-dialog';
+import { Barcode } from '@/components/print/barcode';
 import { PrintLogo } from '@/components/print/print-logo';
 import { usePatient, useRelatedPersons } from '@/features/patient-access/public';
 import type { Schemas } from '@/lib/api/schema';
+import { newIdempotencyKey } from '@/lib/api/idempotency';
 import { ageInYears, HOSPITAL_TIME_ZONE } from '@/lib/dates/format';
+import { recordPacketPrint } from '../api/admissions.api';
 
 /** "YYYY-MM-DD HH:mm" in hospital time, as the paper permit prints it. */
 function paperDateTime(iso: string): string {
@@ -23,7 +28,8 @@ function paperDateTime(iso: string): string {
 /**
  * Admission permit, door card and wristband. Layout, wording, borders and signature row copied
  * from the remix-jayda-his prototype's print templates (8 Dec), which match the hospital's paper
- * forms (pages 3, 8 and 14). Barcodes are printed as text until the document service exists.
+ * forms (pages 3, 8 and 14). Barcodes are real Code 128 symbols of each document's stored value
+ * (13 Dec). Printing records a print request; no rendered copy is stored (no document service).
  */
 export function PacketPrint({
   admission,
@@ -32,8 +38,29 @@ export function PacketPrint({
   admission: Schemas['Admission'];
   onClose: () => void;
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const ar = i18n.getFixedT('ar');
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState('');
+  const [recordFailed, setRecordFailed] = useState(false);
+  const isReprint = admission.packetPrints.length > 0;
+  // Each press of Print records a print request (13 Dec). Printing goes ahead even if recording fails.
+  const onPrint = async () => {
+    try {
+      await recordPacketPrint(
+        admission.id,
+        {
+          documents: ['admission_permit', 'door_card', 'wristband'],
+          reason: reason.trim() || null,
+        },
+        newIdempotencyKey(),
+      );
+      setRecordFailed(false);
+      void queryClient.invalidateQueries();
+    } catch {
+      setRecordFailed(true);
+    }
+  };
   const patient = usePatient(admission.patientId).data;
   const related = useRelatedPersons(admission.patientId).data ?? [];
   const guarantor = related.find((r) => r.isGuarantor) ?? related[0];
@@ -51,7 +78,33 @@ export function PacketPrint({
   const name = admission.patientNameAr;
 
   return (
-    <PrintDocumentDialog onClose={onClose} testId="packet-print">
+    <PrintDocumentDialog
+      onClose={onClose}
+      testId="packet-print"
+      onPrint={onPrint}
+      toolbarExtra={
+        <div className="space-y-1">
+          {isReprint ? (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+              {t('admissions.detail.reprintReason')}
+              <input
+                className="min-h-[32px] flex-1 rounded-md border border-slate-300 px-2"
+                value={reason}
+                maxLength={300}
+                onChange={(e) => setReason(e.target.value)}
+                data-testid="reprint-reason"
+              />
+            </label>
+          ) : null}
+          <p className="text-[11px] text-slate-500">{t('admissions.detail.printNotStored')}</p>
+          {recordFailed ? (
+            <p className="text-xs text-red-700" role="alert">
+              {t('admissions.detail.printRecordFailed')}
+            </p>
+          ) : null}
+        </div>
+      }
+    >
       {/* 1. ADMISSION PERMIT (paper form page 3) */}
       <div className="space-y-4">
         <div className="flex items-start justify-between border-b-2 border-slate-800 pb-3">
@@ -66,9 +119,13 @@ export function PacketPrint({
             <div className="border-2 border-slate-900 px-6 py-1 text-sm font-bold">
               إذن دخول رقم <span className="mr-2 font-mono">{admission.admissionNo}</span>
             </div>
-            <div className="mt-1.5 border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[10px] tracking-[0.2em]">
-              ||||| {code('admission_permit', `${admission.admissionNo}-${admission.patientMrn}`)}{' '}
-              |||||
+            <div className="mt-1.5">
+              <Barcode
+                value={code('admission_permit', `${admission.admissionNo}-P`)}
+                moduleWidth={2}
+                height={40}
+                testId="barcode-admission_permit"
+              />
             </div>
           </div>
           <PrintLogo className="h-12 w-12" />
@@ -221,8 +278,13 @@ export function PacketPrint({
               Obstetrics, Gynecology &amp; IVF Center
             </div>
           </div>
-          <div className="mt-3 text-center font-mono text-[10px]">
-            |||| {code('door_card', `${admission.admissionNo}-D`)} ||||
+          <div className="mt-3 text-center">
+            <Barcode
+              value={code('door_card', `${admission.admissionNo}-D`)}
+              moduleWidth={2}
+              height={40}
+              testId="barcode-door_card"
+            />
           </div>
         </div>
 
@@ -240,11 +302,13 @@ export function PacketPrint({
               </div>
             </div>
           </div>
-          <div
-            className="border border-slate-400 bg-white px-2 py-1 font-mono text-[10px]"
-            dir="ltr"
-          >
-            |||| {code('wristband', `${admission.patientMrn}-${admission.admissionNo}`)} ||||
+          <div className="border border-slate-400 bg-white" dir="ltr">
+            <Barcode
+              value={code('wristband', `${admission.admissionNo}-W`)}
+              moduleWidth={2}
+              height={34}
+              testId="barcode-wristband"
+            />
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { TodayCard } from '@/components/layout/today-card';
 import { hospitalDate } from '@/lib/dates/format';
 import { useCases, useEncounterList, useOrderWorklist } from '../hooks/use-clinical-queries';
+import { PacuOverdueList } from './pacu-reminder';
 
 /** Clinical section of the Today page: in-patients under care, critical results, today's OR list. */
 export function ClinicalToday() {
@@ -10,8 +11,10 @@ export function ClinicalToday() {
   const encounters = useEncounterList({ status: 'open' });
   const critical = useOrderWorklist({ criticalUnacknowledged: true });
   const cases = useCases({ date: hospitalDate() });
+  // Recovery reminders for any case still in PACU, whatever day it was planned (13 Dec).
+  const inPacu = useCases({ status: 'in_pacu' });
   const inpatients = (encounters.data ?? []).filter((e) => e.encounterType !== 'outpatient').length;
-  const all = [encounters, critical, cases];
+  const all = [encounters, critical, cases, inPacu];
   return (
     <TodayCard
       testId="today-clinical"
@@ -41,6 +44,8 @@ export function ClinicalToday() {
         // Not in the sidebar since 9 Dec: the OR board opens from here.
         { label: t('common.today.actions.surgery'), to: '/clinical/or' },
       ]}
-    />
+    >
+      <PacuOverdueList cases={inPacu.data ?? []} />
+    </TodayCard>
   );
 }

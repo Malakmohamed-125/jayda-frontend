@@ -29,6 +29,8 @@ import { useClinicalReference, usePregnancies } from '../hooks/use-clinical-quer
 import { bi } from '../utils/display';
 import { isInFuture } from '../utils/clinical-rules';
 import { useFieldErrorText } from '../utils/form-errors';
+import { ClinicalFileField } from './clinical-files';
+import { NewbornFootprints } from './newborn-footprints';
 import { ProvisionalNote } from './provisional-note';
 import { NewbornPrint, RobsonPrint } from './delivery-print';
 
@@ -174,6 +176,8 @@ interface NewbornDraft {
   intubation: boolean;
   anomalies: string;
   pediatricianStaffId: string;
+  footprintRight: Schemas['ClinicalFile'] | null;
+  footprintLeft: Schemas['ClinicalFile'] | null;
 }
 const emptyNewborn = (): NewbornDraft => ({
   sex: 'undetermined',
@@ -186,6 +190,8 @@ const emptyNewborn = (): NewbornDraft => ({
   intubation: false,
   anomalies: '',
   pediatricianStaffId: '',
+  footprintRight: null,
+  footprintLeft: null,
 });
 
 function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => void }) {
@@ -205,6 +211,7 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
   const [fetusCount, setFetusCount] = useState(1);
   const [newborns, setNewborns] = useState<NewbornDraft[]>([emptyNewborn()]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploads, setUploads] = useState(0);
   const command = useClinicalCommand({
     run: (body: Schemas['DeliveryCreate'], key) => recordDelivery(episode.id, body, key),
     invalidate: [clinicalKeys.patient(episode.patientId)],
@@ -269,6 +276,8 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
           resuscitation: { tactile: n.tactile, ambu: n.ambu, intubation: n.intubation },
           anomalies: n.anomalies.trim() || null,
           pediatricianStaffId: n.pediatricianStaffId || null,
+          footprintRightFileId: n.footprintRight?.id ?? null,
+          footprintLeftFileId: n.footprintLeft?.id ?? null,
         })),
       })
       .then((r) => {
@@ -453,6 +462,24 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
               onChange={(e) => setBaby(i, { anomalies: e.target.value })}
             />
           </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(['right', 'left'] as const).map((side) => {
+              const key = side === 'right' ? 'footprintRight' : 'footprintLeft';
+              return (
+                <FormField key={side} label={t(`clinical.obstetrics.footprint.${side}`)}>
+                  <ClinicalFileField
+                    purpose="newborn_footprint"
+                    patientId={episode.patientId}
+                    value={n[key]}
+                    onChange={(file) => setBaby(i, { [key]: file })}
+                    onBusyChange={(busy) => setUploads((c) => c + (busy ? 1 : -1))}
+                    capture
+                    testId={`newborn-${i}-footprint-${side}`}
+                  />
+                </FormField>
+              );
+            })}
+          </div>
         </fieldset>
       ))}
       <p className="text-xs text-slate-500">{t('clinical.obstetrics.newbornRegistrationDep')}</p>
@@ -469,7 +496,7 @@ function DeliveryForm({ episode, onClose }: { episode: Episode; onClose: () => v
           {...readiness}
           pending={command.isPending}
           pendingLabel={t('common.states.saving')}
-          disabled={command.isPending || command.isBlocked}
+          disabled={command.isPending || command.isBlocked || uploads > 0}
         >
           {t('clinical.obstetrics.saveDelivery')}
         </SubmitButton>
@@ -610,9 +637,6 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                           {n.pediatricianNameAr
                             ? ` · ${t('clinical.obstetrics.pediatrician')}: ${n.pediatricianNameAr}`
                             : ''}
-                          {n.footprintFileName
-                            ? ` · ${t('clinical.obstetrics.footprintCaptured')}`
-                            : ''}
                         </span>
                         <Button
                           size="sm"
@@ -628,6 +652,11 @@ export function ObstetricsTab({ encounter }: { encounter: Schemas['Encounter'] }
                           deliveryId={d.id}
                           newbornId={n.id}
                           newbornPatientId={n.newbornPatientId}
+                        />
+                        <NewbornFootprints
+                          newborn={n}
+                          motherId={episode.patientId}
+                          canWrite={canWrite}
                         />
                       </li>
                     ))}

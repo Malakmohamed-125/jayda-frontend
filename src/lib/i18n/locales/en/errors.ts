@@ -67,6 +67,10 @@ export const errors: LocaleShape<typeof ar> = {
       'One of the two already has an active couple record, or the sexes do not match',
     CLINIC_NOT_ELIGIBLE: 'This clinic does not accept this patient (sex or age)',
     NEWBORN_ALREADY_REGISTERED: 'This newborn is already registered',
+    FILE_CONTENT_UNAVAILABLE:
+      'The file content is not available here. In the demo, files are kept in this browser tab only',
+    SAFETY_CHECK_FAILED:
+      'Safety checks are incomplete. Review the warnings or document an override',
   },
   field: {
     required: 'This field is required',
@@ -77,5 +81,7 @@ export const errors: LocaleShape<typeof ar> = {
     not_unique: 'Value is already in use',
     mismatch: 'Value does not match',
     invalid: 'Invalid value',
+    type_not_allowed: 'This file type is not allowed',
+    too_large: 'The file is too large',
   },
 };

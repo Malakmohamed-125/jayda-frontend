@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MutationOutcomeAlert } from '@/components/feedback/mutation-outcome-alert';
 import { FormField } from '@/components/forms/form-field';
@@ -18,11 +18,14 @@ export function ReasonDialog({
   label,
   submitLabel,
   destructive = false,
+  details,
   command,
   onClose,
 }: {
   title: string;
   description?: string;
+  /** Shown above the reason, e.g. the warnings being overridden. */
+  details?: ReactNode;
   label: string;
   submitLabel: string;
   destructive?: boolean;
@@ -55,6 +58,7 @@ export function ReasonDialog({
             });
           }}
         >
+          {details}
           <FormField
             label={label}
             required

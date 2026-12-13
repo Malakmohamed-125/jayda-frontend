@@ -141,7 +141,12 @@ export function useMedicationChart(encounterId: string, date: string) {
   });
 }
 
-export function useCases(filters: { date?: string; orRoom?: number; patientId?: string }) {
+export function useCases(filters: {
+  date?: string;
+  orRoom?: number;
+  patientId?: string;
+  status?: Schemas['SurgicalCase']['status'];
+}) {
   return useQuery({
     queryKey: clinicalKeys.caseList(filters),
     queryFn: ({ signal }) => api.listCases(filters, signal),
@@ -155,6 +160,17 @@ export function useCase(caseId: string) {
     queryKey: clinicalKeys.case(caseId),
     queryFn: ({ signal }) => api.getCase(caseId, signal),
     refetchInterval: CLINICAL_POLL_MS,
+  });
+}
+
+/** What is incomplete before entering the OR or finishing the case (13 Dec, requirement 9). */
+export function useCaseSafetyCheck(caseId: string, step: 'in_or' | 'finish' | null) {
+  return useQuery({
+    queryKey: clinicalKeys.safety(caseId, step ?? 'in_or'),
+    queryFn: ({ signal }) => api.getCaseSafetyCheck(caseId, step ?? 'in_or', signal),
+    enabled: Boolean(caseId) && step !== null,
+    refetchInterval: CLINICAL_POLL_MS,
+    select: (data) => data.warnings,
   });
 }
 

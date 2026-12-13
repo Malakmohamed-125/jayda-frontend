@@ -50,6 +50,14 @@ export const requestPacket = (admissionId: string, rowVersion: number, key: stri
       body: { rowVersion },
     }),
   );
+/** Print-request record only (13 Dec): no rendered document is stored until the document service exists. */
+export const recordPacketPrint = (admissionId: string, body: S['PacketPrintInput'], key: string) =>
+  unwrap(
+    apiClient.POST('/v1/admissions/{admissionId}/packet/prints', {
+      params: { path: { admissionId }, header: idem(key) },
+      body,
+    }),
+  );
 export const simulateFinancialClearance = (admissionId: string, rowVersion: number, key: string) =>
   unwrap(
     apiClient.POST('/v1/admissions/{admissionId}/financial-clearance', {

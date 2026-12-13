@@ -1818,6 +1818,13 @@ paths:
           required: false
           schema:
             type: string
+        - name: status
+          in: query
+          required: false
+          description: PROVISIONAL (13 Dec). e.g. in_pacu for the recovery reminder on the home page
+          schema:
+            type: string
+            enum: [planned, in_or, in_pacu, done, cancelled]
       responses:
         '200':
           description: OK
@@ -1889,6 +1896,37 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/clinical/surgical-cases/{caseId}/safety-check:
+    get:
+      tags:
+        - clinical
+      operationId: getCaseSafetyCheck
+      summary: >-
+        PROVISIONAL (13 Dec). What is incomplete before a step (permission `clinical.read`).
+        in_or checks the signed surgical consent, the signed pre-op checklist and the signed
+        pre-anesthesia assessment for this case; finish checks the latest Aldrete total against
+        ClinicalReference.aldreteDischargeMin. The same checks run on the milestone and status
+        writes, which answer 409 SAFETY_CHECK_FAILED with the warnings unless overrideReason is
+        given.
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: step
+          in: query
+          required: true
+          schema: { type: string, enum: [in_or, finish] }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyCheck' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/clinical/surgical-cases/{caseId}/milestones:
     post:
       tags:
@@ -2388,6 +2426,107 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/clinical/files:
+    post:
+      tags:
+        - clinical
+      operationId: uploadClinicalFile
+      summary: >-
+        PROVISIONAL (13 Dec). Upload a result file (lab or imaging report) or a newborn footprint
+        image, tied to a patient and, for results, to the order (permission `clinical.result.write`
+        for results, `clinical.obstetrics.write` for footprints). Type and size rules come from
+        ClinicalReference.fileRules. 400 VALIDATION_FAILED with field `file` code
+        `type_not_allowed` or `too_large`. In the MOCK the bytes are held in browser memory only and
+        are lost on reload (ClinicalFile.storage `mock_browser_memory`); the backend must store
+        them permanently.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose, patientId]
+              properties:
+                file: { type: string, format: binary }
+                purpose: { $ref: '#/components/schemas/ClinicalFilePurpose' }
+                patientId: { type: string }
+                orderId: { type: string, description: Required when purpose is result }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClinicalFile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/clinical/files/{fileId}/content:
+    get:
+      tags:
+        - clinical
+      operationId: getClinicalFileContent
+      summary: >-
+        PROVISIONAL (13 Dec). The uploaded file's bytes for preview or download (permission
+        `clinical.read`). 410 FILE_CONTENT_UNAVAILABLE in the mock after a page reload, because
+        the mock keeps bytes in memory only.
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /v1/clinical/newborns/{newbornId}/footprints:
+    post:
+      tags:
+        - clinical
+      operationId: attachNewbornFootprint
+      summary: >-
+        PROVISIONAL (13 Dec). Attach an uploaded footprint image (purpose newborn_footprint, same
+        mother) to a newborn already recorded, for the right or left foot (permission
+        `clinical.obstetrics.write`). Returns the delivery. 409 INVALID_TRANSITION when that foot
+        already has an image.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: newbornId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [side, fileId]
+              properties:
+                side: { type: string, enum: [right, left] }
+                fileId: { type: string }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delivery' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /v1/clinical/forms/{formId}/document:
     get:
       tags:
@@ -2973,6 +3112,38 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
 
+  /v1/admissions/{admissionId}/packet/prints:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admissions]
+      operationId: recordPacketPrint
+      summary: >-
+        Record that the admission packet was printed or reprinted from the browser (permission
+        `admission.read`). PROVISIONAL (13 Dec): this is a print-request record only. No rendered
+        document is stored until the document service exists (storedDocumentId stays null).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PacketPrintInput' }
+      responses:
+        default: { $ref: '#/components/responses/Problem' }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PacketPrintRecord' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
   /v1/admissions/{admissionId}/financial-clearance:
     parameters:
       - name: admissionId
@@ -3424,6 +3595,8 @@ components:
         - COUPLE_CONFLICT
         - CLINIC_NOT_ELIGIBLE
         - NEWBORN_ALREADY_REGISTERED
+        - FILE_CONTENT_UNAVAILABLE
+        - SAFETY_CHECK_FAILED
     FieldError:
       type: object
       required: [field, code]
@@ -3445,6 +3618,8 @@ components:
               same_as_patient,
               mismatch,
               invalid,
+              type_not_allowed,
+              too_large,
             ]
         message: { type: string }
     CursorPageMeta:
@@ -4163,6 +4338,7 @@ components:
         - bpDia
         - rr
         - spo2
+        - urineMl
     VitalRange:
       type: object
       required:
@@ -4360,6 +4536,53 @@ components:
           type: string
         labelEn:
           type: string
+    ClinicalFilePurpose:
+      type: string
+      enum: [result, newborn_footprint]
+    ClinicalFileRule:
+      type: object
+      required: [maxBytes, mediaTypes]
+      properties:
+        maxBytes: { type: integer, minimum: 1 }
+        mediaTypes: { type: array, items: { type: string } }
+    ClinicalFile:
+      type: object
+      description: Metadata of an uploaded clinical file (13 Dec). The bytes are read from /content.
+      required:
+        [
+          id,
+          patientId,
+          purpose,
+          orderId,
+          newbornId,
+          fileName,
+          mediaType,
+          sizeBytes,
+          sha256,
+          uploadedAt,
+          uploadedByNameAr,
+          uploadedByNameEn,
+          storage,
+        ]
+      properties:
+        id: { type: string }
+        patientId: { type: string, description: 'The patient (for a footprint, the mother)' }
+        purpose: { $ref: '#/components/schemas/ClinicalFilePurpose' }
+        orderId: { type: [string, 'null'] }
+        newbornId: { type: [string, 'null'], description: Set when the footprint is attached }
+        fileName: { type: string, maxLength: 200 }
+        mediaType: { type: string }
+        sizeBytes: { type: integer, minimum: 1 }
+        sha256: { type: string }
+        uploadedAt: { type: string, format: date-time }
+        uploadedByNameAr: { type: string }
+        uploadedByNameEn: { type: string }
+        storage:
+          type: string
+          enum: [mock_browser_memory, server]
+          description: >-
+            `mock_browser_memory`: the mock keeps the bytes in this browser tab only (lost on
+            reload); not permanent storage. `server`: stored by the backend.
     ClinicalReference:
       type: object
       required:
@@ -4377,12 +4600,24 @@ components:
         - medicationOverdueMinutes
         - pacuIntervalMinutes
         - aldreteDischargeMin
+        - fileRules
       properties:
+        fileRules:
+          type: object
+          description: Upload rules per purpose (13 Dec, configurable; IT settings, not clinical values)
+          required: [result, newborn_footprint]
+          properties:
+            result: { $ref: '#/components/schemas/ClinicalFileRule' }
+            newborn_footprint: { $ref: '#/components/schemas/ClinicalFileRule' }
         provisional:
           type: boolean
           description: Always true until the hospital's clinical lead approves the values (C-xx).
         vitalRanges:
           type: array
+          description: >-
+            PROVISIONAL ranges for out-of-range highlighting (C-01). A measure without an entry is
+            not flagged. urineMl (13 Dec) is flagged only once the hospital approves a range for
+            it; none is configured, so the screens say "no approved range".
           items:
             $ref: '#/components/schemas/VitalRange'
         tests:
@@ -5167,6 +5402,7 @@ components:
         - unit
         - reportText
         - fileName
+        - file
         - resultedAt
         - resultedByNameAr
         - resultedByNameEn
@@ -5196,6 +5432,11 @@ components:
           type:
             - string
             - 'null'
+        file:
+          description: The uploaded result file (13 Dec); null for typed results and older records
+          oneOf:
+            - $ref: '#/components/schemas/ClinicalFile'
+            - type: 'null'
         resultedAt:
           type: string
           format: date-time
@@ -5343,6 +5584,12 @@ components:
             - string
             - 'null'
           maxLength: 200
+          description: DEPRECATED (13 Dec). A typed file name only; use fileId.
+        fileId:
+          type:
+            - string
+            - 'null'
+          description: An uploaded ClinicalFile (purpose result, same patient and order)
         markCritical:
           type: boolean
           description: Resulter flags a critical value the catalogue thresholds did not catch
@@ -5733,7 +5980,27 @@ components:
         - closureOverrideReason
         - cancelReason
         - rowVersion
+        - lastPacuAssessedAt
+        - lastAldreteTotal
+        - safetyOverrides
       properties:
+        lastPacuAssessedAt:
+          type: [string, 'null']
+          format: date-time
+          description: >-
+            PROVISIONAL (13 Dec). Time of the latest recovery (PACU) assessment. The next one is due
+            ClinicalReference.pacuIntervalMinutes after it, or after leaving the OR when none.
+        lastAldreteTotal:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10
+          description: PROVISIONAL (13 Dec). Modified Aldrete total of the latest PACU assessment.
+        safetyOverrides:
+          type: array
+          description: >-
+            PROVISIONAL (13 Dec). Documented overrides of safety warnings for this case, oldest
+            first. Append-only audit trail; the original warnings are kept with each entry.
+          items: { $ref: '#/components/schemas/SafetyOverride' }
         sterilityIndicatorLot:
           type: [string, 'null']
           description: >-
@@ -5931,7 +6198,9 @@ components:
             - string
             - 'null'
           maxLength: 500
-          description: Documented override when the count is not reconciled at closure
+          description: >-
+            Documented override when the count is not reconciled at closure, or (13 Dec) when the
+            safety checks before entering the OR are incomplete (409 SAFETY_CHECK_FAILED)
     CaseStatusChange:
       type: object
       required:
@@ -5951,6 +6220,49 @@ components:
             - string
             - 'null'
           maxLength: 500
+        overrideReason:
+          type: [string, 'null']
+          maxLength: 500
+          description: >-
+            PROVISIONAL (13 Dec). Documented reason to finish the case despite safety warnings
+            (e.g. Aldrete below the discharge threshold); at least 3 characters.
+    SafetyWarningCode:
+      type: string
+      description: >-
+        PROVISIONAL (13 Dec). Safety warnings before entering the OR and before finishing a case.
+        Warnings, not hard blocks; each can be overridden with a documented reason.
+      enum:
+        - CONSENT_NOT_SIGNED
+        - PREOP_CHECKLIST_INCOMPLETE
+        - PRE_ANESTHESIA_INCOMPLETE
+        - ALDRETE_NOT_RECORDED
+        - ALDRETE_BELOW_THRESHOLD
+        - COUNT_NOT_RECONCILED
+    SafetyWarning:
+      type: object
+      required: [code, detail]
+      properties:
+        code: { $ref: '#/components/schemas/SafetyWarningCode' }
+        detail: { type: string, description: Short English explanation for logs and audit }
+    SafetyCheck:
+      type: object
+      required: [caseId, step, warnings]
+      properties:
+        caseId: { type: string }
+        step: { type: string, enum: [in_or, finish] }
+        warnings: { type: array, items: { $ref: '#/components/schemas/SafetyWarning' } }
+    SafetyOverride:
+      type: object
+      required: [id, step, warnings, reason, at, byNameAr, byNameEn]
+      properties:
+        id: { type: string }
+        step: { type: string, enum: [in_or, finish, closure] }
+        warnings:
+          { type: array, minItems: 1, items: { $ref: '#/components/schemas/SafetyWarning' } }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        at: { type: string, format: date-time }
+        byNameAr: { type: string }
+        byNameEn: { type: string }
     CaseList:
       type: object
       required:
@@ -6406,6 +6718,13 @@ components:
             - string
             - 'null'
           maxLength: 200
+          description: DEPRECATED (13 Dec). Use footprintRightFileId and footprintLeftFileId.
+        footprintRightFileId:
+          type: [string, 'null']
+          description: Uploaded footprint image of the right foot (purpose newborn_footprint)
+        footprintLeftFileId:
+          type: [string, 'null']
+          description: Uploaded footprint image of the left foot (purpose newborn_footprint)
         pediatricianStaffId:
           type:
             - string
@@ -6428,7 +6747,19 @@ components:
         - resuscitation
         - anomalies
         - footprintFileName
+        - footprintRight
+        - footprintLeft
       properties:
+        footprintRight:
+          description: This newborn's own right-foot image (13 Dec); null means not captured
+          oneOf:
+            - $ref: '#/components/schemas/ClinicalFile'
+            - type: 'null'
+        footprintLeft:
+          description: This newborn's own left-foot image (13 Dec); null means not captured
+          oneOf:
+            - $ref: '#/components/schemas/ClinicalFile'
+            - type: 'null'
         bornAt:
           type: string
           format: date-time
@@ -6479,6 +6810,9 @@ components:
             - string
             - 'null'
           maxLength: 200
+          description: >-
+            DEPRECATED (13 Dec). Only says that a paper footprint was taken (prototype data); it is
+            not an image. The printed page uses footprintRight and footprintLeft.
         id:
           type: string
         deliveryId:
@@ -7375,6 +7709,7 @@ components:
           roomNameAr,
           roomNameEn,
           roomType,
+          roomPriceTierCode,
           status,
           admissionId,
           patientId,
@@ -7395,6 +7730,9 @@ components:
         roomNameAr: { type: string }
         roomNameEn: { type: string }
         roomType: { $ref: '#/components/schemas/RoomType' }
+        roomPriceTierCode:
+          type: [string, 'null']
+          description: room_type.price_tier_code; null until configured by the hospital and Module 5
         status: { $ref: '#/components/schemas/BedStatus' }
         admissionId: { type: [string, 'null'] }
         patientId: { type: [string, 'null'] }
@@ -7542,14 +7880,149 @@ components:
             description: 'Document service not built: always requested; the UI offers a print view',
           }
         barcode: { type: string }
+    PacketPrintInput:
+      type: object
+      required: [documents, reason]
+      properties:
+        documents:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [admission_permit, wristband, door_card] }
+        reason:
+          { type: [string, 'null'], maxLength: 300, description: Optional reason for a reprint }
+    PacketPrintRecord:
+      type: object
+      required:
+        [id, at, byNameAr, byNameEn, documents, isReprint, reason, barcodes, storedDocumentId]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        byNameAr: { type: string }
+        byNameEn: { type: string }
+        documents:
+          type: array
+          items: { type: string, enum: [admission_permit, wristband, door_card] }
+        isReprint: { type: boolean, description: True when the packet was printed before }
+        reason: { type: [string, 'null'] }
+        barcodes:
+          type: array
+          description: The barcode values printed, so a scanned band can be traced to this print
+          items: { type: string }
+        storedDocumentId:
+          type: [string, 'null']
+          description: >-
+            Always null in Phase 1: the browser printed the page and nothing was rendered or
+            stored. The document service will return the stored PDF's id here.
     Clearance:
       type: object
-      required: [at, byNameAr, byNameEn, simulated]
+      description: >-
+        A clearance timestamp. Clinical clearance comes from clinical-service
+        (ClinicalDischargeCompleted). Financial clearance comes ONLY from billing (Module 5) through
+        the AccountCleared event (schema AccountClearedEvent), consumed by patient-access. Until
+        Module 5 exists, the testing-only simulate endpoint produces a simulated AccountCleared
+        event through the same consumer (source `simulation`, simulated true).
+      required: [at, byNameAr, byNameEn, simulated, source, sourceEventId]
       properties:
         at: { type: string, format: date-time }
         byNameAr: { type: string }
         byNameEn: { type: string }
         simulated: { type: boolean }
+        source:
+          type: string
+          enum: [clinical_service, billing_event, simulation]
+          description: Where the clearance came from. `simulation` is the testing-only button.
+        sourceEventId:
+          type: [string, 'null']
+          description: Id of the integration event that set it (ClinicalDischargeCompleted or AccountCleared).
+    AccountClearedEvent:
+      type: object
+      description: >-
+        PROVISIONAL integration contract (13 Dec): the event billing-service (Module 5) publishes
+        when a patient's account is settled; patient-access consumes it and sets
+        Admission.financialClearance (source `billing_event`). Carries no amounts: prices,
+        deposits and payments stay in Module 5. Not built in Phase 1.
+      required: [eventId, admissionId, accountId, clearedAt, clearedByNameAr, clearedByNameEn]
+      properties:
+        eventId: { type: string }
+        admissionId: { type: string }
+        accountId:
+          { type: [string, 'null'], description: Billing account id (null in the simulation) }
+        clearedAt: { type: string, format: date-time }
+        clearedByNameAr: { type: string }
+        clearedByNameEn: { type: string }
+    BedRef:
+      type: object
+      description: >-
+        Bed and room reference carried by admission, transfer and departure events (13 Dec), so
+        that Module 5 can price room nights later. No prices here.
+      required:
+        [assignmentId, bedId, bedCode, roomId, roomCode, roomType, wardId, roomPriceTierCode]
+      properties:
+        assignmentId: { type: string, description: The BedAssignment opened or closed }
+        bedId: { type: string }
+        bedCode: { type: string }
+        roomId: { type: string }
+        roomCode: { type: string }
+        roomType: { $ref: '#/components/schemas/RoomType' }
+        wardId: { type: string }
+        roomPriceTierCode:
+          type: [string, 'null']
+          description: >-
+            room_type.price_tier_code (FAP data model). Null until the hospital and Module 5
+            configure room types; the frontend never invents it.
+    PatientAdmittedPayload:
+      type: object
+      required:
+        [
+          admissionId,
+          admissionNo,
+          visitId,
+          patientId,
+          admissionType,
+          admittedAt,
+          contractClientId,
+          payerName,
+          priceTierId,
+          bed,
+        ]
+      properties:
+        admissionId: { type: string }
+        admissionNo: { type: string }
+        visitId: { type: string }
+        patientId: { type: string }
+        admissionType: { $ref: '#/components/schemas/AdmissionType' }
+        admittedAt: { type: string, format: date-time }
+        contractClientId: { type: string }
+        payerName: { type: [string, 'null'] }
+        priceTierId: { type: string, description: The visit's price tier (identifier only) }
+        bed: { $ref: '#/components/schemas/BedRef' }
+    PatientTransferredPayload:
+      type: object
+      required: [admissionId, patientId, transferredAt, reason, priceTierId, from, to]
+      properties:
+        admissionId: { type: string }
+        patientId: { type: string }
+        transferredAt: { type: string, format: date-time }
+        reason: { type: string }
+        priceTierId: { type: string }
+        from:
+          oneOf:
+            - $ref: '#/components/schemas/BedRef'
+            - type: 'null'
+        to: { $ref: '#/components/schemas/BedRef' }
+    PatientDischargedPayload:
+      type: object
+      required: [admissionId, patientId, dischargeType, at, bed]
+      properties:
+        admissionId: { type: string }
+        patientId: { type: string }
+        dischargeType: { $ref: '#/components/schemas/DischargeType' }
+        at: { type: string, format: date-time }
+        bed:
+          description: The bed assignment closed at departure (null if none was open)
+          oneOf:
+            - $ref: '#/components/schemas/BedRef'
+            - type: 'null'
     Admission:
       type: object
       required:
@@ -7589,6 +8062,7 @@ components:
           companions,
           packet,
           packetRequestedAt,
+          packetPrints,
           clinicalClearance,
           financialClearance,
           dischargedAt,
@@ -7642,6 +8116,10 @@ components:
         companions: { type: array, items: { $ref: '#/components/schemas/Companion' } }
         packet: { type: array, items: { $ref: '#/components/schemas/PacketDocument' } }
         packetRequestedAt: { type: string, format: date-time }
+        packetPrints:
+          type: array
+          description: Print and reprint records of the packet, oldest first (13 Dec)
+          items: { $ref: '#/components/schemas/PacketPrintRecord' }
         clinicalClearance:
           oneOf:
             - $ref: '#/components/schemas/Clearance'

@@ -4,8 +4,10 @@ import { ageInYears } from '@/lib/dates/format';
 import {
   admissionReference,
   admit,
+  atdId,
   bedLabel,
   encounterForAdmission,
+  bedRef,
   newAssignment,
   occupyBed,
   publish,
@@ -232,6 +234,9 @@ export const admissionHandlers = [
         const at = now();
         const who = actor(auth);
         const previous = admission.bedAssignments.find((a) => a.endedAt === null);
+        const previousBed = previous ? db.atd.beds.find((b) => b.id === previous.bedId) : undefined;
+        // The room reference is taken before the old bed is released.
+        const fromRef = previous && previousBed ? bedRef(previousBed, previous.id) : null;
         if (previous) {
           Object.assign(previous, {
             endedAt: at,
@@ -261,10 +266,13 @@ export const admissionHandlers = [
           summaryEn: `${admission.patientMrn} moved from bed ${previous?.bedCode ?? '-'} to ${target.code}`,
           payload: {
             admissionId: admission.id,
-            fromBedId: previous?.bedId ?? null,
-            toBedId: target.id,
-            at,
-          },
+            patientId: admission.patientId,
+            transferredAt: at,
+            reason: body.reason.trim(),
+            priceTierId: admission.priceTierId,
+            from: fromRef,
+            to: bedRef(target, next.id),
+          } satisfies S['PatientTransferredPayload'],
         });
         return json(admission);
       });
@@ -358,6 +366,45 @@ export const admissionHandlers = [
 
   route<{ admissionId: string }>(
     'post',
+    '/v1/admissions/:admissionId/packet/prints',
+    async ({ request, params }) => {
+      const auth = authorize(P.admissionRead);
+      if (auth instanceof Response) return auth;
+      const body = (await request.json()) as S['PacketPrintInput'];
+      return withIdempotency(request, 'admission', () => {
+        const kinds = ['admission_permit', 'wristband', 'door_card'];
+        const documents = Array.isArray(body.documents) ? body.documents : [];
+        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+        if (!documents.length || documents.some((d) => !kinds.includes(d)) || reason.length > 300)
+          return problem(400, 'VALIDATION_FAILED', {
+            errors: [{ field: documents.length ? 'reason' : 'documents', code: 'invalid' }],
+          });
+        const admission = admissionById(params.admissionId);
+        if (!admission) return problem(404, 'NOT_FOUND');
+        const who = actor(auth);
+        // A print-request record only: the browser printed the page; nothing is rendered or stored.
+        const record: S['PacketPrintRecord'] = {
+          id: atdId(db.atd, 'prt'),
+          at: now(),
+          byNameAr: who.nameAr,
+          byNameEn: who.nameEn,
+          documents,
+          isReprint: admission.packetPrints.length > 0,
+          reason: reason || null,
+          barcodes: admission.packet
+            .filter((d) => documents.includes(d.kind))
+            .map((d) => d.barcode),
+          storedDocumentId: null,
+        };
+        admission.packetPrints.push(record);
+        bump(admission);
+        return json(record, 201);
+      });
+    },
+  ),
+
+  route<{ admissionId: string }>(
+    'post',
     '/v1/admissions/:admissionId/financial-clearance',
     async ({ request, params }) => {
       const auth = authorize(P.financialClearanceSimulate);
@@ -368,22 +415,27 @@ export const admissionHandlers = [
         if (admission instanceof Response) return admission;
         if (admission.financialClearance) return problem(409, 'INVALID_TRANSITION');
         const who = actor(auth);
-        admission.financialClearance = {
-          at: now(),
-          byNameAr: who.nameAr,
-          byNameEn: who.nameEn,
-          simulated: true,
+        // SIMULATION of billing (Module 5 is not built): publish the AccountCleared event that
+        // billing would send, then apply it through the same consumer a real event will use.
+        const event: S['AccountClearedEvent'] = {
+          eventId: atdId(db.atd, 'evt-sim'),
+          admissionId: admission.id,
+          accountId: null,
+          clearedAt: now(),
+          clearedByNameAr: who.nameAr,
+          clearedByNameEn: who.nameEn,
         };
-        bump(admission);
         publish(db.atd, {
-          type: 'FinancialClearanceCompleted',
+          occurredAt: event.clearedAt,
+          type: 'AccountCleared',
           sourceModule: 'M5',
           targetModules: ['M1'],
           aggregateId: admission.id,
-          summaryAr: 'إخلاء طرف مالي (محاكاة)',
-          summaryEn: 'Financial clearance (simulated)',
-          payload: { admissionId: admission.id, simulated: true },
+          summaryAr: 'إخلاء طرف مالي (محاكاة، نظام الحسابات غير مبني)',
+          summaryEn: 'Financial clearance (SIMULATED; billing is not built)',
+          payload: { ...event, simulated: true },
         });
+        applyAccountCleared(event, 'simulation');
         return json(admission);
       });
     },
@@ -433,6 +485,8 @@ export const admissionHandlers = [
         const at = now();
         const who = actor(auth);
         const current = admission.bedAssignments.find((a) => a.endedAt === null);
+        const currentBed = current ? db.atd.beds.find((b) => b.id === current.bedId) : undefined;
+        const departedRef = current && currentBed ? bedRef(currentBed, current.id) : null;
         if (current) {
           Object.assign(current, {
             endedAt: at,
@@ -468,7 +522,13 @@ export const admissionHandlers = [
           aggregateId: admission.id,
           summaryAr: `خروج ${admission.patientNameAr}`,
           summaryEn: `${admission.patientMrn} left the hospital (${body.dischargeType})`,
-          payload: { admissionId: admission.id, dischargeType: body.dischargeType, at },
+          payload: {
+            admissionId: admission.id,
+            patientId: admission.patientId,
+            dischargeType: body.dischargeType,
+            at,
+            bed: departedRef,
+          } satisfies S['PatientDischargedPayload'],
         });
         return json(admission);
       });
@@ -541,9 +601,34 @@ export function onClinicalClearance(
     byNameAr: who.nameAr,
     byNameEn: who.nameEn,
     simulated: false,
+    source: 'clinical_service',
+    sourceEventId: db.atd.events[0]?.id ?? null,
   };
   admission.status = 'discharge_pending';
   bump(admission);
   const bed = db.atd.beds.find((b) => b.id === admission.currentBed?.bedId);
   if (bed) releaseBed(bed, 'awaiting_exit', at);
+}
+
+/**
+ * Module 1 consumer of billing's AccountCleared event (13 Dec). The real billing-service will
+ * deliver the event (source `billing_event`); until then the simulate endpoint calls this with
+ * source `simulation`. Financial clearance never touches the clinical clearance.
+ */
+export function applyAccountCleared(
+  event: S['AccountClearedEvent'],
+  source: 'billing_event' | 'simulation',
+): S['Admission'] | null {
+  const admission = db.atd.admissions.find((a) => a.id === event.admissionId);
+  if (!admission || !ACTIVE.includes(admission.status) || admission.financialClearance) return null;
+  admission.financialClearance = {
+    at: event.clearedAt,
+    byNameAr: event.clearedByNameAr,
+    byNameEn: event.clearedByNameEn,
+    simulated: source === 'simulation',
+    source,
+    sourceEventId: event.eventId,
+  };
+  bump(admission);
+  return admission;
 }

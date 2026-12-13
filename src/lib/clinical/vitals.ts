@@ -31,3 +31,8 @@ export function vitalFlags(
   });
   return result;
 }
+
+/** True when reference data holds an approved range for the measure (urine output has none yet). */
+export function hasRange(measure: VitalMeasure, ranges: Schemas['VitalRange'][]): boolean {
+  return ranges.some((r) => r.measure === measure && (r.low !== null || r.high !== null));
+}

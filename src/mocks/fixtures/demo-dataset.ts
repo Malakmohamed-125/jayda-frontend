@@ -338,6 +338,7 @@ export function demoBeds(at: string): Bed[] {
     roomNameAr: b.room[2],
     roomNameEn: b.room[3],
     roomType: b.roomType,
+    roomPriceTierCode: null,
     status: b.status,
     admissionId: null,
     patientId: null,

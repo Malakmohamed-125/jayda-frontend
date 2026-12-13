@@ -449,6 +449,14 @@ export const clinicalReference: Schemas['ClinicalReference'] = {
   medicationOverdueMinutes: 60,
   pacuIntervalMinutes: 15,
   aldreteDischargeMin: 9,
+  // Upload rules (13 Dec): IT settings, not clinical values; adjust with the hospital's IT.
+  fileRules: {
+    result: {
+      maxBytes: 10 * 1024 * 1024,
+      mediaTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+    },
+    newborn_footprint: { maxBytes: 5 * 1024 * 1024, mediaTypes: ['image/jpeg', 'image/png'] },
+  },
 };
 
 /** Synthetic subset of real ICD-10 codes, for search testing only (C-03). */

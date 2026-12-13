@@ -66,7 +66,7 @@ export function VitalsTrend({
             setHover(null);
           }}
         >
-          {(['pulse', 'bpSys', 'bpDia', 'tempC', 'rr', 'spo2'] as const).map((m) => (
+          {(['pulse', 'bpSys', 'bpDia', 'tempC', 'rr', 'spo2', 'urineMl'] as const).map((m) => (
             <option key={m} value={m}>
               {t(`clinical.vitals.measures.${m}`)}
             </option>

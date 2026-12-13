@@ -56,6 +56,9 @@ export const errors = {
     COUPLE_CONFLICT: 'أحدهما مرتبط بالفعل بسجل زوجين نشط، أو أن الجنس غير مطابق',
     CLINIC_NOT_ELIGIBLE: 'هذه العيادة لا تستقبل هذا المريض (النوع أو السن)',
     NEWBORN_ALREADY_REGISTERED: 'هذا المولود مسجل بالفعل',
+    FILE_CONTENT_UNAVAILABLE:
+      'محتوى الملف غير متاح هنا. في النسخة التجريبية تُحفظ الملفات في هذه الصفحة فقط',
+    SAFETY_CHECK_FAILED: 'فحوص السلامة غير مكتملة. راجع التحذيرات أو وثّق سبب التجاوز',
   },
   field: {
     required: 'هذا الحقل مطلوب',
@@ -66,5 +69,7 @@ export const errors = {
     not_unique: 'القيمة مستخدمة بالفعل',
     mismatch: 'القيمة لا تتطابق',
     invalid: 'قيمة غير صالحة',
+    type_not_allowed: 'نوع الملف غير مسموح',
+    too_large: 'حجم الملف أكبر من المسموح',
   },
 } as const;

@@ -3,6 +3,7 @@ import { apiClient } from '@/lib/api/api-client';
 import { newIdempotencyKey } from '@/lib/api/idempotency';
 import { authActions } from '@/lib/auth/auth-store';
 import { db } from '@/mocks/db';
+import { mockFileStore } from '@/mocks/file-store';
 import { scenarios } from '@/mocks/scenarios/scenarios';
 import { loadContract } from './openapi-validator';
 import { recordExchanges } from './recorder';
@@ -590,7 +591,34 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
       if (r.data) version = r.data.rowVersion;
       return r;
     };
-    await milestone('inOr', '05:00');
+    // Safety checks before the OR (13 Dec): warnings, a 409 without a reason, then complete once
+    // the consent, pre-op checklist and pre-anesthesia forms for this case are signed.
+    const safety = (step: 'in_or' | 'finish') =>
+      apiClient.GET('/v1/clinical/surgical-cases/{caseId}/safety-check', {
+        params: { path: { caseId: planned.id }, query: { step } },
+      });
+    expect((await safety('in_or')).data?.warnings.map((w) => w.code)).toEqual([
+      'CONSENT_NOT_SIGNED',
+      'PREOP_CHECKLIST_INCOMPLETE',
+      'PRE_ANESTHESIA_INCOMPLETE',
+    ]);
+    const blocked = await milestone('inOr', '05:00');
+    expect(blocked.response.status).toBe(409);
+    expect(blocked.error).toMatchObject({ code: 'SAFETY_CHECK_FAILED' });
+    const template = db.clinical.forms[0]!;
+    (['consent_surgical', 'preop_checklist', 'pre_anesthesia'] as const).forEach((code, i) =>
+      db.clinical.forms.push({
+        ...template,
+        id: `form-safety-${i}`,
+        templateCode: code,
+        patientId: planned.patientId,
+        caseId: planned.id,
+        status: 'signed',
+      }),
+    );
+    expect((await safety('in_or')).data?.warnings).toEqual([]);
+    expect((await milestone('inOr', '05:00')).response.status).toBe(200);
+    expect(db.clinical.cases.find((c) => c.id === planned.id)?.safetyOverrides).toEqual([]);
     await milestone('incision', '05:10');
     const sheet = await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/counts/lines', {
       params: { path: { caseId: planned.id }, header: h() },
@@ -625,6 +653,16 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     await apiClient.GET('/v1/clinical/surgical-cases/{caseId}/pacu', {
       params: { path: { caseId: planned.id } },
     });
+    // Aldrete 9 meets the reference minimum: no finish warning; the case carries the latest one.
+    expect((await safety('finish')).data?.warnings).toEqual([]);
+    expect(db.clinical.cases.find((c) => c.id === planned.id)).toMatchObject({
+      lastPacuAssessedAt: at('06:00'),
+      lastAldreteTotal: 9,
+    });
+    const inPacu = await apiClient.GET('/v1/clinical/surgical-cases', {
+      params: { query: { status: 'in_pacu' } },
+    });
+    expect(inPacu.data?.items.map((c) => c.id)).toContain(planned.id);
     await apiClient.POST('/v1/clinical/surgical-cases/{caseId}/milestones', {
       params: { path: { caseId: planned.id }, header: h() },
       body: { milestone: 'closure', at: at('06:10'), rowVersion: 1 },
@@ -638,11 +676,74 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     await authActions.signIn('lab1');
     await apiClient.GET('/v1/clinical/orders', { params: { query: { status: 'requested' } } });
     const pending = db.clinical.orders.find((o) => o.status === 'requested')!;
+    // Result file (13 Dec): multipart upload, wrong type refused, then attached to the result.
+    const pdf = new File([new TextEncoder().encode('%PDF-1.4\n%x\n')], 'report.pdf', {
+      type: 'application/pdf',
+    });
+    const multipart = (file: File, purpose: string, patientId: string, orderId?: string) => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      form.append('purpose', purpose);
+      form.append('patientId', patientId);
+      if (orderId) form.append('orderId', orderId);
+      return form as never;
+    };
+    const wrongType = await apiClient.POST('/v1/clinical/files', {
+      params: { header: h() },
+      body: multipart(new File(['plain'], 'a.txt'), 'result', pending.patientId, pending.id),
+    });
+    expect(wrongType.response.status).toBe(400);
+    const uploaded = await apiClient.POST('/v1/clinical/files', {
+      params: { header: h() },
+      body: multipart(pdf, 'result', pending.patientId, pending.id),
+    });
+    expect(uploaded.response.status).toBe(201);
+    expect(uploaded.data).toMatchObject({ storage: 'mock_browser_memory', orderId: pending.id });
+    const content = await apiClient.GET('/v1/clinical/files/{fileId}/content', {
+      params: { path: { fileId: uploaded.data!.id } },
+      parseAs: 'blob',
+    });
+    expect(content.response.headers.get('content-type')).toBe('application/pdf');
     await apiClient.POST('/v1/clinical/orders/{orderId}/result', {
       params: { path: { orderId: pending.id }, header: h() },
-      body: { rowVersion: pending.rowVersion, value: 520, markCritical: false },
+      body: {
+        rowVersion: pending.rowVersion,
+        value: 520,
+        markCritical: false,
+        fileId: uploaded.data!.id,
+      },
     });
+    expect(db.clinical.orders.find((o) => o.id === pending.id)?.result?.file?.id).toBe(
+      uploaded.data!.id,
+    );
     await authActions.signIn('doctor1');
+    // Newborn footprint (13 Dec): uploaded for the mother, attached to one newborn only.
+    const birth = db.clinical.deliveries[0]!;
+    const baby = birth.newborns[0]!;
+    baby.footprintRight = null;
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0])], 'foot.png', {
+      type: 'image/png',
+    });
+    const foot = await apiClient.POST('/v1/clinical/files', {
+      params: { header: h() },
+      body: multipart(png, 'newborn_footprint', birth.patientId),
+    });
+    expect(foot.response.status).toBe(201);
+    const attached = await apiClient.POST('/v1/clinical/newborns/{newbornId}/footprints', {
+      params: { path: { newbornId: baby.id }, header: h() },
+      body: { side: 'right', fileId: foot.data!.id },
+    });
+    expect(attached.data?.newborns[0]?.footprintRight?.id).toBe(foot.data!.id);
+    const again = await apiClient.POST('/v1/clinical/newborns/{newbornId}/footprints', {
+      params: { path: { newbornId: baby.id }, header: h() },
+      body: { side: 'left', fileId: foot.data!.id },
+    }); // the same image cannot be reused for the other foot or another baby
+    expect(again.response.status).toBe(400);
+    mockFileStore.clear();
+    const lost = await apiClient.GET('/v1/clinical/files/{fileId}/content', {
+      params: { path: { fileId: foot.data!.id } },
+    }); // the mock keeps bytes in memory only
+    expect(lost.response.status).toBe(410);
     await apiClient.GET('/v1/clinical/orders', {
       params: { query: { criticalUnacknowledged: true } },
     });
@@ -736,9 +837,28 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
       params: { path: { admissionId }, header: h() },
       body: { rowVersion: ended.data!.rowVersion },
     });
+    // Print-request records (13 Dec): first print, then a reprint with a reason; nothing stored.
+    const printed = await apiClient.POST('/v1/admissions/{admissionId}/packet/prints', {
+      params: { path: { admissionId }, header: h() },
+      body: { documents: ['admission_permit', 'wristband', 'door_card'], reason: null },
+    });
+    expect(printed.response.status).toBe(201);
+    expect(printed.data).toMatchObject({ isReprint: false, storedDocumentId: null });
+    const reprinted = await apiClient.POST('/v1/admissions/{admissionId}/packet/prints', {
+      params: { path: { admissionId }, header: h() },
+      body: { documents: ['wristband'], reason: 'Band damaged' },
+    });
+    expect(reprinted.data).toMatchObject({ isReprint: true, reason: 'Band damaged' });
+    expect(reprinted.data!.barcodes).toEqual([
+      packet.data!.packet.find((d) => d.kind === 'wristband')!.barcode,
+    ]);
+    await apiClient.POST('/v1/admissions/{admissionId}/packet/prints', {
+      params: { path: { admissionId }, header: h() },
+      body: { documents: [], reason: null },
+    }); // 400
     await apiClient.POST('/v1/admissions/{admissionId}/exit', {
       params: { path: { admissionId }, header: h() },
-      body: { dischargeType: 'routine', reason: null, rowVersion: packet.data!.rowVersion },
+      body: { dischargeType: 'routine', reason: null, rowVersion: packet.data!.rowVersion + 2 },
     }); // 422 clearance required
     const cleaning = db.atd.beds.find((b) => b.status === 'cleaning')!;
     await apiClient.POST('/v1/beds/{bedId}/status', {
@@ -753,8 +873,13 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     await authActions.signIn('billing1');
     const cleared = await apiClient.POST('/v1/admissions/{admissionId}/financial-clearance', {
       params: { path: { admissionId }, header: h() },
-      body: { rowVersion: packet.data!.rowVersion },
+      body: { rowVersion: packet.data!.rowVersion + 2 },
     });
+    expect(cleared.data!.financialClearance).toMatchObject({
+      simulated: true,
+      source: 'simulation',
+    });
+    expect(cleared.data!.clinicalClearance).toBeNull();
     await authActions.signIn('admission1');
     const ama = {
       dischargeType: 'against_medical_advice' as const,
@@ -850,13 +975,33 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
     [
       'PatientAdmitted',
       'PatientTransferred',
-      'FinancialClearanceCompleted',
+      'AccountCleared',
       'PatientDischarged',
       'CoupleLinked',
       'NewbornRegistered',
       'PatientsMerged',
     ].forEach((t) => {
       expect(types.has(t)).toBe(true);
+    });
+    // Admission, transfer and departure events carry typed bed/room references (13 Dec).
+    const payloadSchema: Record<string, string> = {
+      PatientAdmitted: 'PatientAdmittedPayload',
+      PatientTransferred: 'PatientTransferredPayload',
+      PatientDischarged: 'PatientDischargedPayload',
+    };
+    const payloadErrors = events.data!.items.flatMap((e) =>
+      payloadSchema[e.type] ? contract.validateSchema(payloadSchema[e.type]!, e.payload) : [],
+    );
+    expect(payloadErrors).toEqual([]);
+    const transfer = events.data!.items.find(
+      (e) => e.type === 'PatientTransferred' && e.aggregateId === admissionId,
+    )!;
+    expect(transfer.payload).toMatchObject({
+      admissionId,
+      reason: 'Needs a quieter room',
+      priceTierId: admission.priceTierId,
+      from: { bedId: vacant[0]!.id, roomType: vacant[0]!.roomType, roomPriceTierCode: null },
+      to: { bedId: vacant[1]!.id, roomType: vacant[1]!.roomType },
     });
 
     const errors = await validate(recorder);

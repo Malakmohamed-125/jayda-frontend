@@ -21,6 +21,7 @@ import { useClinicalCommand } from '../hooks/use-clinical-command';
 import { useClinicalReference } from '../hooks/use-clinical-queries';
 import { patientName } from '../utils/display';
 import { useFieldErrorText } from '../utils/form-errors';
+import { ClinicalFileField, ClinicalFileLine } from './clinical-files';
 import { ReasonDialog } from './reason-dialog';
 
 type Order = Schemas['ClinicalOrder'];
@@ -34,7 +35,8 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
   const [value, setValue] = useState('');
   const [valueText, setValueText] = useState('');
   const [reportText, setReportText] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [file, setFile] = useState<Schemas['ClinicalFile'] | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [markCritical, setMarkCritical] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const command = useClinicalCommand({
@@ -46,7 +48,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
   const readiness = formReadiness(
     entered !== null && !Number.isFinite(entered)
       ? { value: 'invalid_format' }
-      : entered === null && !valueText.trim() && !reportText.trim() && !fileName.trim()
+      : entered === null && !valueText.trim() && !reportText.trim() && !file
         ? { value: 'required' }
         : {},
   );
@@ -67,7 +69,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
               setError('invalid_format');
               return;
             }
-            if (n === null && !valueText.trim() && !reportText.trim() && !fileName.trim()) {
+            if (n === null && !valueText.trim() && !reportText.trim() && !file) {
               setError('required');
               return;
             }
@@ -77,7 +79,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
               value: n,
               valueText: valueText.trim() || null,
               reportText: reportText.trim() || null,
-              fileName: fileName.trim() || null,
+              fileId: file?.id ?? null,
               markCritical,
             });
           }}
@@ -120,7 +122,15 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
             />
           </FormField>
           <FormField label={t('clinical.orders.fileName')} hint={t('clinical.orders.fileHint')}>
-            <Input value={fileName} maxLength={200} onChange={(e) => setFileName(e.target.value)} />
+            <ClinicalFileField
+              purpose="result"
+              patientId={order.patientId}
+              orderId={order.id}
+              value={file}
+              onChange={setFile}
+              onBusyChange={setUploading}
+              testId="result-file"
+            />
           </FormField>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={markCritical} onCheckedChange={(c) => setMarkCritical(c === true)} />
@@ -139,7 +149,7 @@ function ResultDialog({ order, onClose }: { order: Order; onClose: () => void })
               {...readiness}
               pending={command.isPending}
               pendingLabel={t('common.states.saving')}
-              disabled={command.isPending || command.isBlocked}
+              disabled={command.isPending || command.isBlocked || uploading}
             >
               {t('clinical.orders.saveResult')}
             </SubmitButton>
@@ -290,7 +300,9 @@ export function OrderList({
                   {r.reportText ? (
                     <p className="whitespace-pre-wrap text-slate-700">{r.reportText}</p>
                   ) : null}
-                  {r.fileName ? (
+                  {r.file ? (
+                    <ClinicalFileLine file={r.file} />
+                  ) : r.fileName ? (
                     <p className="text-xs text-slate-500">
                       {t('clinical.orders.attachment', { name: r.fileName })}
                     </p>

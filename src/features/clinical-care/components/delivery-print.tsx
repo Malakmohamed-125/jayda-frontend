@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { PrintDocumentDialog } from '@/components/print/print-document-dialog';
 import type { Schemas } from '@/lib/api/schema';
 import { HOSPITAL_TIME_ZONE } from '@/lib/dates/format';
+import { useFileImage } from '../hooks/use-file-image';
 import { robsonPrintGroup } from '../utils/robson-print';
 
 type Delivery = Schemas['Delivery'];
@@ -124,41 +125,39 @@ export function RobsonPrint({
 }
 
 /**
- * Footprint box of the newborn page, drawn as in the prototype's print template (10 Dec, Malak's
- * request). The drawing shows only when the newborn record says the footprint was captured;
- * otherwise the box stays blank for the ink print. PHASE 2 / BACKEND: the document service must
- * print the baby's own scanned footprint (footprintFileName) here, not this drawing, before
- * clinical use, because the footprint identifies the baby.
+ * Footprint box of the newborn page (13 Dec, requirement 11). It prints this baby's own uploaded
+ * footprint image. With no image it says "Not captured"; a sample drawing is never printed,
+ * because the footprint identifies the baby.
  */
-function FootprintBox({ side, captured }: { side: 'right' | 'left'; captured: boolean }) {
-  if (!captured) return <div className="mx-auto h-40 w-28" data-testid={`footprint-${side}`} />;
+function FootprintBox({
+  side,
+  file,
+}: {
+  side: 'right' | 'left';
+  file: Schemas['ClinicalFile'] | null;
+}) {
+  const image = useFileImage(file?.id);
+  if (image.status === 'ready')
+    return (
+      <img
+        src={image.url}
+        alt={side === 'right' ? 'Right footprint' : 'Left footprint'}
+        className="mx-auto h-40 w-auto max-w-full object-contain"
+        data-testid={`footprint-${side}`}
+      />
+    );
   return (
-    <svg
-      viewBox="0 0 120 180"
-      className="mx-auto h-40 w-28 opacity-85"
+    <div
+      className="mx-auto flex h-40 w-28 items-center justify-center text-center text-xs text-slate-600"
       data-testid={`footprint-${side}`}
-      aria-hidden="true"
+      data-state={image.status === 'none' ? 'not_captured' : image.status}
     >
-      <g
-        transform={side === 'left' ? 'scale(-1, 1) translate(-120, 0)' : undefined}
-        fill="#1E3A8A"
-        fillOpacity="0.72"
-      >
-        <ellipse cx="42" cy="30" rx="7" ry="10" />
-        <ellipse cx="57" cy="27" rx="5.5" ry="8.5" />
-        <ellipse cx="70" cy="31" rx="5" ry="7.5" />
-        <ellipse cx="81" cy="38" rx="4.5" ry="7" />
-        <ellipse cx="90" cy="47" rx="4" ry="6" />
-        <path d="M35 55 C35 42, 85 45, 92 62 C97 75, 86 95, 82 115 C78 135, 85 150, 72 162 C60 170, 44 164, 42 146 C40 128, 48 112, 42 94 C36 78, 35 68, 35 55 Z" />
-        <path
-          d="M44 65 Q64 62 84 68 M46 80 Q65 78 80 84 M50 135 Q62 132 74 138 M48 148 Q62 146 72 152"
-          stroke="#EFF6FF"
-          strokeWidth="1.2"
-          fill="none"
-          opacity="0.65"
-        />
-      </g>
-    </svg>
+      {image.status === 'none'
+        ? 'لم تُلتقط (Not captured)'
+        : image.status === 'unavailable'
+          ? 'الصورة غير متاحة في هذه الجلسة (Image not available)'
+          : '…'}
+    </div>
   );
 }
 
@@ -178,7 +177,6 @@ export function NewbornPrint({
   const resus = (['tactile', 'ambu', 'intubation'] as const).filter(
     (k) => newborn.resuscitation[k],
   );
-  const captured = newborn.footprintFileName !== null;
   return (
     <PrintDocumentDialog onClose={onClose} testId="newborn-print">
       <div className="space-y-5">
@@ -221,13 +219,13 @@ export function NewbornPrint({
             <div className="mb-3 border-b border-slate-400 pb-1 text-sm font-bold">
               بصمة القدم اليمنى
             </div>
-            <FootprintBox side="right" captured={captured} />
+            <FootprintBox side="right" file={newborn.footprintRight} />
           </div>
           <div className="p-4 text-center">
             <div className="mb-3 border-b border-slate-400 pb-1 text-sm font-bold">
               بصمة القدم اليسرى
             </div>
-            <FootprintBox side="left" captured={captured} />
+            <FootprintBox side="left" file={newborn.footprintLeft} />
           </div>
         </div>
         <div className="flex justify-between pt-3 font-bold">

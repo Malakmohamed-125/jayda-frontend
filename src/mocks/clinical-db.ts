@@ -25,6 +25,8 @@ export interface ClinicalDb {
   forms: S['FormInstance'][];
   /** Archived PDFs of signed forms (base64), from the simulated document service. */
   formDocuments: Record<string, string>;
+  /** Uploaded result files and footprints: metadata only; the bytes live in mocks/file-store.ts. */
+  files: S['ClinicalFile'][];
   usage: S['ItemUsage'][];
   discharge: Record<
     string,
@@ -90,6 +92,7 @@ export function seedClinical(input: {
     deliveries: [],
     forms: [],
     formDocuments: {},
+    files: [],
     usage: [],
     discharge: {},
     seq: 0,
@@ -310,6 +313,7 @@ export function seedClinical(input: {
       unit: 'g/dL',
       reportText: null,
       fileName: null,
+      file: null,
       resultedAt: at(today, '07:40'),
       resultedByNameAr: LAB.nameAr,
       resultedByNameEn: LAB.nameEn,
@@ -456,6 +460,9 @@ export function seedClinical(input: {
       asaClass: 2,
       team: caseTeam('u-doc-1', 'د/ أسامه القاضي', 'Dr. Osama El-Kady'),
       closureOverrideReason: null,
+      lastPacuAssessedAt: null,
+      lastAldreteTotal: null,
+      safetyOverrides: [],
       cancelReason: null,
       rowVersion: 1,
     },
@@ -483,6 +490,9 @@ export function seedClinical(input: {
       asaClass: 2,
       team: caseTeam('st-doc-2', 'د/ هبة النجار', 'Dr. Heba El-Naggar'),
       closureOverrideReason: null,
+      lastPacuAssessedAt: null,
+      lastAldreteTotal: null,
+      safetyOverrides: [],
       cancelReason: null,
       rowVersion: 6,
     },
@@ -543,6 +553,8 @@ export function seedClinical(input: {
           resuscitation: { tactile: true, ambu: false, intubation: false },
           anomalies: null,
           footprintFileName: null,
+          footprintRight: null,
+          footprintLeft: null,
           pediatricianNameAr: 'د/ محمد صلاح',
           pediatricianNameEn: 'Dr. Mohamed Salah',
         },

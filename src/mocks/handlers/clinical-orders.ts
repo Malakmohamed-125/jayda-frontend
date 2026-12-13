@@ -213,11 +213,22 @@ export const clinicalOrderHandlers = [
           .text('valueText', { max: 200 })
           .text('reportText', { max: 8000 })
           .text('fileName', { max: 200 });
+        // An uploaded file (13 Dec) must be this order's result file for this patient.
+        const file = body.fileId ? db.clinical.files.find((f) => f.id === body.fileId) : undefined;
+        if (
+          body.fileId &&
+          (!file ||
+            file.purpose !== 'result' ||
+            file.patientId !== order.patientId ||
+            file.orderId !== order.id)
+        )
+          check.errors.push({ field: 'fileId', code: 'invalid' });
         if (
           body.value == null &&
           !body.valueText?.trim() &&
           !body.reportText?.trim() &&
-          !body.fileName?.trim()
+          !body.fileName?.trim() &&
+          !file
         )
           check.errors.push({ field: 'value', code: 'required' });
         const invalid = check.response();
@@ -235,7 +246,8 @@ export const clinicalOrderHandlers = [
               valueText: body.valueText?.trim() || null,
               unit: test?.unit ?? null,
               reportText: body.reportText?.trim() || null,
-              fileName: body.fileName?.trim() || null,
+              fileName: file?.fileName ?? (body.fileName?.trim() || null),
+              file: file ?? null,
               resultedAt: now(),
               resultedByNameAr: who.nameAr,
               resultedByNameEn: who.nameEn,

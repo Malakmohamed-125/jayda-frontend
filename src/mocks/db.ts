@@ -3,6 +3,7 @@ import { addDays, hospitalDate } from '@/lib/dates/format';
 import { type ClinicalDb, seedClinical } from './clinical-db';
 import { type AtdDb, emptyAtd } from './atd-db';
 import { cairoLocalToUtcIso, mockClock, weekdayOf } from './clock';
+import { mockFileStore } from './file-store';
 import {
   DEMO_APPOINTMENTS,
   DEMO_COUPLE,
@@ -165,7 +166,13 @@ function seedDemo(): MockDb {
       ...d,
       barcode: d.barcode.replace(/^ADM-[\d-]+?-(?=[PWD]$)/, `${stay.admissionCode}-`),
     }));
-    const staff = { byNameAr: 'د/ أسامه القاضي', byNameEn: 'Dr. Osama El-Kady', simulated: false };
+    const staff = {
+      byNameAr: 'د/ أسامه القاضي',
+      byNameEn: 'Dr. Osama El-Kady',
+      simulated: false,
+      source: 'clinical_service' as const,
+      sourceEventId: null,
+    };
     if (stay.clinicallyClearedAt) {
       const at = cairoLocalToUtcIso(today, stay.clinicallyClearedAt);
       admission.clinicalClearance = { at, ...staff };
@@ -181,7 +188,10 @@ function seedDemo(): MockDb {
         at: cairoLocalToUtcIso(today, stay.financiallyClearedAt),
         byNameAr: 'ندى محمد',
         byNameEn: 'Nada Mohamed',
+        // The prototype's clearance: shown as a simulation, since billing (Module 5) is not built.
         simulated: true,
+        source: 'simulation',
+        sourceEventId: null,
       };
       // Both clearances done: the bed waits for the patient to leave (prototype bed 105).
       const bed = atd.beds.find((b) => b.id === stay.bedId);
@@ -536,8 +546,9 @@ export function releaseSlot(db: MockDb, appointment: Appointment): void {
   slot.status = slot.bookedCount >= slot.capacity ? 'booked' : 'open';
 }
 
-// v7 (10 Dec): adds form audit records and archived PDFs; older saved state is ignored.
-const STORAGE_KEY = 'jayda.mock.db.v8';
+// v9 (13 Dec): adds clinical files, print records, safety overrides and the PACU summary on
+// cases; older saved state is ignored.
+const STORAGE_KEY = 'jayda.mock.db.v9';
 let persist = false;
 
 export let db: MockDb = seed();
@@ -565,6 +576,7 @@ export function saveDb(): void {
 /** Deterministic reset between tests / from the dev toolbar (CHK 06). */
 export function resetMockDb(next?: MockDataset): void {
   if (next) dataset = next;
+  mockFileStore.clear();
   db = seed();
   saveDb();
 }

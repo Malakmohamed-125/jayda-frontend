@@ -154,6 +154,8 @@ function seedBeds(at: string): S['Bed'][] {
       roomNameAr: room.nameAr,
       roomNameEn: room.nameEn,
       roomType: room.type,
+      // room_type.price_tier_code: not configured yet (Module 5 and the hospital), never invented.
+      roomPriceTierCode: null,
       status:
         code === '202'
           ? ('cleaning' as const)
@@ -252,6 +254,20 @@ export function newAssignment(
     endedByNameAr: null,
     endedByNameEn: null,
     reason,
+  };
+}
+
+/** Bed and room reference for admission, transfer and departure events (13 Dec). */
+export function bedRef(bed: S['Bed'], assignmentId: string): S['BedRef'] {
+  return {
+    assignmentId,
+    bedId: bed.id,
+    bedCode: bed.code,
+    roomId: bed.roomId,
+    roomCode: bed.roomCode,
+    roomType: bed.roomType,
+    wardId: bed.wardId,
+    roomPriceTierCode: bed.roomPriceTierCode,
   };
 }
 
@@ -359,6 +375,7 @@ export function admit(input: {
       barcode: `${admissionNo}-${kind === 'admission_permit' ? 'P' : kind === 'wristband' ? 'W' : 'D'}`,
     })),
     packetRequestedAt: at,
+    packetPrints: [],
     clinicalClearance: null,
     financialClearance: null,
     dischargedAt: null,
@@ -380,14 +397,16 @@ export function admit(input: {
     summaryEn: `${patient.fullNameEn ?? patient.mrn} admitted to bed ${bed.code}`,
     payload: {
       admissionId,
+      admissionNo,
       visitId,
       patientId: patient.id,
-      bedId: bed.id,
       admissionType: input.admissionType,
+      admittedAt: at,
       contractClientId: client.id,
       payerName: client.kind === 'self_pay' ? null : (input.payerName ?? null),
       priceTierId: tier.id,
-    },
+      bed: bedRef(bed, assignment.id),
+    } satisfies S['PatientAdmittedPayload'],
   });
   publish(atd, {
     occurredAt: at,

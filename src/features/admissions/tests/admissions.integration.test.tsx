@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { clinicalRoutes } from '@/features/clinical-care/routes';
 import { patientAccessRoutes } from '@/features/patient-access/routes';
 import { apiClient } from '@/lib/api/api-client';
@@ -169,6 +169,16 @@ describe('admission', () => {
     await waitFor(() =>
       expect(screen.getByTestId('financial-clearance')).toHaveTextContent('محاكاة'),
     );
+    // The simulation is labelled as such, keeps its own timestamp and the clinical clearance.
+    expect(screen.getByTestId('clearance-simulated')).toHaveTextContent('نظام الحسابات غير مبني');
+    const saved = db.atd.admissions.find((a) => a.id === admission.id)!;
+    expect(saved.financialClearance).toMatchObject({ simulated: true, source: 'simulation' });
+    expect(saved.clinicalClearance?.source).toBe('clinical_service');
+    expect(db.atd.events.find((e) => e.type === 'AccountCleared')?.payload).toMatchObject({
+      admissionId: admission.id,
+      clearedAt: saved.financialClearance!.at,
+      simulated: true,
+    });
     ui.unmount();
 
     ui = await act(() => renderAt(`/admissions/${admission.id}`, 'admission1'));
@@ -393,9 +403,34 @@ describe('admission details and lists', () => {
     expect(within(packet).getByTestId('wristband')).toHaveTextContent(
       `MRN: ${admission.patientMrn}`,
     );
-    expect(within(dialog).getByRole('button', { name: 'طباعة / تصدير PDF' })).toBeInTheDocument();
+    // Real Code 128 barcodes of the stored values (13 Dec), not text between bars.
+    for (const doc of admission.packet) {
+      const barcode = within(packet).getByTestId(`barcode-${doc.kind}`);
+      const svg = barcode.querySelector('svg')!;
+      expect(svg).toHaveAttribute('data-barcode', doc.barcode);
+      expect(svg.querySelectorAll('rect').length).toBeGreaterThan(20);
+      expect(barcode).toHaveTextContent(doc.barcode);
+    }
+    expect(packet).not.toHaveTextContent('||||');
+    // Printing records a print request (nothing stored); the second print is a reprint.
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    await ui.user.click(within(dialog).getByRole('button', { name: 'طباعة / تصدير PDF' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(admission.packetPrints).toHaveLength(1);
+    expect(admission.packetPrints[0]).toMatchObject({ isReprint: false, storedDocumentId: null });
+    await ui.user.type(await within(dialog).findByTestId('reprint-reason'), 'سوار تالف');
+    await ui.user.click(within(dialog).getByRole('button', { name: 'طباعة / تصدير PDF' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(2));
+    expect(admission.packetPrints[1]).toMatchObject({ isReprint: true, reason: 'سوار تالف' });
+    print.mockRestore();
     await ui.user.click(within(dialog).getAllByRole('button', { name: 'إغلاق' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const history = await screen.findByTestId('packet-prints');
+    await waitFor(() =>
+      expect(within(history).getAllByTestId('packet-print-record')).toHaveLength(2),
+    );
+    expect(history).toHaveTextContent('أُعيدت طباعتها');
+    expect(history).toHaveTextContent('سوار تالف');
   });
 
   it('discharge administration lists only pending discharge requests and opens the exit dialog', async () => {

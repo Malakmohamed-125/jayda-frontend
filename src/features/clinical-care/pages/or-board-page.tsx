@@ -13,6 +13,7 @@ import { usePermission } from '@/lib/auth/auth-store';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 import { formatTime, hospitalDate } from '@/lib/dates/format';
 import { NewCaseDialog } from '../components/new-case-dialog';
+import { PacuDueBadge } from '../components/pacu-reminder';
 import { useCases, useClinicalReference } from '../hooks/use-clinical-queries';
 import { CASE_TONE, patientName } from '../utils/display';
 
@@ -87,6 +88,11 @@ export function OrBoardPage() {
                         </span>
                         <span className="block font-medium">{patientName(c, i18n.language)}</span>
                         <span className="block text-slate-600">{c.procedureText}</span>
+                        {c.status === 'in_pacu' ? (
+                          <span className="mt-1 block">
+                            <PacuDueBadge record={c} />
+                          </span>
+                        ) : null}
                       </Link>
                     ))
                   )}
