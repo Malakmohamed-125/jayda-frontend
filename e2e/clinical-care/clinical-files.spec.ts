@@ -44,7 +44,9 @@ test.describe('Clinical result files @desktop', () => {
     ).toBe('%PDF-');
     const popup = page.waitForEvent('popup');
     await file.getByTestId('file-preview').click();
-    expect((await popup).url()).toMatch(/^blob:/);
+    // The new tab can report an empty URL until it commits the navigation: poll for it.
+    const tab = await popup;
+    await expect.poll(() => tab.url()).toMatch(/^blob:/);
 
     // After a reload the mock has lost the bytes: the record says so instead of failing silently.
     await page.reload();
