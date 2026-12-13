@@ -3464,6 +3464,8 @@ export interface components {
       endedByNameAr: string | null;
       endedByNameEn: string | null;
       reason: string | null;
+      /** @description Who asked for this bed (transfers, 13 Dec); null for the first bed of an admission */
+      requestedByName: string | null;
     };
     PacketDocument: {
       /** @enum {string} */
@@ -3641,6 +3643,8 @@ export interface components {
     TransferInput: {
       toBedId: string;
       reason: string;
+      /** @description PROVISIONAL (13 Dec, Malak's request). Name of the person who asked for the move (e.g. the doctor or charge nurse), which may differ from the signed-in user who records it. */
+      requestedByName: string;
       rowVersion: number;
     };
     ExitInput: {

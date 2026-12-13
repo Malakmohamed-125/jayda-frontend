@@ -284,7 +284,14 @@ export function AdmissionPage() {
                       </span>
                     ) : null}
                   </Td>
-                  <Td>{b.reason ?? '—'}</Td>
+                  <Td>
+                    {b.reason ?? '—'}
+                    {b.requestedByName ? (
+                      <span className="block text-xs text-slate-500" data-testid="requested-by">
+                        {t('admissions.detail.requestedByShort', { name: b.requestedByName })}
+                      </span>
+                    ) : null}
+                  </Td>
                 </Tr>
               ))}
             </TBody>

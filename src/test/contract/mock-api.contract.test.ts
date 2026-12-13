@@ -808,13 +808,20 @@ describe('mock REST API conforms to the provisional OpenAPI contract', () => {
       body: {
         toBedId: vacant[1]!.id,
         reason: 'Needs a quieter room',
+        requestedByName: 'Dr. Heba',
         rowVersion: admission.rowVersion,
       },
     });
     expect(moved.data!.bedAssignments).toHaveLength(2);
+    expect(moved.data!.bedAssignments.at(-1)?.requestedByName).toBe('Dr. Heba');
     await apiClient.POST('/v1/admissions/{admissionId}/transfer', {
       params: { path: { admissionId }, header: h() },
-      body: { toBedId: vacant[1]!.id, reason: 'again', rowVersion: moved.data!.rowVersion },
+      body: {
+        toBedId: vacant[1]!.id,
+        reason: 'again',
+        requestedByName: 'Dr. Heba',
+        rowVersion: moved.data!.rowVersion,
+      },
     }); // 409 bed not available
     const withCompanion = await apiClient.POST('/v1/admissions/{admissionId}/companions', {
       params: { path: { admissionId }, header: h() },

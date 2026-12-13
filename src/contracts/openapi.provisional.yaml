@@ -7851,6 +7851,7 @@ components:
           endedByNameAr,
           endedByNameEn,
           reason,
+          requestedByName,
         ]
       properties:
         id: { type: string }
@@ -7868,6 +7869,9 @@ components:
         endedByNameAr: { type: [string, 'null'] }
         endedByNameEn: { type: [string, 'null'] }
         reason: { type: [string, 'null'] }
+        requestedByName:
+          type: [string, 'null']
+          description: Who asked for this bed (transfers, 13 Dec); null for the first bed of an admission
     PacketDocument:
       type: object
       required: [kind, status, barcode]
@@ -8182,10 +8186,17 @@ components:
         guardianOverrideReason: { type: [string, 'null'], maxLength: 500 }
     TransferInput:
       type: object
-      required: [toBedId, reason, rowVersion]
+      required: [toBedId, reason, requestedByName, rowVersion]
       properties:
         toBedId: { type: string }
         reason: { type: string, minLength: 3, maxLength: 500 }
+        requestedByName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          description: >-
+            PROVISIONAL (13 Dec, Malak's request). Name of the person who asked for the move (e.g.
+            the doctor or charge nurse), which may differ from the signed-in user who records it.
         rowVersion: { type: integer, minimum: 1 }
     ExitInput:
       type: object

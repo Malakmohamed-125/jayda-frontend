@@ -237,6 +237,7 @@ export function newAssignment(
   at: string,
   by: { nameAr: string; nameEn: string },
   reason: string | null,
+  requestedByName: string | null = null,
 ): S['BedAssignment'] {
   return {
     id: atdId(atd, 'bas'),
@@ -254,6 +255,7 @@ export function newAssignment(
     endedByNameAr: null,
     endedByNameEn: null,
     reason,
+    requestedByName,
   };
 }
 

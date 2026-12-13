@@ -134,10 +134,18 @@ describe('admission', () => {
     expect(await within(dialog).findAllByText(/مطلوب/)).not.toHaveLength(0);
     await ui.user.click(within(dialog).getByRole('radio', { name: /جناح 302/ }));
     await ui.user.type(within(dialog).getByLabelText(/^سبب النقل/), 'طلب جناح');
+    // The person who asked for the move is required (13 Dec): it may not be the signed-in user.
+    expect(within(dialog).getByTestId('transfer-requested-by')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await ui.user.type(within(dialog).getByTestId('transfer-requested-by'), 'د/ هبة النجار');
     await ui.user.click(within(dialog).getByTestId('confirm-transfer'));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const rows = within(await screen.findByTestId('bed-history')).getAllByRole('row');
     expect(rows).toHaveLength(3);
+    expect(within(rows[2]!).getByTestId('requested-by')).toHaveTextContent('بطلب من د/ هبة النجار');
+    expect(admission.bedAssignments.at(-1)?.requestedByName).toBe('د/ هبة النجار');
     expect(admission.bedAssignments[0]?.endedAt).not.toBeNull();
     expect(db.atd.beds.find((b) => b.code === '201')?.status).toBe('cleaning');
     expect(db.clinical.encounters.find((e) => e.id === admission.encounterId)?.location).toBe(

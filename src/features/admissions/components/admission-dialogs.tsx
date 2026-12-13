@@ -66,6 +66,7 @@ export function TransferDialog({
   const errorText = useFieldErrorText();
   const [bedId, setBed] = useState('');
   const [reason, setReason] = useState('');
+  const [requestedBy, setRequestedBy] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const command = useAdmissionCommand({
     run: (body: Schemas['TransferInput'], key) => transferAdmission(admission.id, body, key),
@@ -75,6 +76,8 @@ export function TransferDialog({
     const next: Record<string, string> = {};
     if (!bedId) next.toBedId = 'required';
     if (reason.trim().length < 3) next.reason = reason.trim() ? 'too_short' : 'required';
+    if (requestedBy.trim().length < 2)
+      next.requestedByName = requestedBy.trim() ? 'too_short' : 'required';
     return next;
   };
   const readiness = formReadiness(findErrors());
@@ -90,7 +93,12 @@ export function TransferDialog({
             setErrors(next);
             if (Object.keys(next).length) return;
             void command
-              .submit({ toBedId: bedId, reason: reason.trim(), rowVersion: admission.rowVersion })
+              .submit({
+                toBedId: bedId,
+                reason: reason.trim(),
+                requestedByName: requestedBy.trim(),
+                rowVersion: admission.rowVersion,
+              })
               .then((r) => {
                 if (r.status === 'rejected') setErrors(fieldMap(r.error.fieldErrors));
               });
@@ -109,6 +117,19 @@ export function TransferDialog({
             error={errorText(errors.reason)}
           >
             <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </FormField>
+          <FormField
+            label={t('admissions.detail.requestedBy')}
+            hint={t('admissions.detail.requestedByHint')}
+            required
+            error={errorText(errors.requestedByName)}
+          >
+            <Input
+              value={requestedBy}
+              maxLength={120}
+              onChange={(e) => setRequestedBy(e.target.value)}
+              data-testid="transfer-requested-by"
+            />
           </FormField>
           <MutationOutcomeAlert
             outcome={command.outcome}

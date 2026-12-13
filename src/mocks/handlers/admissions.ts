@@ -222,6 +222,7 @@ export const admissionHandlers = [
         const bad = new Checker(body)
           .text('toBedId', { required: true })
           .text('reason', { required: true, min: 3, max: 500 })
+          .text('requestedByName', { required: true, min: 2, max: 120 })
           .response();
         if (bad) return bad;
         const admission = writable(params.admissionId, body.rowVersion);
@@ -246,7 +247,14 @@ export const admissionHandlers = [
           const oldBed = db.atd.beds.find((b) => b.id === previous.bedId);
           if (oldBed) releaseBed(oldBed, 'cleaning', at);
         }
-        const next = newAssignment(db.atd, target, at, who, body.reason.trim());
+        const next = newAssignment(
+          db.atd,
+          target,
+          at,
+          who,
+          body.reason.trim(),
+          body.requestedByName.trim(),
+        );
         admission.bedAssignments.push(next);
         admission.currentBed = next;
         occupyBed(target, admission, at);
